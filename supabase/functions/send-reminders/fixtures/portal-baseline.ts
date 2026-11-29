@@ -3,8 +3,7 @@
  * synced at 07:32 IST, then OS at 09:45 (present) and 10:40 (absent).
  *
  * The app counts the classes marked after the sync (packages/core/src/attendance.ts
- * afterSnapshot), so Attendance shows 43 of 62. The reminders drop the snapshot's whole day
- * and read 42 of 60 (v2 release blocker 8).
+ * afterSnapshot), so Attendance shows 43 of 62, and the reminders read the same.
  */
 export const PORTAL_BASELINE = {
   subject: { id: "sub-os", code: "21CSC202J", name: "Operating Systems", medical_leave: false },
