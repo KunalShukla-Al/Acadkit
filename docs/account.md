@@ -43,6 +43,7 @@ Every table is keyed by `device_id` (the PIN). "App may delete" is the signed-in
 | `study_file_deletions` | **no** | **no** | yes | app queues, Mac applies | 032 |
 | `feed_tokens` | no (a secret) | yes | yes | app | 047 |
 | `device_owners` | no | no (keeps the PIN signed in) | yes | app (`src/lib/auth.ts`) | 014 |
+| `mytube_sync` | **no** | **no** | no | MyTube (my YouTube feed), keyed by the signed-in user, not a PIN | 067 |
 
 ### Derived or operational
 

@@ -490,6 +490,27 @@ export type Database = {
           },
         ];
       };
+      mytube_sync: {
+        Row: {
+          doc: NonNullable<Json>;
+          owner: string;
+          rev: number;
+          updated_at: string;
+        };
+        Insert: {
+          doc?: NonNullable<Json>;
+          owner?: string;
+          rev?: number;
+          updated_at?: string;
+        };
+        Update: {
+          doc?: NonNullable<Json>;
+          owner?: string;
+          rev?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       plan_ticks: {
         Row: {
           device_id: string;
