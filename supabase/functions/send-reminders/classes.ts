@@ -82,6 +82,8 @@ export interface Snapshot {
   conducted: number;
   absent: number;
   as_of: string;
+  /** When the portal was read: a sync made before the day's classes hasn't counted them. */
+  synced_at?: string | null;
 }
 
 /** What a subject's attendance is read from. */
@@ -106,6 +108,26 @@ const hhmm = (t: string) => t.slice(0, 5);
 const counted = (status: string) => status !== "holiday";
 const wasThere = (status: string) => status === "present" || status === "od";
 
+/** An instant's IST date and HH:MM: istParts in packages/core/src/dates.ts. */
+function ist(iso: string): { date: string; time: string } {
+  const at = new Date(iso);
+  return {
+    date: at.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }),
+    time: at.toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour12: false }).slice(0, 5),
+  };
+}
+
+/**
+ * Whether the class at `date` `start` falls after what the portal counted: a later day, or the
+ * snapshot's own day after the sync. afterSnapshot in packages/core/src/attendance.ts.
+ */
+export function afterSnapshot(date: string, start: string, snap: Pick<Snapshot, "as_of" | "synced_at">): boolean {
+  if (date !== snap.as_of) return date > snap.as_of;
+  if (!snap.synced_at) return false;
+  const synced = ist(snap.synced_at);
+  return synced.date < date || (synced.date === date && hhmm(start) > synced.time);
+}
+
 /**
  * Where a subject stands just before its class at `date` `start`: the marked
  * classes on top of the portal's count, every unmarked class before that
@@ -114,21 +136,22 @@ const wasThere = (status: string) => status === "present" || status === "od";
  */
 export function standing(subjectId: string, r: AttendanceData, date: string, start: string): Standing {
   const mine = r.marks.filter((m) => m.subject_id === subjectId);
-  const since = r.snapshot && r.snapshot.conducted > 0 ? r.snapshot.as_of : null;
-  const rows = mine.filter((m) => counted(m.status) && (since === null || m.date > since));
-  let attended = (since ? r.snapshot!.conducted - r.snapshot!.absent : 0) + rows.filter((m) => wasThere(m.status)).length;
-  let held = (since ? r.snapshot!.conducted : 0) + rows.length;
+  const snap = r.snapshot && r.snapshot.conducted > 0 ? r.snapshot : null;
+  const fresh = (d: string, t: string) => !snap || afterSnapshot(d, t, snap);
+  const rows = mine.filter((m) => counted(m.status) && fresh(m.date, m.start_time));
+  let attended = (snap ? snap.conducted - snap.absent : 0) + rows.filter((m) => wasThere(m.status)).length;
+  let held = (snap ? snap.conducted : 0) + rows.length;
 
   const marked = new Set(mine.map((m) => `${m.date}|${hhmm(m.start_time)}`));
   const slots = r.slots.filter((s) => s.subject_id === subjectId);
   const days = Object.keys(r.eff)
-    .filter((d) => d >= r.semStart && d <= r.semEnd && (since === null || d > since))
+    .filter((d) => d >= r.semStart && d <= r.semEnd && (!snap || d >= snap.as_of))
     .sort();
   const ahead: Standing["ahead"] = [];
   for (const d of days) {
     for (const s of slots) {
       const t = hhmm(s.start_time);
-      if (s.day_order !== r.eff[d] || marked.has(`${d}|${t}`)) continue;
+      if (s.day_order !== r.eff[d] || marked.has(`${d}|${t}`) || !fresh(d, t)) continue;
       if (d < date || (d === date && t < start)) {
         attended++;
         held++;

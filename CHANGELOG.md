@@ -154,6 +154,9 @@ existing data or installs, a minor version for new features, a patch version for
 
 ### Fixed
 
+- Class reminders now count the classes marked after a portal sync made earlier the same day, as
+  Attendance does. A sync dates itself the day it runs, so one made before that day's classes made
+  the reminders skip the whole day: on 12 Nov they read OS as 42 of 60 while the app showed 43 of 62.
 - The installed iPhone app no longer opens with the tab bar floating above the bottom edge over a
   dark strip. iOS measures the screen short in home-screen mode until the page first scrolls, so
   on a page too short to scroll, such as a four-class Timetable day, the gap stayed. The app now
