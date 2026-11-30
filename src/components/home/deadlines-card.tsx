@@ -5,12 +5,13 @@ import { ArrowRight, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Dot, Skeleton } from "@/components/ui/misc";
 import { DeadlineSheet } from "@/components/sheets/deadline-sheet";
-import { useListedDeadlines, useMarks, useSettings, useSubjects, useUpdateDeadline } from "@/hooks/useData";
+import { useDeadlines, useMarks, useSettings, useSubjects, useUpdateDeadline } from "@/hooks/useData";
 import { deadlineLabel, upcomingDeadlines } from "@/lib/deadlines";
 import { deadlineNeed, describeNeed } from "@/lib/deadlineTarget";
 import { say, VOICE } from "@/lib/voice";
 import { useTone } from "@/hooks/useTone";
 import { diffDays, istParts } from "@acadkit/core/dates";
+import { semesterWindow } from "@acadkit/core/calendar";
 import { cn, haptic } from "@/lib/utils";
 import type { Deadline } from "@acadkit/core/types";
 
@@ -22,7 +23,7 @@ import type { Deadline } from "@acadkit/core/types";
 export function DeadlinesCard({ preview = false }: { preview?: boolean }) {
   const tone = useTone();
   const { data: marks } = useMarks();
-  const { data: deadlines, isLoading } = useListedDeadlines();
+  const { data: deadlines, isLoading } = useDeadlines();
   const { data: subjects } = useSubjects();
   const { data: settings } = useSettings();
   const updateDeadline = useUpdateDeadline();
@@ -104,6 +105,7 @@ export function DeadlinesCard({ preview = false }: { preview?: boolean }) {
                       deadlines: (deadlines ?? []).filter((x) => x.subject_id === d.subject_id),
                       targetSgpa: settings?.target_sgpa ?? 8.5,
                       assumedExternalPct: null,
+                      semEnd: semesterWindow(settings).end,
                     }
                   )
                 : null;
