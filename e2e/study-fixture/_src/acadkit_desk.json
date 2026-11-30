@@ -54,7 +54,7 @@
         { "key": "OS/os-ct-2/B22a", "unit": 2, "topic": "sched", "topicName": "CPU scheduling", "kind": "ct", "paper": "FT-II 2025", "slot": "B22a", "part": "B", "marks": 8, "mcq": false,
           "text": "Draw the Gantt chart for round robin with quantum 2", "options": [], "answer": null, "note": null,
           "file": "Operating_Systems/Unit 2 scheduling notes.pdf", "page": 2, "date": "2025-09-10", "repeats": 2,
-          "solution": { "file": "Operating_Systems/Unit 3 deadlocks (6 pages).pdf", "page": 4 } }
+          "solution": { "file": "Operating_Systems/Unit 3 deadlocks (6 pages).pdf", "page": 4, "end": 5 } }
       ]
     }
   ]

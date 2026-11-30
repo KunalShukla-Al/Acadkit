@@ -39,8 +39,9 @@ Subject page. It is part of 2.0 ([v2.md](v2.md)).
 - The Desk works on the iPhone and the Mac: Today, Priorities (by test and by unit) and Practice.
 - The Calendar shows plan days and test windows, Deadlines lists every test, and each Subject page
   shows its units, topics, videos and notes.
-- Part A questions grade themselves where a key exists. A written question opens its worked answer
-  where one exists. Coverage of both shows per course.
+- Part A questions grade themselves where a key exists. A written question shows its worked answer
+  in the card, where one exists, and a tap on a page opens it in the viewer to zoom. Coverage of both
+  shows per course.
 - A tick, MCQ pick, attempted mark or revision flag made on the phone shows on the Mac after the
   next sync, and the reverse.
 - Ask Claude from a practice question on the phone returns an answer through the Mac. When the Mac
@@ -53,7 +54,7 @@ Subject page. It is part of 2.0 ([v2.md](v2.md)).
 | --- | --- | --- |
 | Today | `/desk`, `/desk/<day>`, `/desk/event/<id>` | The day's tasks, carried-over tasks and ticks, from `runup.json` as before |
 | Priorities | `/desk/priorities` | By test: lock-in by position, topics ranked by expected marks, the smallest set, the back-test, the Prediction Checks and Repeats PDFs. By unit: topics with CT and end-sem counts, then every question grouped by topic, CTs first, repeats shown once with each paper that asked them |
-| Practice | `/desk/practice` | One question at a time, filtered by unit, topic, source, part, status and text. Options graded where keyed, the worked answer's page, attempted and revision flags, the paper on its page, Ask Claude |
+| Practice | `/desk/practice` | One question at a time, filtered by unit, topic, source, part, status and text. Options graded where keyed, the worked answer drawn in place and its page, attempted and revision flags, the paper on its page, Ask Claude |
 
 Each screen keeps its course, test, unit and filters in the URL, so a link or a reload lands on
 the same view. The top-bar chip and the sidebar open the Desk. The corner button hides on the
@@ -76,6 +77,9 @@ Desk, whose next and shuffle buttons sit where it floats.
   - A link the folder doesn't have is cleared, never hiding its item.
 - The sync merges the two folders (this semester first) and uploads `<pin>/desk.json`, an index with each course's counts and tests, plus one content-named part per course under `<pin>/desk/`. The phone loads one course at a time and keeps every part it has fetched.
 - A question carries its paper's path and page, and its answer's, and the viewer opens either there.
+- An answer also carries its last page (`end`), written by the Mac's `solved/build.py`. Show answer draws
+  its pages in the card with the viewer's pdf.js, each cut off below its last line, so the answer reads
+  without leaving Practice. Without `end` it draws the first page alone, and at most six pages.
 - Every written question gets the closest answer the folders have, and the screen says which kind it is:
 
   | Kind | Answer | Link |
@@ -87,7 +91,7 @@ Desk, whose next and shuffle buttons sit where it floats.
 
   Coverage counts only worked and repeat as answered. A similar or topic answer carries a line saying it isn't the question's own.
 - A keyed MCQ shows the Mac app's one-line explanation under the graded pick.
-- Answers are links to solved PDFs, so the app renders no answer HTML. Ask Claude's replies show as text, with code blocks, and never as HTML.
+- Answers are pages of solved PDFs, drawn as canvases or opened in the viewer, so the app renders no answer HTML. Ask Claude's replies show as text, with code blocks, and never as HTML.
 
 ## Progress
 
