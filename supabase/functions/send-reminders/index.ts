@@ -4,6 +4,7 @@ import webpush from "npm:web-push@3.6.7";
 import { dispatchConfig, dispatchDeliver, needsDueCount, shouldDispatch } from "./dispatch.ts";
 import { jobsFor, notYetSent, parseMode } from "./jobq.ts";
 import { vapidFor, vapidKeys } from "./vapid.ts";
+import { MYTUBE_URL, uploadsToPush, type FreshUpload, type MytubeDoc } from "./mytube.ts";
 import {
   addDays,
   advise,
@@ -69,6 +70,7 @@ Deno.serve(async (req) => {
 
   const { ist, date, minutes } = istNow();
   const msgs: Msg[] = [];
+  let mytubeFresh: Promise<FreshUpload[]> | null = null; // fetched once, by the first device that needs it
 
   // Only the devices that actually subscribed. "*" carries vapid_public
   // (migration 041), and still works on a database without it.
@@ -327,6 +329,24 @@ Deno.serve(async (req) => {
       }
       if (alert?.ref && alert.title && alert.body) {
         msgs.push({ device_id: pin, kind: "persona_alert", ref: alert.ref, title: alert.title, body: alert.body, url: alert.url ?? "/attendance" });
+      }
+    }
+
+    // 10) MyTube's new uploads from channels I starred there (mytube.ts), any hour, once per video.
+    {
+      const { data: owner } = await sb.from("device_owners").select("user_id").eq("device_id", pin).maybeSingle();
+      const { data: row } = owner?.user_id
+        ? await sb.from("mytube_sync").select("doc").eq("owner", owner.user_id).maybeSingle()
+        : { data: null };
+      const doc = (row?.doc ?? null) as MytubeDoc | null;
+      if (doc?.starredChannels?.length && doc.notifyStarred !== false) {
+        const base = Deno.env.get("MYTUBE_URL") ?? MYTUBE_URL;
+        mytubeFresh ??= fetch(`${base}data/fresh.json`, { signal: AbortSignal.timeout(8000) })
+          .then((r) => (r.ok ? (r.json() as Promise<FreshUpload[]>) : []))
+          .catch(() => []);
+        for (const u of uploadsToPush(await mytubeFresh, doc, Date.now())) {
+          msgs.push({ device_id: pin, kind: "mytube_upload", ref: u.i, title: `New from ${u.n}`, body: u.t, url: `${base}#/watch/${u.i}` });
+        }
       }
     }
   }
