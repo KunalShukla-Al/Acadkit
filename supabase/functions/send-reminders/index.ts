@@ -84,7 +84,7 @@ Deno.serve(async (req) => {
         sb.from("timetable_slots").select("*").eq("device_id", pin),
         sb.from("attendance").select("subject_id,date,start_time,status").eq("device_id", pin),
         sb.from("deadlines").select("id,title,type,subject_id,due_date,status").eq("device_id", pin),
-        sb.from("portal_snapshots").select("subject_code,conducted,absent,as_of").eq("device_id", pin),
+        sb.from("portal_snapshots").select("subject_code,conducted,absent,as_of,synced_at").eq("device_id", pin),
       ]);
 
     const subjName = new Map((subjects ?? []).map((s) => [s.id, s.name]));
@@ -141,7 +141,9 @@ Deno.serve(async (req) => {
       return {
         slots: timetable ?? [],
         marks: attendance ?? [],
-        snapshot: snap ? { conducted: Number(snap.conducted), absent: Number(snap.absent), as_of: snap.as_of } : undefined,
+        snapshot: snap
+          ? { conducted: Number(snap.conducted), absent: Number(snap.absent), as_of: snap.as_of, synced_at: snap.synced_at }
+          : undefined,
         eff,
         semStart,
         semEnd,

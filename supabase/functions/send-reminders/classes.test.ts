@@ -2,9 +2,13 @@ import { describe, expect, it } from "vitest";
 import { buildEffectiveMap } from "../../../packages/core/src/calendar.ts";
 import { OFFICIAL_HOLIDAYS as CORE_HOLIDAYS } from "../../../packages/core/src/semester.ts";
 import { subjectShort } from "../../../packages/core/src/subjectShort.ts";
+import { afterSnapshot as coreAfterSnapshot, computeSubjectAttendance } from "../../../packages/core/src/attendance.ts";
+import type { AttendanceRecord, PortalSnapshot, Subject } from "../../../packages/core/src/types.ts";
+import { PORTAL_BASELINE } from "./fixtures/portal-baseline.ts";
 import { OFFICIAL_HOLIDAYS } from "./calendar.generated.ts";
 import {
   advise,
+  afterSnapshot,
   classMessage,
   dayMessage,
   effectiveMap,
@@ -138,5 +142,48 @@ describe("the morning's plan", () => {
     ]);
     expect(msg).toEqual({ title: "Day Order 2: 6 classes, first at 9:45 AM", body: "Can skip: OS, FDS\nAttend: DSA" });
     expect(dayMessage(4, "12:30:00", 1, [{ label: "TBVP", skippable: false }]).body).toBe("Attend: TBVP");
+  });
+});
+
+describe("the portal baseline: a sync on a class day, before its classes", () => {
+  const c = PORTAL_BASELINE;
+
+  it("the app counts the classes marked after the sync", () => {
+    const records: AttendanceRecord[] = c.marks.map((m, i) => ({ ...m, id: `r${i}`, device_id: "1234", end_time: "" }));
+    const snapshot: PortalSnapshot = { ...c.snapshot, id: "snap", device_id: "1234" };
+    const app = computeSubjectAttendance(c.subject as Subject, records, snapshot);
+    expect([app.attended, app.total]).toEqual([c.expected.attended, c.expected.total]);
+  });
+
+  it("the reminders start from the same count as the app", () => {
+    const data: AttendanceData = { slots: c.slots, marks: c.marks, snapshot: c.snapshot, eff: c.eff, semStart: c.semStart, semEnd: c.semEnd };
+    const now = standing(c.subject.id, data, c.asked.date, c.asked.start);
+    expect([now.attended, now.held]).toEqual([c.expected.attended, c.expected.total]);
+  });
+
+  it("an unmarked class counts only when the sync came before it", () => {
+    // Synced at 10:15 IST: the portal holds 09:45 (61 held), and 10:40 is still unmarked.
+    const snapshot = { ...c.snapshot, conducted: 61, synced_at: "2026-11-12T04:45:00Z" };
+    const data: AttendanceData = { slots: c.slots, marks: [], snapshot, eff: c.eff, semStart: c.semStart, semEnd: c.semEnd };
+    const now = standing(c.subject.id, data, c.asked.date, c.asked.start);
+    expect([now.attended, now.held]).toEqual([44, 62]);
+  });
+
+  it("reads the sync time as core does", () => {
+    const syncs = [c.snapshot.synced_at, "2026-11-11T20:00:00Z", "2026-11-12T19:00:00Z", undefined];
+    const classes = [
+      ["2026-11-11", "09:45:00"],
+      ["2026-11-12", "07:00:00"],
+      ["2026-11-12", "09:45:00"],
+      ["2026-11-13", "08:00:00"],
+    ];
+    for (const synced_at of syncs) {
+      for (const [date, start_time] of classes) {
+        const snap = { as_of: "2026-11-12", synced_at };
+        expect(afterSnapshot(date, start_time, snap), `${date} ${start_time}, synced ${synced_at}`).toBe(
+          coreAfterSnapshot({ date, start_time }, snap)
+        );
+      }
+    }
   });
 });
