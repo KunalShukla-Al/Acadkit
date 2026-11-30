@@ -49,8 +49,17 @@ describe("checkDesk", () => {
     expect(body.courses[0].items.map((i) => i.answer)).toEqual([null, null]);
   });
 
+  it("keeps an answer's last page only when it follows the first", () => {
+    const sol = (page, end) => ({ file: "Probability/CT.pdf", page, end, kind: "worked", from: null });
+    const { body } = checkDesk(
+      desk([course({ items: [item({ solution: sol(3, 5) }), item({ key: "PS/x/B2", solution: sol(3, 2) }), item({ key: "PS/x/B3", solution: sol(3, 40) }), item({ key: "PS/x/B4", solution: sol(null, 4) })] })]),
+      new Set(["Probability/CT.pdf"])
+    );
+    expect(body.courses[0].items.map((i) => i.solution?.end)).toEqual([5, null, null, null]);
+  });
+
   it("keeps a solution's kind and source, and counts only own answers as solved", () => {
-    const sol = (kind, from) => ({ file: "Probability/CT.pdf", page: 3, kind, from });
+    const sol = (kind, from) => ({ file: "Probability/CT.pdf", page: 3, end: 4, kind, from });
     const { body } = checkDesk(
       desk([course({ items: [item({ solution: sol("repeat", "End-sem Nov 2025") }), item({ key: "PS/x/B2", solution: sol("topic", null) }), item({ key: "PS/x/B3", solution: sol("bogus", 7) })] })]),
       new Set(["Probability/CT.pdf"])

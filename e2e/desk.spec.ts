@@ -230,11 +230,18 @@ test("Practice grades a pick, flags a wrong one, and saves it for the account", 
   await expect(page.getByRole("button", { name: /^C\s*Round robin/ })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("a written question opens its worked answer and its paper on their pages", async ({ signedIn: page }) => {
+test("a written question shows its worked answer in place, and opens it and its paper on their pages", async ({ signedIn: page }) => {
   await page.goto("/desk/practice?part=B");
   await expect(page.getByText("Draw the Gantt chart for round robin with quantum 2")).toBeVisible();
   await page.getByRole("button", { name: "Show answer" }).click();
   await expect(page.getByRole("link", { name: /Open the worked answer, page 4/ })).toHaveAttribute("href", /deadlocks.*page=4/);
+  // The answer's pages (4 and 5) are drawn in the card, so it reads without leaving Practice.
+  await expect(page.getByRole("group", { name: "Worked answer" }).locator("canvas")).toHaveCount(2);
+  await expect(page.getByLabel("Answer, page 5")).toBeVisible();
+  // A tap on a drawn page opens it in the viewer, to zoom.
+  await page.getByLabel("Answer, page 5").click();
+  await expect(page).toHaveURL(/\/view\?path=.*deadlocks.*page=5/);
+  await page.goBack();
   await expect(page.getByRole("link", { name: "Paper, page 2" })).toHaveAttribute("href", /scheduling.*page=2/);
   await page.getByRole("button", { name: "Mark attempted" }).click();
   await expect(page.getByRole("button", { name: "Attempted" })).toHaveAttribute("aria-pressed", "true");

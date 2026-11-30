@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   answerCaveat,
   answerLabel,
+  answerPages,
   askPrompt,
   blankProgress,
   claudeUrl,
@@ -179,5 +180,23 @@ describe("Ask Claude", () => {
     expect(p).toContain("Paper: OS/p.pdf, page 2");
     expect(p.endsWith("Write an exam-ready answer.")).toBe(true);
     expect(claudeUrl("a b&c")).toBe("https://claude.ai/new?q=a%20b%26c");
+  });
+});
+
+describe("answerPages", () => {
+  const sol = (page: number | null, end?: number | null) => ({ file: "x.pdf", page, end, kind: "worked" as const, from: null });
+
+  it("spans the answer's first page to its last", () => {
+    expect(answerPages(sol(4, 6))).toEqual({ from: 4, to: 6 });
+  });
+
+  it("draws the first page alone when the last isn't known or comes before it", () => {
+    expect(answerPages(sol(4))).toEqual({ from: 4, to: 4 });
+    expect(answerPages(sol(4, 2))).toEqual({ from: 4, to: 4 });
+  });
+
+  it("caps a long answer and skips one with no page", () => {
+    expect(answerPages(sol(2, 20), 6)).toEqual({ from: 2, to: 7 });
+    expect(answerPages(sol(null, 3))).toBeNull();
   });
 });

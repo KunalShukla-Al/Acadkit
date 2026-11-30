@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Check, ChevronLeft, ChevronRight, FileText, Flag, Search, Shuffle, X } from "lucide-react";
+import { AnswerPages } from "@/components/desk/answer-pages";
 import { AskClaude } from "@/components/desk/ask";
 import { CoursePills } from "@/components/desk/course-pills";
 import { DeskEmpty, DeskLoading } from "@/components/desk/states";
@@ -12,6 +13,7 @@ import { useViewerLinkState } from "@/hooks/useViewerLink";
 import {
   answerCaveat,
   answerLabel,
+  answerPages,
   coverage,
   filterFrom,
   filterItems,
@@ -33,8 +35,9 @@ const FILTER = "h-10 rounded-xl px-3";
 
 /**
  * Every past-paper question of a course, one at a time: pick an option
- * (graded where a key exists), open the paper on its page or the worked
- * answer, mark it attempted or for revision, and ask Claude about it.
+ * (graded where a key exists), read the worked answer in place or open it,
+ * open the paper on its page, mark it attempted or for revision, and ask
+ * Claude about it.
  */
 export default function Practice() {
   useEffect(() => warmViewer(), []);
@@ -179,6 +182,7 @@ function QuestionCard({ course, item, progress }: { course: DeskCourse; item: De
   const [reveal, setReveal] = useState(false);
   const pick = progress?.pick ?? null;
   const keyed = !!item.answer;
+  const pages = item.solution ? answerPages(item.solution) : null;
   const now = () => new Date().toISOString();
 
   const choose = (letter: string) => {
@@ -253,6 +257,7 @@ function QuestionCard({ course, item, progress }: { course: DeskCourse; item: De
             {progress?.attempted_at ? "Attempted" : "Mark attempted"}
           </button>
           {reveal && item.solution && answerCaveat(item.solution) && <p className="basis-full text-xs font-medium text-muted">{answerCaveat(item.solution)}</p>}
+          {reveal && item.solution && pages && <AnswerPages key={item.key} path={item.solution.file} from={pages.from} to={pages.to} />}
         </div>
       )}
 

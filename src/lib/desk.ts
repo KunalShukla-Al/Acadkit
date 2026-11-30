@@ -38,7 +38,8 @@ export interface DeskItem {
   page: number | null;
   date: string | null;
   repeats: number;
-  solution: { file: string; page: number | null; kind: DeskAnswerKind; from: string | null } | null;
+  /** `end` is the answer's last page (absent in a part synced before it existed). */
+  solution: { file: string; page: number | null; end?: number | null; kind: DeskAnswerKind; from: string | null } | null;
 }
 
 export interface DeskTestRow {
@@ -301,6 +302,13 @@ export function coverage(items: DeskItem[], progress: Map<string, DeskProgress>)
     solved: items.filter((i) => !i.mcq && ownAnswer(i)).length,
     related: items.filter((i) => !i.mcq && i.solution && !ownAnswer(i)).length,
   };
+}
+
+/** The pages to draw in place for an answer, at most `max` of them: its first page through its last, or the first alone when the last isn't known. */
+export function answerPages(solution: NonNullable<DeskItem["solution"]>, max = 6): { from: number; to: number } | null {
+  if (!solution.page) return null;
+  const to = solution.end && solution.end >= solution.page ? solution.end : solution.page;
+  return { from: solution.page, to: Math.min(to, solution.page + max - 1) };
 }
 
 /** True when the item's solution answers this very question (a part cached before kinds existed counts). */

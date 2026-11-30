@@ -14,8 +14,11 @@
  *               units: [{ n, title, topics: [{ n, title, videos }], pyq, questions, ctQuestions, notes }],
  *               notes, papers,
  *               items: [{ key, unit, topic, topicName, kind, paper, slot, part, marks, mcq, text, options,
- *                         answer, note, file, page, date, repeats, solution: { file, page, kind, from } }] }]
+ *                         answer, note, file, page, date, repeats, solution: { file, page, end, kind, from } }] }]
  * }
+ *
+ * A solution's `end` is its last page, so the Desk can draw the answer in
+ * place (a page past `page`, at most 12 pages on; anything else is dropped).
  *
  * A solution's kind says whose answer it is: `worked` (this question's own),
  * `repeat` (the same question, worked in the paper `from`), `similar` (the
@@ -40,6 +43,8 @@ const text = (s) => (typeof s === "string" ? s.trim() : "");
 const num = (n) => (typeof n === "number" && Number.isFinite(n) ? n : null);
 const day = (s) => (typeof s === "string" && DAY.test(s) ? s : null);
 const list = (a) => (Array.isArray(a) ? a : []);
+/** An answer's last page: on or after its first, and at most 12 pages on. */
+const lastPage = (page, end) => (page && end && end >= page && end - page <= 12 ? end : null);
 
 /**
  * `{ body, warnings, follows }` for one folder's desk. `prefix` is the folder's
@@ -98,6 +103,7 @@ export function checkDesk(data, known, prefix = "", moved) {
           ? {
               file: file(it.solution.file),
               page: num(it.solution.page),
+              end: lastPage(num(it.solution.page), num(it.solution.end)),
               kind: ANSWERS.has(it.solution.kind) ? it.solution.kind : "worked",
               from: text(it.solution.from).slice(0, 80) || null,
             }
