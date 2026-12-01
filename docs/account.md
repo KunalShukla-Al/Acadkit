@@ -1,57 +1,55 @@
 # What export and reset cover
 
-Settings → Data has two buttons that claim to cover the whole account:
+Settings → Data has two buttons that cover the account:
 
-- **Export everything as JSON** runs `exportAllData` (`src/api/account.ts`).
-- **Reset all data** runs `deleteAllData` (`src/api/account.ts`), then `seedAccount`. Its dialog is titled "Delete everything?" and lists "Subjects, attendance, marks, deadlines, past semesters and settings on this account". The toast after it says "Everything wiped".
+- **Export my data as JSON** runs `exportAllData` (`src/api/account.ts`). The line under it says the study files aren't in it.
+- **Reset this account** downloads that export first, then runs `deleteAllData`, which calls `reset_account` (migration 068). Then it clears this device (`clearAccountFromDevice`, `src/lib/accountReset.ts`) and runs `seedAccount`. Its dialog lists what goes and what stays.
 
-This page records what each one reaches. It is the baseline for blocker 9 and PR slice 5 in [v2.md](v2.md).
+This page records what each one reaches. It closes blocker 9 with the all-or-nothing import, and PR slice 5 in [v2.md](v2.md).
 
-As of 27 Nov 2026: `main` at `0975f41`, migrations through `064`. Policies were read from the live database.
+As of 1 Dec 2026: migrations through `068`. Policies were read from the live database on 27 Nov.
 
 ## Tables
 
-Every table is keyed by `device_id` (the PIN). "App may delete" is the signed-in user's RLS delete right; the service role bypasses it.
+Every table is keyed by `device_id` (the PIN). "App may delete" is the signed-in user's RLS delete right. `reset_account` doesn't need it: it runs as the table owner, for a PIN the caller owns.
 
-### The ten export sections
+### The account's data
 
 | Table | Export | Reset | App may delete | Written by | Created in |
 | --- | --- | --- | --- | --- | --- |
 | `settings` | yes | yes | yes | app | 001 |
 | `subjects` | yes | yes | yes | app, Mac sync | 001 |
-| `timetable_slots` | yes | yes (also cascades from `subjects`) | yes | app | 001 |
-| `attendance` | yes | yes (also cascades) | yes | app, Mac sync | 001 |
-| `marks` | yes | yes (also cascades) | yes | app | 001 |
+| `timetable_slots` | yes | yes | yes | app | 001 |
+| `attendance` | yes | yes | yes | app, Mac sync | 001 |
+| `marks` | yes | yes | yes | app | 001 |
 | `deadlines` | yes | yes | yes | app, Mac sync | 001 |
 | `semester_archives` | yes | yes | yes | app | 010 |
-| `portal_snapshots` | yes | yes (`clearPortalSnapshots`) | yes | Mac sync, screenshots | 012 |
-| `portal_snapshot_history` | yes | **no** | only `source = 'screenshot'` rows (059) | Mac sync | 029 |
-| `forecast_log` | yes | **no** | no delete policy | app | 029 |
+| `portal_snapshots` | yes | yes | yes | Mac sync, screenshots | 012 |
+| `portal_snapshot_history` | yes | yes | only `source = 'screenshot'` rows (059) | Mac sync | 029 |
+| `forecast_log` | yes | yes | no delete policy | app | 029 |
+| `plan_ticks` | yes (`plan_ticks`) | yes | yes | app (`src/api/runup.ts`) | 043 |
+| `desk_progress` | yes (`desk_progress`) | yes | yes | app (`src/api/desk.ts`), Mac (`scripts/desk-bridge.mjs`) | 065 |
+| `syllabus_progress` | yes (`syllabus_ticks`) | yes | yes | app (`src/api/units.ts`) | 034 |
+| `active_days` | no: the app may write it but not read it | yes | insert only | app (`src/lib/activity.ts`) | 039 |
 
-### Other rows the app or the Mac keeps per account
+### Kept by reset, left out of export
 
-| Table | Export | Reset | App may delete | Written by | Created in |
-| --- | --- | --- | --- | --- | --- |
-| `plan_ticks` | **no** | **no** | yes | app (`src/api/runup.ts`) | 043 |
-| `desk_progress` | **no** | **no** | yes | app (`src/api/desk.ts`), Mac (`scripts/desk-bridge.mjs`) | 065 |
-| `syllabus_progress` | **no** | **no** | yes | app (`src/api/units.ts`) | 034 |
-| `active_days` | **no** | **no** | insert only | app (`src/lib/activity.ts`) | 039 |
-| `reading_now` | **no** | **no** | no | app, Mac (`scripts/mac/send-to-phone.mjs`) | 062 |
-| `push_subscriptions` | **no** | **no** | yes | app (`src/api/push.ts`); read by `send-reminders` | 011 |
-| `suggestions` | **no** | **no** | no | Mac (`scripts/sync-study-folder.mjs`) | 026 |
-| `study_uploads` | **no** | **no** | yes | app queues, Mac applies | 033 |
-| `study_file_deletions` | **no** | **no** | yes | app queues, Mac applies | 032 |
-| `feed_tokens` | no (a secret) | yes | yes | app | 047 |
-| `device_owners` | no | no (keeps the PIN signed in) | yes | app (`src/lib/auth.ts`) | 014 |
-| `mytube_sync` | **no** | **no** | no | MyTube (my YouTube feed), keyed by the signed-in user, not a PIN | 067 |
+| Table | Why | Created in |
+| --- | --- | --- |
+| `device_owners` | the sign-in; reset keeps the PIN signed in | 014 |
+| `push_subscriptions` | this phone's notifications | 011 |
+| `study_chunks` | the search index of the study files, which stay | 030 |
+| `error_log`, `sent_notifications` | operational, not the account's data | 009, 011 |
+| `mytube_sync` | keyed by the signed-in user, not a PIN | 067 |
 
-### Derived or operational
+### Reset only
 
-| Table | Export | Reset | App may delete | Written by | Created in |
-| --- | --- | --- | --- | --- | --- |
-| `study_chunks` | no (rebuilt from files) | **no** | no | Mac index (`scripts/study-index/index.mjs`) | 030 |
-| `error_log` | no | no | insert only | app (`src/lib/crashLog.ts`) | 009, 064 |
-| `sent_notifications` | no | no | no policy; service role only | `send-reminders` | 011 |
+| Table | Why not exported | Created in |
+| --- | --- | --- |
+| `reading_now` | a moment's handoff from the Mac | 062 |
+| `suggestions` | the Mac's offers, rebuilt from the study folder | 026 |
+| `study_uploads`, `study_file_deletions` | queues the Mac works through | 033, 032 |
+| `feed_tokens` | a secret | 047 |
 
 ### Unused since PR #49
 
@@ -77,18 +75,14 @@ Bucket `study-files` (025), one folder per PIN.
 | `inbox/` | uploads and asks from the phone |
 
 - Only the Mac writes, with the service role. The app may insert and delete under `<pin>/inbox/` and nowhere else (033).
-- Export includes no files. Reset deletes no files.
+- Export includes no files, and reset deletes none. They mirror the Mac's study folder; both buttons say so.
 
 ## On this device
 
-Reset calls `qc.resetQueries()` and nothing else on the device. `resetAfterSignOut` (`src/lib/accountReset.ts`) only runs on sign-out, so after a reset:
+After a reset, `clearAccountFromDevice` removes what sign-out removes: tomorrow's offline downloads, the files opened on this device, the persisted query cache and the record of pending deletes.
 
-- tomorrow's offline downloads stay (`clearTomorrow`)
-- files opened on this device stay (`clearFileCache`)
+## What to know
 
-## What "everything" misses
-
-- Export leaves out the day plan's ticks, the Desk's progress, syllabus ticks, active days, the reading handoff, suggestions, the upload and deletion queues, and all files. Leaving out the feed token, `device_owners`, `study_chunks`, `error_log` and `sent_notifications` is right.
-- Reset leaves the two histories, the same rows export misses, push subscriptions, the search index and all files. The app can't delete the histories under RLS, so a full reset needs the service role (an edge function or a `security definer` function).
-- The dialog's list is accurate, but its title "Delete everything?" and the toast "Everything wiped" overclaim.
+- The Mac's own Desk app keeps its progress in its own store. `scripts/desk-bridge.mjs` sends it back at the next sync, so a reset Desk refills from the Mac unless the Mac app is reset too.
+- Import restores the sections it always has. It doesn't yet restore the three progress sections export now writes (version 2); the backup-and-restore rehearsal (3 Dec) covers them.
 - Wrapped's new-semester clear (`clearAcademicData`) is narrower by design. When the folder moves on, the Mac's `clearOldSupabase` (`scripts/lib/semester.mjs`) removes the histories, the queues and their inbox copies, suggestions, syllabus ticks for courses that are gone, and stale chunks.

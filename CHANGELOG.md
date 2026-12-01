@@ -154,6 +154,13 @@ existing data or installs, a minor version for new features, a patch version for
 
 ### Fixed
 
+- Reset this account (Settings → Data) deletes everything the account keeps, in one step: the
+  portal and forecast histories the app couldn't delete before, and the day-plan, Desk and syllabus
+  progress it left behind. A copy of your data downloads first, and this device's offline
+  downloads and opened files go too. The sign-in, this phone's notifications and the study files
+  from the Mac stay, and the dialog says so. It was "Delete everything?" and "Everything wiped".
+- Export my data now includes the day-plan, Desk and syllabus progress (export version 2), and the
+  line under it says the study files aren't in it.
 - Importing a backup is all or nothing. A file with a row the database would reject (a mark typed
   "Quiz", say) is refused before anything is written, and if a write still fails partway, the ones
   already made are taken back, so the account is left as it was. Before, a failed import could

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Assessment, Subject } from "@acadkit/core/types";
 import { IMPORT_PARTIAL_FAILURE } from "./fixtures/import-partial-failure";
 
-/** Import is where a backup either restores you or costs you data, so it runs here against an in-memory stand-in for the Supabase client that understands just the calls queries.ts makes. */
+/** The account's whole-data calls (src/api/account.ts): import, where a backup either restores you or costs you data, plus export and reset. They run here against an in-memory stand-in for the Supabase client that understands just the calls they make. */
 
 type Row = Record<string, unknown>;
 let db: Record<string, Row[]> = {};
@@ -11,6 +11,9 @@ let seq = 0;
 /** One call ("op:table") the database rejects, as a constraint would. */
 let failAt: string | null = null;
 let failError: { code?: string; message: string } | null = null;
+/** What the reset function answers ("rpc:reset_account" in the log); null = it ran. */
+let rpcError: { code?: string; message: string } | null = null;
+let rpcArgs: unknown = null;
 
 function query(table: string) {
   let op: "select" | "insert" | "upsert" | "delete" | "update" = "select";
@@ -105,9 +108,18 @@ function query(table: string) {
   return builder;
 }
 
-vi.mock("@/lib/supabase", () => ({ supabase: { from: (t: string) => query(t) } }));
+vi.mock("@/lib/supabase", () => ({
+  supabase: {
+    from: (t: string) => query(t),
+    rpc: (name: string, args: unknown) => {
+      log.push(`rpc:${name}`);
+      rpcArgs = args;
+      return Promise.resolve({ data: null, error: rpcError });
+    },
+  },
+}));
 
-const { exportAllData, importData } = await import("@/api/account");
+const { deleteAllData, exportAllData, importData } = await import("@/api/account");
 
 const PIN = "0404";
 const NONE = { subjects: false, history: false, deadlines: false, holidays: false, archives: false };
@@ -129,6 +141,8 @@ beforeEach(() => {
   log = [];
   failAt = null;
   failError = null;
+  rpcError = null;
+  rpcArgs = null;
   db = {
     subjects: [{ ...subject("here-dsa", "21CSC201J") }],
     timetable_slots: [
@@ -298,5 +312,38 @@ describe("exportAllData", () => {
     expect(out.archives).toHaveLength(1);
     expect(out.portal_snapshots).toHaveLength(1);
     expect(out.attendance).toHaveLength(1);
+  });
+
+  it("includes the day plan's, the Desk's and the syllabus progress (version 2)", async () => {
+    db.plan_ticks = [{ device_id: PIN, task_id: "t1", done_at: "2026-11-30T10:00:00Z" }];
+    db.desk_progress = [{ device_id: PIN, item_key: "OS/q1", status: "done" }];
+    db.syllabus_progress = [{ device_id: PIN, course_code: "21CSC201J", unit: 1, topic: 2 }];
+    const out = await exportAllData(PIN);
+    expect(out.acadkit_export).toBe(2);
+    expect(out.plan_ticks).toHaveLength(1);
+    expect(out.desk_progress).toHaveLength(1);
+    expect(out.syllabus_ticks).toHaveLength(1);
+  });
+});
+
+describe("deleteAllData (Reset this account)", () => {
+  it("resets through the database's one transaction, for this PIN only", async () => {
+    await deleteAllData(PIN);
+    expect(log).toEqual(["rpc:reset_account"]);
+    expect(rpcArgs).toEqual({ pin: PIN });
+  });
+
+  it("says so when the database refuses", async () => {
+    rpcError = { code: "42501", message: "not your account" };
+    await expect(deleteAllData(PIN)).rejects.toThrow("not your account");
+    expect(log).toEqual(["rpc:reset_account"]);
+  });
+
+  it("deletes table by table on a database without the reset function yet", async () => {
+    rpcError = { code: "PGRST202", message: "Could not find the function public.reset_account(pin)" };
+    await deleteAllData(PIN);
+    expect(log).toContain("delete:subjects");
+    expect(db.subjects).toEqual([]);
+    expect(db.deadlines).toEqual([]);
   });
 });

@@ -13,6 +13,19 @@ import { fetchSettings, seedAccount } from "@/api/settings";
 import { fetchSubjects } from "@/api/subjects";
 import { clearTimetable, fetchTimetable } from "@/api/timetable";
 import { type AcadkitExport, deleteAllData, exportAllData } from "@/api/account";
+import { clearAccountFromDevice } from "@/lib/accountReset";
+
+/** The account's data as a JSON file in Downloads (also the copy a reset keeps). */
+async function downloadExport(pin: string): Promise<void> {
+  const data = await exportAllData(pin);
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `acadkit-export-${todayISO()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 export function DataCard() {
   const { confirm } = useDialog();
@@ -57,21 +70,17 @@ export function DataCard() {
         disabled={busy !== null}
         onClick={() =>
           run("export", async () => {
-            const data = await exportAllData(pin);
-            const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = `acadkit-export-${todayISO()}.json`;
-            a.click();
-            URL.revokeObjectURL(url);
+            await downloadExport(pin);
             toast.success("Export downloaded");
           })
         }
       >
         {busy === "export" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-        Export everything as JSON
+        Export my data as JSON
       </Button>
+      <p className="px-1 text-xs text-muted">
+        Everything this account keeps here, progress included. Study files stay in your Mac's folder.
+      </p>
 
       <Button
         variant="secondary"
@@ -166,23 +175,30 @@ export function DataCard() {
         disabled={busy !== null}
         onClick={async () => {
           const ok = await confirm({
-            title: "Delete everything?",
-            body: "Subjects, attendance, marks, deadlines, past semesters and settings on this account. This cannot be undone.",
-            confirmLabel: "Delete it all",
+            title: "Reset this account?",
+            body:
+              "Deletes subjects, classes, attendance, marks, deadlines, past semesters, settings, portal history, forecasts, " +
+              "and day-plan, Desk and syllabus progress. Your sign-in, this phone's notifications and the study files " +
+              "from your Mac stay. A copy of your data downloads first.",
+            confirmLabel: "Download a copy and reset",
             destructive: true,
           });
           if (!ok) return;
           void run("reset", async () => {
+            // the copy first: if it fails, nothing is deleted
+            await downloadExport(pin);
             await deleteAllData(pin);
+            // what this device kept for the account goes too: offline downloads and opened files
+            await clearAccountFromDevice(qc);
             // Same PIN, set up again.
             await seedAccount(pin);
             await qc.resetQueries();
-            toast.success("Everything wiped - fresh start");
+            toast.success("Account reset", { description: "Your copy is in Downloads." });
           });
         }}
       >
         {busy === "reset" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-        Reset all data
+        Reset this account
       </Button>
     </section>
   );
