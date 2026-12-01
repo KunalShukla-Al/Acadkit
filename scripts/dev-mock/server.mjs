@@ -602,7 +602,11 @@ function authReply(req, res, u, raw) {
       },
     };
     res.writeHead(200, { "content-type": "application/json" });
-    // /logout returns no body; everything else gets the session.
+    // A reset request answers with nothing, whatever the address (the real one doesn't say either).
+    if (u.pathname.endsWith("/recover")) return res.end("{}");
+    // A password change answers with the account.
+    if (u.pathname.endsWith("/user") && req.method === "PUT") return res.end(JSON.stringify(session.user));
+    // /logout returns no body; everything else (/token, /verify) gets the session.
     res.end(u.pathname.includes("logout") ? "" : JSON.stringify(session));
   }
 }

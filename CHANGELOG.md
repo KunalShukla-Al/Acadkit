@@ -43,6 +43,9 @@ existing data or installs, a minor version for new features, a patch version for
 
 ### Added
 
+- Password reset. "Forgot your password?" on the sign-in screen emails a link, and the answer reads
+  the same whether or not the address has an account. The link opens a page to choose a new password;
+  one that has expired, been used or been cut short says so and offers a new one.
 - Attendance shares as an image, the way Marks shares the semester: overall, then each subject.
 - Each subject under its bar, 75% or 65% on medical leave, says the day it gets back over by
   attending every class, or that it can't this semester. Over its bar, the line goes.

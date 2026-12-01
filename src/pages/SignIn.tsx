@@ -6,9 +6,10 @@ import { say, VOICE } from "@/lib/voice";
 import { useTone } from "@/hooks/useTone";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
+import { ResetRequest } from "@/components/reset-request";
 import { MIN_PASSWORD, signIn, signUp } from "@/lib/auth";
 
-/** Email and password, once per device. */
+/** Email and password, once per device; or, having forgotten the password, a reset link. */
 export default function SignIn({
   initialMode = "in",
   onBack,
@@ -19,12 +20,13 @@ export default function SignIn({
   onBack?: () => void;
 } = {}) {
   const tone = useTone();
-  const [mode, setMode] = useState<"in" | "up">(initialMode);
+  const [mode, setMode] = useState<"in" | "up" | "reset">(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
   const creating = mode === "up";
+  const resetting = mode === "reset";
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -66,46 +68,59 @@ export default function SignIn({
           <div>
             <p className="text-xl font-extrabold tracking-tight">AcadKit</p>
             <p className="text-xs text-muted">
-              {creating ? say(VOICE.signUpTagline, tone) : say(VOICE.signInTagline, tone)}
+              {resetting ? "Reset your password" : creating ? say(VOICE.signUpTagline, tone) : say(VOICE.signInTagline, tone)}
             </p>
           </div>
         </div>
 
-        <form onSubmit={submit} className="space-y-4">
-          <Field label="Email">
-            <Input
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              autoFocus
-              placeholder="you@srmist.edu.in"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </Field>
+        {resetting ? (
+          <ResetRequest initialEmail={email} />
+        ) : (
+          <form onSubmit={submit} className="space-y-4">
+            <Field label="Email">
+              <Input
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoFocus
+                placeholder="you@srmist.edu.in"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </Field>
 
-          <Field label="Password">
-            <Input
-              type="password"
-              autoComplete={creating ? "new-password" : "current-password"}
-              placeholder={creating ? `At least ${MIN_PASSWORD} characters` : "••••••••"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </Field>
+            <Field label="Password">
+              <Input
+                type="password"
+                autoComplete={creating ? "new-password" : "current-password"}
+                placeholder={creating ? `At least ${MIN_PASSWORD} characters` : "••••••••"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </Field>
 
-          <Button size="lg" className="h-12 w-full" disabled={busy || !password}>
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-            {busy ? "One moment…" : creating ? say(VOICE.signUpAction, tone) : say(VOICE.signInAction, tone)}
-          </Button>
-        </form>
+            <Button size="lg" className="h-12 w-full" disabled={busy || !password}>
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+              {busy ? "One moment…" : creating ? say(VOICE.signUpAction, tone) : say(VOICE.signInAction, tone)}
+            </Button>
+          </form>
+        )}
 
+        {mode === "in" && (
+          <button
+            type="button"
+            className="mt-4 w-full text-center text-xs font-semibold text-muted underline-offset-4 hover:underline"
+            onClick={() => setMode("reset")}
+          >
+            Forgot your password?
+          </button>
+        )}
         <button
           type="button"
-          className="mt-4 w-full text-center text-xs font-semibold text-muted underline-offset-4 hover:underline"
-          onClick={() => setMode(creating ? "in" : "up")}
+          className={`${mode === "in" ? "mt-2" : "mt-4"} w-full text-center text-xs font-semibold text-muted underline-offset-4 hover:underline`}
+          onClick={() => setMode(mode === "in" ? "up" : "in")}
         >
-          {creating ? say(VOICE.signUpSwap, tone) : say(VOICE.signInSwap, tone)}
+          {resetting ? "Back to sign in" : creating ? say(VOICE.signUpSwap, tone) : say(VOICE.signInSwap, tone)}
         </button>
 
         <p className="mt-6 px-1 text-center text-xs text-muted">
