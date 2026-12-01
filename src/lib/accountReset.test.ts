@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { accountEpoch } from "@/lib/account";
-import { RQ_CACHE_KEY, resetAfterSignOut } from "@/lib/accountReset";
+import { RQ_CACHE_KEY, clearAccountFromDevice } from "@/lib/accountReset";
 import { cachedFile, isCached, storeFile } from "@/lib/fileCache";
 import type { AsyncStore } from "@/lib/offlineStore";
 
@@ -74,7 +74,7 @@ describe("the file cache across a sign-out", () => {
 
   it("drops a download that lands after sign-out instead of refilling the cleared cache", async () => {
     const started = accountEpoch();
-    await resetAfterSignOut(new QueryClient(), fakeStore());
+    await clearAccountFromDevice(new QueryClient(), fakeStore());
     await storeFile("pin/late.pdf", blob(), started);
     expect(await isCached("pin/late.pdf")).toBe(false);
     expect(storage.getItem("acadkit:file-cache")).toBeNull();
@@ -86,7 +86,7 @@ describe("the file cache across a sign-out", () => {
     cache.gate = new Promise((r) => (release = r));
     const writing = storeFile("pin/mid.pdf", blob(), accountEpoch());
     await Promise.resolve();
-    const reset = resetAfterSignOut(new QueryClient(), fakeStore());
+    const reset = clearAccountFromDevice(new QueryClient(), fakeStore());
     release();
     await Promise.all([writing, reset]);
     expect(await cachedFile("pin/mid.pdf")).toBeNull();
@@ -95,7 +95,7 @@ describe("the file cache across a sign-out", () => {
   });
 });
 
-describe("resetAfterSignOut", () => {
+describe("clearAccountFromDevice", () => {
   it("clears the client, the persisted copy, the cached files and the evening run's summary", async () => {
     await storeFile("pin/a.pdf", blob(), accountEpoch());
     storage.setItem("acadkit:tomorrow", JSON.stringify({ date: "2026-11-26", files: 3, ready: 3, bytes: 10, at: 1 }));
@@ -103,7 +103,7 @@ describe("resetAfterSignOut", () => {
     qc.setQueryData(["subjects", "pin"], [{ id: "os" }]);
     const store = fakeStore();
 
-    await resetAfterSignOut(qc, store);
+    await clearAccountFromDevice(qc, store);
 
     expect(qc.getQueryCache().getAll()).toHaveLength(0);
     expect(store.removed).toEqual([RQ_CACHE_KEY]);
@@ -118,7 +118,7 @@ describe("resetAfterSignOut", () => {
       .fetchQuery({ queryKey: ["marks", "pin"], queryFn: () => new Promise<string[]>((r) => (answer = r)) })
       .catch(() => null);
     await Promise.resolve();
-    await resetAfterSignOut(qc, fakeStore());
+    await clearAccountFromDevice(qc, fakeStore());
     answer(["old account's marks"]);
     await inFlight;
     expect(qc.getQueryData(["marks", "pin"])).toBeUndefined();
@@ -126,6 +126,6 @@ describe("resetAfterSignOut", () => {
 
   it("settles even when the persisted copy can't be removed", async () => {
     const store = { ...fakeStore(), removeItem: () => Promise.reject(new Error("blocked")) };
-    await expect(resetAfterSignOut(new QueryClient(), store)).resolves.toBeUndefined();
+    await expect(clearAccountFromDevice(new QueryClient(), store)).resolves.toBeUndefined();
   });
 });

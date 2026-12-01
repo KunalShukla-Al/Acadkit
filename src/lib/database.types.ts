@@ -1108,6 +1108,7 @@ export type Database = {
           similarity: number;
         }[];
       };
+      reset_account: { Args: { pin: string }; Returns: undefined };
     };
     Enums: {
       [_ in never]: never;

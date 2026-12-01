@@ -20,6 +20,8 @@ import type {
   TimetableSlot,
 } from "@acadkit/core/types";
 import type { Insert } from "@/lib/database";
+import type { DeskProgress } from "@/lib/desk";
+import type { Tick } from "@/lib/units";
 import { supabase } from "@/lib/supabase";
 import { fetchAttendance } from "@/api/attendance";
 import { deleteIds, isMissingTable, replaceRows, throwIf } from "@/api/db";
@@ -32,9 +34,12 @@ import {
   fetchPortalSnapshots,
   fetchSnapshotHistory,
 } from "@/api/portal";
+import { fetchDeskProgress } from "@/api/desk";
+import { fetchPlanTicks, type PlanTick } from "@/api/runup";
 import { fetchSettings, updateSettings } from "@/api/settings";
 import { fetchSubjects } from "@/api/subjects";
 import { fetchTimetable } from "@/api/timetable";
+import { fetchTicks } from "@/api/units";
 
 /**
  * Wipe the active semester's academic data (keeps settings + archives). The
@@ -51,29 +56,31 @@ export async function clearAcademicData(pin: string): Promise<void> {
   await clearPortalSnapshots(pin);
 }
 
+/**
+ * Reset this account: every row its PIN owns, in one transaction (reset_account, migration 068),
+ * including the two histories the app itself may not delete. The sign-in, this phone's
+ * notifications and the study files from the Mac stay (docs/account.md).
+ */
 export async function deleteAllData(pin: string): Promise<void> {
-  // subjects cascade to timetable_slots, attendance, marks
-  for (const table of [
-    "deadlines",
-    "subjects",
-    "timetable_slots",
-    "attendance",
-    "marks",
-    "settings",
-  ] as const) {
-    const { error } = await supabase.from(table).delete().eq("device_id", pin);
-    throwIf(error);
+  const { error } = await supabase.rpc("reset_account", { pin });
+  if (error?.code !== "PGRST202") return throwIf(error);
+  // A database without migration 068 yet: what the app can delete, table by table.
+  for (const table of ["deadlines", "subjects", "timetable_slots", "attendance", "marks", "settings"] as const) {
+    const { error: e } = await supabase.from(table).delete().eq("device_id", pin);
+    throwIf(e);
   }
-  // archives / snapshots tables may not exist; nothing else is ignored
-  const { error } = await supabase.from("semester_archives").delete().eq("device_id", pin);
-  if (!isMissingTable(error)) throwIf(error);
+  const { error: archives } = await supabase.from("semester_archives").delete().eq("device_id", pin);
+  if (!isMissingTable(archives)) throwIf(archives);
   await clearPortalSnapshots(pin);
-  // The feeds' token (migration 047): nothing should read an account after it is wiped.
   const { error: tokenError } = await supabase.from("feed_tokens").delete().eq("device_id", pin);
   if (!isMissingTable(tokenError)) throwIf(tokenError);
 }
 
-/** Everything the account holds, as one file. */
+/**
+ * The account's data as one file: everything the app keeps for this PIN that it can read. Not in
+ * it: the study files (they live in the Mac's study folder), and the record of active days, which
+ * the app may write but not read (docs/account.md).
+ */
 export async function exportAllData(pin: string) {
   const [
     settings,
@@ -86,6 +93,9 @@ export async function exportAllData(pin: string) {
     portalSnapshots,
     snapshotHistory,
     forecasts,
+    planTicks,
+    deskProgress,
+    syllabusTicks,
   ] = await Promise.all([
     fetchSettings(pin),
     fetchSubjects(pin),
@@ -97,9 +107,12 @@ export async function exportAllData(pin: string) {
     fetchPortalSnapshots(pin),
     fetchSnapshotHistory(pin),
     fetchForecasts(pin),
+    fetchPlanTicks(pin),
+    fetchDeskProgress(pin),
+    fetchTicks(pin),
   ]);
   return {
-    acadkit_export: 1,
+    acadkit_export: 2,
     exported_at: new Date().toISOString(),
     settings,
     subjects,
@@ -112,6 +125,10 @@ export async function exportAllData(pin: string) {
     // The two histories (migration 029) - what the analysis notebook reads.
     snapshot_history: snapshotHistory,
     forecasts,
+    // Progress (export version 2): the day plan's ticks, the Desk's and the syllabus ticks.
+    plan_ticks: planTicks,
+    desk_progress: deskProgress,
+    syllabus_ticks: syllabusTicks,
   };
 }
 
@@ -127,6 +144,9 @@ export interface AcadkitExport {
   portal_snapshots?: PortalSnapshot[];
   snapshot_history?: PortalSnapshotHistory[];
   forecasts?: ForecastLogRow[];
+  plan_ticks?: PlanTick[];
+  desk_progress?: DeskProgress[];
+  syllabus_ticks?: Tick[];
 }
 
 export interface ImportOptions {

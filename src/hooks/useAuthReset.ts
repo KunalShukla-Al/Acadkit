@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { resetAfterSignOut } from "@/lib/accountReset";
+import { clearAccountFromDevice } from "@/lib/accountReset";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/app";
 
@@ -15,7 +15,7 @@ export function useAuthReset(): void {
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_OUT") return;
-      void resetAfterSignOut(qc);
+      void clearAccountFromDevice(qc);
       resetPin();
       setName("");
     });

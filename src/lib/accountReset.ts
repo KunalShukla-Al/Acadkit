@@ -9,13 +9,12 @@ import { clearTomorrow } from "@/lib/tomorrow";
 export const RQ_CACHE_KEY = "acadkit:rq-cache";
 
 /**
- * Wipe what the previous account left on this device. Everything in memory
- * goes at once, before anything can render for the next account: the
- * account is marked ended, so downloads still running stop before their
- * next write; queries in flight are cancelled, so none lands in the
- * cleared client. The promise settles when the copies on disk are gone.
+ * Wipe what an account left on this device, after sign-out or a reset (Settings → Data). Everything
+ * in memory goes at once, before anything can render again: the account is marked ended, so
+ * downloads still running stop before their next write; queries in flight are cancelled, so none
+ * lands in the cleared client. The promise settles when the copies on disk are gone.
  */
-export function resetAfterSignOut(qc: QueryClient, store: AsyncStore = appStore()): Promise<void> {
+export function clearAccountFromDevice(qc: QueryClient, store: AsyncStore = appStore()): Promise<void> {
   endAccount();
   const cancelled = qc.cancelQueries();
   qc.clear();
