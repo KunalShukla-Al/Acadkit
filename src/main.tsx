@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { savedSession } from "@/lib/savedSession";
+import { readRecoveryReturn } from "@/lib/recovery";
 import { PublicEntry } from "@/public";
 // Fonts ship with the app (Latin only, the weights in use) rather than from Google Fonts: a render-blocking stylesheet from another origin was a network round trip on every cold start, and on a weak signal the first paint waited for it.
 import "@fontsource/plus-jakarta-sans/latin-400.css";
@@ -14,8 +15,10 @@ import "@fontsource/chakra-petch/latin-700.css";
 import "@/index.css";
 
 const root = createRoot(document.getElementById("root")!);
+// Arriving from a password-reset link: the app, opened on its recovery screen, signed in or not.
+const recovery = readRecoveryReturn(window.location);
 
-if (savedSession()) {
+if (recovery || savedSession()) {
   // Signed in on this device: the whole app, as before.
   void Promise.all([import("@/App"), import("@/lib/crashLog")]).then(([{ default: App }, crashLog]) => {
     // Before render: a crash while the tree is first mounting is still a
@@ -23,7 +26,7 @@ if (savedSession()) {
     crashLog.installGlobalErrorHandlers();
     root.render(
       <StrictMode>
-        <App />
+        <App recovery={recovery} />
       </StrictMode>
     );
   });

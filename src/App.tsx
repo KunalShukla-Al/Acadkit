@@ -21,6 +21,7 @@ import { RQ_CACHE_KEY, useAuthReset } from "@/hooks/useAuthReset";
 import { appStore } from "@/lib/offlineStore";
 import { entryScreen } from "@/lib/devices";
 import { useAppStore } from "@/store/app";
+import type { RecoveryReturn } from "@/lib/recovery";
 
 // The five tabs (src/lib/screens.ts), then the pages the corner and the top bar open.
 const Today = lazy(() => import("@/pages/Today"));
@@ -45,6 +46,7 @@ const DeskEvent = lazy(() => import("@/pages/desk/Event"));
 const DeskPriorities = lazy(() => import("@/pages/desk/Priorities"));
 const DeskPractice = lazy(() => import("@/pages/desk/Practice"));
 const Design = lazy(() => import("@/pages/Design"));
+const Recover = lazy(() => import("@/pages/Recover"));
 
 /** Query roots kept in memory only (see dehydrateOptions below). */
 const UNPERSISTED = new Set(["study-blob", "study-file", "study-download", "theme-account"]);
@@ -157,8 +159,11 @@ function AppRoutes() {
   );
 }
 
-/** `initialAuth`: arriving from the landing page (src/public.tsx) with Sign in or Get started already tapped. */
-export default function App({ initialAuth = null }: { initialAuth?: AuthMode | null } = {}) {
+/**
+ * `initialAuth`: arriving from the landing page (src/public.tsx) with Sign in or Get started already tapped.
+ * `recovery`: arriving from a password-reset link (src/lib/recovery.ts), which takes the whole screen until it's done.
+ */
+export default function App({ initialAuth = null, recovery = null }: { initialAuth?: AuthMode | null; recovery?: RecoveryReturn | null } = {}) {
   const pin = useAppStore((s) => s.pin);
   const { session, loading } = useSession();
   const { resolved: devicesResolved } = useAutoDevice(!!session);
@@ -208,8 +213,12 @@ export default function App({ initialAuth = null }: { initialAuth?: AuthMode | n
           <UpdatePrompt />
           {/* Order matters: hold the launch screen until the stored session has been read, or every launch flashes a sign-in screen at someone who is already signed in. */}
           {/* Not when arriving from the landing page: the visitor has already seen a page load, and a splash between tapping Sign in and the form would only be in the way. */}
-          {!initialAuth && <LaunchScreen ready={!loading} />}
-          {screen === "holding" ? (
+          {!initialAuth && !recovery && <LaunchScreen ready={!loading} />}
+          {recovery ? (
+            <Suspense fallback={<div className="min-h-dvh" />}>
+              <Recover link={recovery} />
+            </Suspense>
+          ) : screen === "holding" ? (
             <div className="min-h-dvh" />
           ) : screen === "sign-in" ? (
             <Welcome initialAuth={initialAuth} />
