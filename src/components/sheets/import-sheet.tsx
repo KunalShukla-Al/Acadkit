@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useResetOn } from "@/hooks/useResetOn";
 import { useQueryClient } from "@tanstack/react-query";
-import { Archive, CalendarDays, ClipboardList, Clock3, ListChecks, Loader2 } from "lucide-react";
+import { Archive, CalendarDays, CheckCheck, ClipboardList, Clock3, ListChecks, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Sheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,7 @@ const ROWS: Array<{
     icon: Clock3,
     label: "Subjects & timetable",
     count: (d) => (d.timetable ?? []).length,
-    note: "adds missing subjects by code; replaces the timetable only if the file has one",
+    note: "adds missing subjects by code and fills in the ones you have; replaces the timetable only if the file has one",
   },
   {
     key: "history",
@@ -56,6 +56,13 @@ const ROWS: Array<{
     count: (d) => (d.archives ?? []).length,
     note: "your CGPA history - same-named semesters are skipped",
   },
+  {
+    key: "progress",
+    icon: CheckCheck,
+    label: "Study progress",
+    count: (d) => (d.plan_ticks ?? []).length + (d.desk_progress ?? []).length + (d.syllabus_ticks ?? []).length,
+    note: "day-plan ticks, Desk answers and syllabus ticks - merged, nothing here is overwritten",
+  },
 ];
 
 /**
@@ -68,6 +75,7 @@ const DEFAULT_OPTIONS: ImportOptions = {
   deadlines: false,
   holidays: false,
   archives: false,
+  progress: false,
 };
 
 export function ImportSheet({ data, onClose }: ImportSheetProps) {
@@ -95,6 +103,7 @@ export function ImportSheet({ data, onClose }: ImportSheetProps) {
           opts.deadlines && `${res.deadlines} deadlines`,
           opts.holidays && "holidays",
           opts.archives && `${res.archives} past semesters`,
+          opts.progress && `${res.progress} ticks and Desk answers`,
         ]
           .filter(Boolean)
           .join(" · "),

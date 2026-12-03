@@ -5,7 +5,7 @@ Settings → Data has two buttons that cover the account:
 - **Export my data as JSON** runs `exportAllData` (`src/api/account.ts`). The line under it says the study files aren't in it.
 - **Reset this account** downloads that export first, then runs `deleteAllData`, which calls `reset_account` (migration 068). Then it clears this device (`clearAccountFromDevice`, `src/lib/accountReset.ts`) and runs `seedAccount`. Its dialog lists what goes and what stays.
 
-This page records what each one reaches. It closes blocker 9 with the all-or-nothing import, and PR slice 5 in [v2.md](v2.md).
+This page records what each one reaches, and what a restore brings back. It closes blocker 9 with the all-or-nothing import, and PR slice 5 in [v2.md](v2.md).
 
 As of 1 Dec 2026: migrations through `068`. Policies were read from the live database on 27 Nov.
 
@@ -81,8 +81,30 @@ Bucket `study-files` (025), one folder per PIN.
 
 After a reset, `clearAccountFromDevice` removes what sign-out removes: tomorrow's offline downloads, the files opened on this device, the persisted query cache and the record of pending deletes.
 
+## Backup and restore
+
+`src/api/restore.rehearsal.test.ts` rehearses a restore against the local database: `npm run db:rehearse` here, and CI's database job on every change to `supabase/` or `src/api/`. Account A fills every section and downloads its backup. Account B signs up and gets two of the same subjects from the portal, as onboarding gives them. Then B restores the file with every option on, and the two exports are compared section by section.
+
+| Section | Import option | What B has afterwards |
+| --- | --- | --- |
+| Subjects | Subjects & timetable | A subject B lacked arrives whole. One B had keeps B's name, colour and credits, and takes the backup's marks plan, target grade, medical leave, internal-only flag, short name and faculty wherever B's copy has none. |
+| Timetable | Subjects & timetable | The backup's, in place of B's |
+| Attendance, marks | Attendance & marks | The backup's rows, merged: a class or component B already has keeps B's. Each mark keeps the date it came in. |
+| Portal totals | Attendance & marks | The backup's, where newer than B's |
+| Portal history, forecasts | Attendance & marks | The same rows. History rows are marked `restore`. |
+| Deadlines | Deadlines | The backup's, in place of B's, each with the file it was read from |
+| Past semesters | Past semesters | The backup's, except a name B already has |
+| Holidays, semester dates | Holidays & semester dates | The backup's |
+| Day-plan, Desk and syllabus progress | Study progress | The backup's, merged: an item B has keeps B's state |
+| Other settings | none | B's own. Name, semester, target SGPA, minimum attendance and theme come from onboarding and Settings. |
+| Active days | none | Not in the backup: the app can't read them |
+| Study files | none | Not in the backup (below) |
+
+Restoring the same backup a second time changes nothing.
+
+A backup holds no study files. They live in the Mac's study folder, and the bucket mirrors it under `<pin>/`. A second account's folder stays empty, which the rehearsal checks. Its files come from the Mac: set `STUDY_PIN` in the Mac's `.env.local` to the new PIN, and the next sync uploads the folder and indexes it for search.
+
 ## What to know
 
 - The Mac's own Desk app keeps its progress in its own store. `scripts/desk-bridge.mjs` sends it back at the next sync, so a reset Desk refills from the Mac unless the Mac app is reset too.
-- Import restores the sections it always has. It doesn't yet restore the three progress sections export now writes (version 2); the backup-and-restore rehearsal (3 Dec) covers them.
 - Wrapped's new-semester clear (`clearAcademicData`) is narrower by design. When the folder moves on, the Mac's `clearOldSupabase` (`scripts/lib/semester.mjs`) removes the histories, the queues and their inbox copies, suggestions, syllabus ticks for courses that are gone, and stale chunks.

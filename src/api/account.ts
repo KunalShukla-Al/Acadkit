@@ -20,7 +20,7 @@ import type {
   TimetableSlot,
 } from "@acadkit/core/types";
 import type { Insert } from "@/lib/database";
-import type { DeskProgress } from "@/lib/desk";
+import type { DeskProgress, DeskResult, DeskStatus } from "@/lib/desk";
 import type { Tick } from "@/lib/units";
 import { supabase } from "@/lib/supabase";
 import { fetchAttendance } from "@/api/attendance";
@@ -155,15 +155,19 @@ export interface ImportOptions {
   deadlines: boolean;
   holidays: boolean; // declared holidays + sem dates
   archives: boolean; // past semesters
+  progress: boolean; // day-plan, Desk and syllabus progress
 }
 
 export interface ImportResult {
   subjects: number;
+  /** Subjects this account had, given the details only the file's copy set. */
+  filled: number;
   slots: number;
   attendance: number;
   marks: number;
   deadlines: number;
   archives: number;
+  progress: number;
 }
 
 const codeKey = (code: string) => code.trim().toUpperCase();
@@ -177,7 +181,13 @@ const COMPONENTS: Record<MarkComponentType, true> = { CT: true, Lab: true, Assig
 const DEADLINE_TYPES: Record<DeadlineType, true> = { exam: true, assignment: true, lab: true, other: true };
 const DEADLINE_STATUSES: Record<DeadlineStatus, true> = { pending: true, done: true };
 const PRIORITIES: Record<DeadlinePriority, true> = { low: true, medium: true, high: true };
+const DESK_STATUSES: Record<DeskStatus, true> = { new: true, learning: true, done: true, revise: true };
+const DESK_RESULTS: Record<DeskResult, true> = { correct: true, wrong: true, unreviewed: true };
 const allowed = (set: Record<string, true>, value: unknown) => typeof value === "string" && Object.prototype.hasOwnProperty.call(set, value);
+
+/** Values in groups of a hundred: every one rides in the URL of a delete. */
+const chunks = <T,>(values: T[]): T[][] =>
+  Array.from({ length: Math.ceil(values.length / 100) }, (_, i) => values.slice(i * 100, i * 100 + 100));
 
 /** One step that takes back a write; a failed import runs them newest first. */
 type Undo = () => Promise<void>;
@@ -206,7 +216,7 @@ export async function importData(
   data: AcadkitExport,
   opts: ImportOptions
 ): Promise<ImportResult> {
-  const result: ImportResult = { subjects: 0, slots: 0, attendance: 0, marks: 0, deadlines: 0, archives: 0 };
+  const result: ImportResult = { subjects: 0, filled: 0, slots: 0, attendance: 0, marks: 0, deadlines: 0, archives: 0, progress: 0 };
   const current = await fetchSubjects(pin);
   const codeToId = new Map(current.map((s) => [codeKey(s.code), s.id]));
   const importedIdToCode = new Map((data.subjects ?? []).map((s) => [s.id, codeKey(s.code)]));
@@ -217,6 +227,27 @@ export async function importData(
   };
 
   // ---- 1. Plan every write, from the file and what this account already has ----
+
+  // A subject this account already has keeps its name, colour and credits, and takes from the file
+  // only what its own copy hasn't set. An account whose subjects came from the portal or the preset
+  // would otherwise lose the backup's marks plans and targets.
+  const filled = (opts.subjects ? (data.subjects ?? []) : [])
+    .map((s) => {
+      const had = current.find((c) => codeKey(c.code) === codeKey(s.code));
+      if (!had) return null;
+      const patch: Partial<Subject> = {
+        ...(had.assessment == null && s.assessment ? { assessment: s.assessment } : {}),
+        ...(had.target_grade == null && s.target_grade ? { target_grade: s.target_grade } : {}),
+        ...(!had.medical_leave && s.medical_leave ? { medical_leave: true } : {}),
+        ...(!had.internal_only && s.internal_only ? { internal_only: true } : {}),
+        ...(!had.short_name && s.short_name ? { short_name: s.short_name } : {}),
+        ...(!had.faculty && s.faculty ? { faculty: s.faculty } : {}),
+      };
+      const keys = Object.keys(patch) as (keyof Subject)[];
+      const was = Object.fromEntries(keys.map((k) => [k, had[k] ?? null])) as Partial<Subject>;
+      return keys.length ? { id: had.id, patch, was } : null;
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
 
   const subjects = (opts.subjects ? (data.subjects ?? []) : [])
     .filter((s) => !codeToId.has(codeKey(s.code)))
@@ -294,6 +325,8 @@ export async function importData(
         max_marks: m.max_marks,
         is_external: m.is_external,
         source: m.source ?? "manual",
+        // when the mark came in: marks list in that order, and an archived semester records it
+        ...(m.added_at ? { added_at: m.added_at } : {}),
       });
     }
   }
@@ -362,6 +395,7 @@ export async function importData(
     status: d.status ?? "pending",
     priority: d.priority ?? "medium",
     max_marks: d.max_marks ?? null,
+    source: d.source ?? null, // the file it was read from, which its sheet names
   }));
 
   const labels = new Set(
@@ -380,6 +414,30 @@ export async function importData(
       sem_end: a.sem_end,
       ...(a.archived_at ? { archived_at: a.archived_at } : {}),
     }));
+
+  // Progress (export version 2), merged: a tick or Desk answer already here keeps its own.
+  const planTicks = (opts.progress ? (data.plan_ticks ?? []) : []).map((t) => ({
+    device_id: pin,
+    task_id: t.task_id,
+    ...(t.done_at ? { done_at: t.done_at } : {}),
+  }));
+  const desk = (opts.progress ? (data.desk_progress ?? []) : []).map((r) => ({
+    device_id: pin,
+    item_key: r.item_key,
+    status: r.status ?? null,
+    flag: r.flag ?? false,
+    pick: r.pick ?? null,
+    attempted_at: r.attempted_at ?? null,
+    result: r.result ?? null,
+    note: r.note ?? null,
+    ...(r.updated_at ? { updated_at: r.updated_at } : {}),
+  }));
+  const syllabus = (opts.progress ? (data.syllabus_ticks ?? []) : []).map((t) => ({
+    device_id: pin,
+    course_code: t.course_code,
+    unit: t.unit,
+    topic: t.topic,
+  }));
 
   const holidays: Partial<Settings> | null =
     opts.holidays && data.settings
@@ -402,6 +460,18 @@ export async function importData(
     ...deadlines
       .filter((d) => !allowed(DEADLINE_TYPES, d.type) || !allowed(DEADLINE_STATUSES, d.status) || !allowed(PRIORITIES, d.priority))
       .map((d) => `deadline "${d.title}"`),
+    ...desk
+      .filter(
+        (r) =>
+          typeof r.item_key !== "string" ||
+          r.item_key.length < 1 ||
+          r.item_key.length > 160 ||
+          (r.status !== null && !allowed(DESK_STATUSES, r.status)) ||
+          (r.result !== null && !allowed(DESK_RESULTS, r.result)) ||
+          (r.pick !== null && !/^[A-F]$/.test(r.pick)) ||
+          (r.note?.length ?? 0) > 2000
+      )
+      .map((r) => `Desk progress for "${r.item_key}"`),
   ];
   if (problems.length) {
     const more = problems.length > 3 ? `, and ${problems.length - 3} more` : "";
@@ -418,6 +488,13 @@ export async function importData(
       undo.push(() => deleteIds("subjects", subjects.map((s) => s.id)));
     }
     result.subjects = subjects.length;
+
+    for (const f of filled) {
+      const { error } = await supabase.from("subjects").update(f.patch).eq("id", f.id);
+      throwIf(error);
+      undo.push(async () => throwIf((await supabase.from("subjects").update(f.was).eq("id", f.id)).error));
+    }
+    result.filled = filled.length;
 
     if (slots.length) {
       undo.push(await replaceRows("timetable_slots", pin, slots.map((sl) => sl.id), () => supabase.from("timetable_slots").insert(slots)));
@@ -477,6 +554,50 @@ export async function importData(
           ...("sem_end" in holidays ? { sem_end: was?.sem_end ?? null } : {}),
         })
       );
+    }
+
+    // ignoreDuplicates and select(), as for attendance: only the rows written are counted and taken back.
+    if (planTicks.length) {
+      const { data: written, error } = await supabase
+        .from("plan_ticks")
+        .upsert(planTicks, { onConflict: "device_id,task_id", ignoreDuplicates: true })
+        .select("task_id");
+      throwIf(error);
+      const ids = (written ?? []).map((r) => r.task_id);
+      undo.push(async () => {
+        for (const part of chunks(ids)) throwIf((await supabase.from("plan_ticks").delete().eq("device_id", pin).in("task_id", part)).error);
+      });
+      result.progress += ids.length;
+    }
+
+    if (desk.length) {
+      const { data: written, error } = await supabase
+        .from("desk_progress")
+        .upsert(desk, { onConflict: "device_id,item_key", ignoreDuplicates: true })
+        .select("item_key");
+      throwIf(error);
+      const keys = (written ?? []).map((r) => r.item_key);
+      undo.push(async () => {
+        for (const part of chunks(keys)) throwIf((await supabase.from("desk_progress").delete().eq("device_id", pin).in("item_key", part)).error);
+      });
+      result.progress += keys.length;
+    }
+
+    if (syllabus.length) {
+      const { data: written, error } = await supabase
+        .from("syllabus_progress")
+        .upsert(syllabus, { onConflict: "device_id,course_code,unit,topic", ignoreDuplicates: true })
+        .select("course_code, unit, topic");
+      throwIf(error);
+      const rows = written ?? [];
+      undo.push(async () => {
+        for (const r of rows)
+          throwIf(
+            (await supabase.from("syllabus_progress").delete().eq("device_id", pin).eq("course_code", r.course_code).eq("unit", r.unit).eq("topic", r.topic))
+              .error
+          );
+      });
+      result.progress += rows.length;
     }
 
     // The two histories can't be deleted under row-level security, so they're written last, once

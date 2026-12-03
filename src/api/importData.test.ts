@@ -122,7 +122,7 @@ vi.mock("@/lib/supabase", () => ({
 const { deleteAllData, exportAllData, importData } = await import("@/api/account");
 
 const PIN = "0404";
-const NONE = { subjects: false, history: false, deadlines: false, holidays: false, archives: false };
+const NONE = { subjects: false, history: false, deadlines: false, holidays: false, archives: false, progress: false };
 
 const subject = (id: string, code: string, extra: Partial<Subject> = {}): Subject => ({
   id,
@@ -261,6 +261,65 @@ describe("importData restores attendance, marks and archives by merging", () => 
     );
     expect(res.archives).toBe(1);
     expect(db.semester_archives.map((a) => a.label).sort()).toEqual(["Semester 1", "Semester 2"]);
+  });
+});
+
+describe("importData fills in subjects and merges progress", () => {
+  const assessment: Assessment = { internal: 60, complete: true, components: [{ key: "k", label: "FT-1", type: "CT", max: 15 }] };
+  /** The backup's copy of the subject this account already has, with what it was given later. */
+  const theirs = subject("file-dsa", "21CSC201J", { name: "Other name", color_hex: "#222", assessment, target_grade: "O", medical_leave: true, short_name: "DSA" });
+  const progress = {
+    plan_ticks: [{ task_id: "t1", done_at: "2026-12-01T10:00:00Z" }],
+    desk_progress: [
+      { item_key: "OS/q1", status: "done" as const, flag: false, pick: "B", attempted_at: null, result: "correct" as const, note: null, updated_at: "2026-12-01T10:00:00Z" },
+      { item_key: "OS/q2", status: "revise" as const, flag: true, pick: null, attempted_at: null, result: null, note: "again", updated_at: "2026-12-01T11:00:00Z" },
+    ],
+    syllabus_ticks: [{ course_code: "21CSC201J", unit: 1, topic: "Arrays" }],
+  };
+
+  beforeEach(() => {
+    db.subjects = [{ ...subject("here-dsa", "21CSC201J", { target_grade: "A", assessment: null, medical_leave: null, short_name: null }) }];
+    db.plan_ticks = [];
+    db.desk_progress = [{ device_id: PIN, item_key: "OS/q1", status: "learning", flag: false, pick: null, attempted_at: null, result: null, note: null }];
+    db.syllabus_progress = [];
+  });
+
+  it("gives a subject this account has what only the file's copy set, and keeps the rest its own", async () => {
+    const res = await importData(PIN, { subjects: [theirs] }, { ...NONE, subjects: true });
+    expect(res).toMatchObject({ subjects: 0, filled: 1 });
+    expect(db.subjects).toHaveLength(1);
+    expect(db.subjects[0]).toMatchObject({ assessment, medical_leave: true, short_name: "DSA", target_grade: "A", name: "21CSC201J", color_hex: "#000" });
+  });
+
+  it("adds progress this account doesn't have and keeps what it has", async () => {
+    const res = await importData(PIN, progress, { ...NONE, progress: true });
+    expect(res.progress).toBe(3);
+    expect(db.plan_ticks).toEqual([expect.objectContaining({ device_id: PIN, task_id: "t1", done_at: "2026-12-01T10:00:00Z" })]);
+    expect(db.desk_progress.map((r) => [r.item_key, r.status])).toEqual([
+      ["OS/q1", "learning"],
+      ["OS/q2", "revise"],
+    ]);
+    expect(db.syllabus_progress).toEqual([expect.objectContaining({ device_id: PIN, course_code: "21CSC201J", unit: 1, topic: "Arrays" })]);
+  });
+
+  it("leaves progress alone unless it is chosen", async () => {
+    await importData(PIN, progress, { ...NONE, subjects: true });
+    expect(db.plan_ticks).toEqual([]);
+    expect(db.desk_progress).toHaveLength(1);
+  });
+
+  it("refuses Desk progress the database would reject, before writing anything", async () => {
+    const bad = { desk_progress: [{ ...progress.desk_progress[1], pick: "Z" }] };
+    await expect(importData(PIN, bad, { ...NONE, progress: true })).rejects.toThrow('Desk progress for "OS/q2"');
+    expect(log.filter((l) => !l.startsWith("select:"))).toEqual([]);
+  });
+
+  it("takes back the filled-in subject and the progress when a later write fails", async () => {
+    failAt = "upsert:syllabus_progress";
+    failError = { message: "connection reset" };
+    const before = structuredClone(db);
+    await expect(importData(PIN, { subjects: [theirs], ...progress }, { ...NONE, subjects: true, progress: true })).rejects.toThrow(/Nothing was changed/);
+    expect(db).toEqual(before);
   });
 });
 
