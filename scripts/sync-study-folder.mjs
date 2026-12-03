@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 import { applyDeletions } from "./apply-study-deletions.mjs";
 import { applyUploads } from "./apply-study-uploads.mjs";
 import { indexStudyFolder } from "./study-index/index.mjs";
-import { buildRenditions } from "./lib/renditions.mjs";
+import { buildRenditions, RENDITION } from "./lib/renditions.mjs";
+import { describeSkip, skipReport } from "./lib/skips.mjs";
 import { isUnreadable, keepLastUpload } from "./lib/unreadable.mjs";
 import { macClient } from "./lib/mac-client.mjs";
 import { pyqNote, readPaperbank } from "./lib/paperbank.mjs";
@@ -215,8 +216,8 @@ for (const [apply, what] of [[applyDeletions, "deletions"], [applyUploads, "uplo
 }
 
 const files = [];
-const skippedLarge = [];
-const unreadable = [];
+// What this sync leaves off Study, or puts there incomplete, and why (scripts/lib/skips.mjs).
+const skips = [];
 const walked = (await walk(dir)).sort();
 // Subject, unit and kind, read off each path (scripts/lib/tags.mjs). A
 // subject folder named by title alone ("Operating_Systems") finds its code
@@ -246,7 +247,7 @@ for (const { root, prefix, rels } of roots) {
     try {
       info = await stat(full);
       if (info.size > MAX_BYTES) {
-        skippedLarge.push(`${prefix}${rel} (${mb(info.size)})`);
+        skips.push({ path: `${prefix}${rel}`, reason: "too-big", size: info.size });
         continue;
       }
       bytes = await readFile(full);
@@ -255,7 +256,7 @@ for (const { root, prefix, rels } of roots) {
       if (!isUnreadable(err)) continue;
       const kept = keepLastUpload(`${prefix}${rel}`, prevFiles, remoteKeys);
       if (kept) files.push({ ...kept, root, rel });
-      unreadable.push(`${prefix}${rel} (${err.code ?? err.message})${kept ? ", kept its last upload" : ""}`);
+      skips.push({ path: `${prefix}${rel}`, reason: "unreadable", code: err.code ?? err.message, kept: Boolean(kept) });
       continue;
     }
     const sha = createHash("sha256").update(bytes).digest("hex");
@@ -332,14 +333,15 @@ try {
 } catch (err) {
   console.error(`Storage: ${err.message}. Uploading without the 950 MB check.`);
 }
+for (const f of storage?.refused ?? []) skips.push({ path: f.path, reason: "no-room", size: f.uploadSize ?? f.size });
+// An Office file that wouldn't convert, or whose preview had no room, opens as a download only.
+for (const f of files) if (RENDITION[f.ext] && !f.preview) skips.push({ path: f.path, reason: "no-preview" });
 
 console.log(`${path.basename(dir)}: ${files.length} files, ${mb(files.reduce((s, f) => s + f.size, 0))}`);
 for (const { prefix } of roots.slice(1)) console.log(`  of which ${prefix.slice(0, -1)} (next semester): ${files.filter((f) => f.path.startsWith(prefix)).length}`);
 if (storage) console.log(`Storage: ${mb(storage.before)} of ${mb(STORAGE_LIMIT)} in the bucket, ${mb(storage.after)} after this sync`);
 console.log(`Upload ${toUpload.length} (${mb(toUpload.reduce((s, f) => s + (f.uploadSize ?? f.size), 0))}), remove ${toRemove.length}`);
-for (const s of skippedLarge) console.log(`  skipped, over 50 MB: ${s}`);
-for (const s of unreadable) console.log(`  couldn't read, tried again next sync: ${s}`);
-for (const f of storage?.refused ?? []) console.log(`  not uploaded, the bucket would pass ${mb(UPLOAD_CAP)}: ${f.path} (${mb(f.uploadSize ?? f.size)})`);
+for (const s of skips) console.log(`  ${describeSkip(s, { cap: UPLOAD_CAP })}`);
 
 /** Exam prep: { tests: [{ subject_code, label, due_date, title, portion, pattern, papers, topics: [{ topic, unit, seen, of }], files: [{ path, why }] }] }. */
 async function readPrep(root, known, moved) {
@@ -474,7 +476,7 @@ await Promise.all(Array.from({ length: 4 }, worker));
 if (failed) {
   // Keep the old manifest: it only points at blobs that exist.
   console.error(`${failed} upload(s) failed. The app still shows the previous sync; run this again.`);
-  await reportJobs({ supabase, pin, ran: { sync: { at: Date.now(), ok: false, note: `${failed} upload${failed === 1 ? "" : "s"} failed` } } });
+  await reportJobs({ supabase, pin, ran: { sync: { at: Date.now(), ok: false, note: `${failed} upload${failed === 1 ? "" : "s"} failed`, skipped: skipReport(skips) } } });
   process.exit(1);
 }
 
@@ -807,5 +809,5 @@ if (!noIndex && rebuild) {
 }
 
 // For the Mac line on Today (scripts/lib/jobs.mjs).
-await reportJobs({ supabase, pin, ran: { sync: { at: Date.now(), ok: true, note: `${files.length} files` } } });
+await reportJobs({ supabase, pin, ran: { sync: { at: Date.now(), ok: true, note: `${files.length} files`, skipped: skipReport(skips) } } });
 console.log(`Synced. ${files.length} files are on Study.`);

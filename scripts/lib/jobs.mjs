@@ -1,7 +1,9 @@
 /**
  * When the Mac last ran each of its jobs, for the Mac line on Today
  * (src/lib/macJobs.ts): <pin>/jobs.json in the study bucket,
- * { version: 1, jobs: { <job>: { at, ok, note? } } }.
+ * { version: 1, jobs: { <job>: { at, ok, note?, skipped? } } }. A sync's
+ * `skipped` is { count, files }: what it left off Study, or put there
+ * incomplete, and why (scripts/lib/skips.mjs).
  *
  *   sync       the study folder's sync (scripts/sync-study-folder.mjs)
  *   night      the night shift's job (scripts/night-shift.mjs)
@@ -17,12 +19,16 @@ import path from "node:path";
 export const JOBS_FILE = path.join(homedir(), "Library", "Application Support", "AcadKit", "jobs.json");
 const EVERY = 10 * 60_000;
 
-/** `saved` with `ran` merged in, and whether an outcome changed (a job new, or now failing or fixed). */
+/**
+ * `saved` with `ran` merged in, and whether an outcome changed: a job new, now failing or fixed,
+ * or a sync leaving out a different number of files.
+ */
 export function mergeJobs(saved, ran) {
   const jobs = { ...saved };
   let changed = false;
   for (const [name, entry] of Object.entries(ran)) {
-    if (!jobs[name] || jobs[name].ok !== entry.ok) changed = true;
+    const was = jobs[name];
+    if (!was || was.ok !== entry.ok || (was.skipped?.count ?? 0) !== (entry.skipped?.count ?? 0)) changed = true;
     jobs[name] = entry;
   }
   return { jobs, changed };

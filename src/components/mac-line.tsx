@@ -5,13 +5,13 @@ import { fetchMacJobs } from "@/api/studyFiles";
 import { Line } from "@/components/primitives/line";
 import { Sheet } from "@/components/primitives/sheet";
 import { usePin } from "@/hooks/useData";
-import { ago, JOBS, macLine } from "@/lib/macJobs";
+import { ago, JOBS, macLine, skipWhy } from "@/lib/macJobs";
 import { cn } from "@/lib/utils";
 
 /**
- * Today's last line: how the Mac's jobs are going, in one line (a failure,
- * a Mac that's gone quiet, or that it's keeping up). Tapped, when each job
- * last ran and what it said.
+ * Study's last line: how the Mac's jobs are going, in one line (a failure,
+ * a Mac that's gone quiet, a partial sync, or that it's keeping up). Tapped,
+ * when each job last ran and what it said, with any files the sync left out.
  */
 export function MacLine() {
   const pin = usePin();
@@ -37,6 +37,19 @@ export function MacLine() {
                 <span className="min-w-0">
                   <span className="font-semibold">{label}</span>
                   {job?.note && <span className={cn("block text-xs", job.ok ? "text-muted" : "text-bad-deep")}>{job.note}</span>}
+                  {job?.skipped && job.skipped.count > 0 && (
+                    <ul aria-label="Files left out" className="mt-2 space-y-1.5">
+                      {job.skipped.files.map((f) => (
+                        <li key={f.path} className="text-xs" title={f.path}>
+                          <span className="block truncate font-semibold">{f.path.split("/").pop()}</span>
+                          <span className="block text-warn-deep">{skipWhy(f)}</span>
+                        </li>
+                      ))}
+                      {job.skipped.count > job.skipped.files.length && (
+                        <li className="text-xs text-muted">and {job.skipped.count - job.skipped.files.length} more, in the Mac's sync log</li>
+                      )}
+                    </ul>
+                  )}
                 </span>
                 <span className={cn("tabular shrink-0", job && !job.ok ? "text-bad-deep" : "text-muted")}>
                   {job ? `${job.ok ? "" : "failed "}${ago(now - job.at)}` : "not yet"}
