@@ -78,9 +78,9 @@ jobs:
           retention-days: 7
 
   changes:
-    # Whether this push or pull request touches supabase/: the RLS job below
-    # takes about four minutes to start a local Supabase, and nothing else
-    # can change what it tests.
+    # Whether this push or pull request touches supabase/ or src/api/: the
+    # database job below takes about four minutes to start a local Supabase,
+    # and nothing else can change what it tests.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -95,7 +95,7 @@ jobs:
           base="${{ github.event.pull_request.base.sha || github.event.before }}"
           if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$base" 2>/dev/null; then
             echo "supabase=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$base" "${{ github.sha }}" | grep -q '^supabase/'; then
+          elif git diff --name-only "$base" "${{ github.sha }}" | grep -qE '^(supabase|src/api)/'; then
             echo "supabase=true" >> "$GITHUB_OUTPUT"
           else
             echo "supabase=false" >> "$GITHUB_OUTPUT"
@@ -124,6 +124,17 @@ jobs:
 
       - name: RLS tests
         run: supabase test db --local
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      # One account's backup restored on a second account, compared section by section.
+      - name: Backup and restore rehearsal
+        run: bash scripts/local-db.sh rehearse
 
       - name: Database types match the migrations
         run: |

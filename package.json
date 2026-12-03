@@ -31,6 +31,7 @@
     "db:start": "bash scripts/local-db.sh start",
     "db:test": "bash scripts/local-db.sh test",
     "db:reset": "bash scripts/local-db.sh reset",
+    "db:rehearse": "bash scripts/local-db.sh rehearse",
     "db:types": "bash scripts/local-db.sh types",
     "db:stop": "bash scripts/local-db.sh stop",
     "errors": "node --env-file-if-exists=.env.local scripts/error-report.mjs",

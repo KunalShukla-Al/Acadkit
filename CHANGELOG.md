@@ -157,6 +157,12 @@ existing data or installs, a minor version for new features, a patch version for
 
 ### Fixed
 
+- Restoring a backup (Settings → Data → Import) brings back what it used to leave out. A new
+  "Study progress" option restores the day-plan, Desk and syllabus progress. Each mark keeps the
+  date it came in, and each deadline keeps the file it was read from. A subject you already have
+  takes the backup's marks plan, target grade, medical leave, short name and faculty wherever yours
+  has none, so an account set up from the portal doesn't lose them. A rehearsal restores one
+  account's backup on a second account and compares the two (`npm run db:rehearse`).
 - Reset this account (Settings → Data) deletes everything the account keeps, in one step: the
   portal and forecast histories the app couldn't delete before, and the day-plan, Desk and syllabus
   progress it left behind. A copy of your data downloads first, and this device's offline

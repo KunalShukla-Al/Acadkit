@@ -111,7 +111,7 @@ export const IMPORT_PARTIAL_FAILURE = {
   pin: PIN,
   account,
   backup,
-  options: { subjects: true, history: true, deadlines: true, holidays: false, archives: false },
+  options: { subjects: true, history: true, deadlines: true, holidays: false, archives: false, progress: false },
   /** The call the database rejects, and how PostgREST reports it. */
   failsAt: "insert:marks",
   error: { code: "23514", message: 'new row for relation "marks" violates check constraint "marks_component_type_check"' },
