@@ -43,6 +43,10 @@ existing data or installs, a minor version for new features, a patch version for
 
 ### Added
 
+- Study's Mac line says when the last sync was partial: "Your Mac's last sync was partial · 2 files
+  left out". Tapped, it names each file and why: over 50 MB, no room left in storage, unreadable on
+  the Mac (with its last version still showing), or an Office file that wouldn't convert for a
+  preview. A clean sync still reads "Your Mac is keeping up".
 - Password reset. "Forgot your password?" on the sign-in screen emails a link, and the answer reads
   the same whether or not the address has an account. The link opens a page to choose a new password;
   one that has expired, been used or been cut short says so and offers a new one.

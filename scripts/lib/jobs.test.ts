@@ -23,6 +23,14 @@ describe("the Mac's jobs", () => {
     expect(mergeJobs(saved, { night: { at: 2, ok: true } })).toEqual({ jobs: { sync: { at: 1, ok: true }, night: { at: 2, ok: true } }, changed: true });
   });
 
+  it("call it a change when a sync leaves out a different number of files", () => {
+    const one = { count: 1, files: [{ path: "a.docx", reason: "no-preview" }] };
+    const saved = { sync: { at: 1, ok: true, skipped: one } };
+    expect(mergeJobs(saved, { sync: { at: 2, ok: true, skipped: one } }).changed).toBe(false);
+    expect(mergeJobs(saved, { sync: { at: 2, ok: true, skipped: { count: 0, files: [] } } }).changed).toBe(true);
+    expect(mergeJobs({ sync: { at: 1, ok: true } }, { sync: { at: 2, ok: true, skipped: one } }).changed).toBe(true);
+  });
+
   it("upload at most every 10 minutes unless something changed, keeping the Mac's copy current", async () => {
     const { sent, supabase } = bucket();
     const file = path.join(dir, "jobs.json");
