@@ -99,7 +99,7 @@ export default function Practice() {
         <>
           <QuestionCard key={item.key} course={c} item={item} progress={progress.get(item.key) ?? null} />
           <nav className="flex items-center gap-2 px-1" aria-label="Questions">
-            <button type="button" onClick={() => go(-1)} aria-label="Previous question" className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-2 hover:bg-surface-2/70">
+            <button type="button" onClick={() => go(-1)} aria-label="Previous question" aria-keyshortcuts="ArrowLeft" className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-2 hover:bg-surface-2/70">
               <ChevronLeft className="h-5 w-5" />
             </button>
             <span className="flex-1 text-center text-sm font-bold tabular">
@@ -108,7 +108,7 @@ export default function Practice() {
             <button type="button" onClick={() => setAt(Math.floor(Math.random() * items.length))} aria-label="Random question" className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-2 hover:bg-surface-2/70">
               <Shuffle className="h-4 w-4" />
             </button>
-            <button type="button" onClick={() => go(1)} aria-label="Next question" className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-2 hover:bg-surface-2/70">
+            <button type="button" onClick={() => go(1)} aria-label="Next question" aria-keyshortcuts="ArrowRight" className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-2 hover:bg-surface-2/70">
               <ChevronRight className="h-5 w-5" />
             </button>
           </nav>

@@ -407,6 +407,25 @@
   .roll-out-up, .roll-out-down { animation: none; opacity: 0; }
 }
 
+/* The icon buttons' tip (layout/glide-tip.tsx): it fades in by a button, then glides from one button to the next. */
+.glide-tip {
+  position: fixed; left: 0; top: 0; z-index: 70; pointer-events: none;
+  display: flex; align-items: center; gap: 6px; width: max-content; max-width: 260px;
+  padding: 4px 8px; border-radius: 8px;
+  background: hsl(var(--ink)); color: hsl(var(--bg));
+  font-size: 12px; font-weight: 600; line-height: 1.35;
+  box-shadow: 0 4px 14px rgb(0 0 0 / .18);
+  opacity: 0; translate: 0 -3px;
+  transition: opacity .12s ease-out, translate .12s ease-out, transform .2s cubic-bezier(.2, .8, .2, 1);
+}
+.glide-tip[data-side="above"] { translate: 0 3px; }
+.glide-tip[data-open="true"] { opacity: 1; translate: 0 0; }
+.glide-tip[data-glide="false"] { transition: opacity .12s ease-out, translate .12s ease-out; }
+.glide-tip kbd { font: inherit; font-size: 11px; min-width: 18px; padding: 0 4px; border-radius: 4px; text-align: center; background: hsl(var(--bg) / .18); }
+@media (prefers-reduced-motion: reduce) {
+  .glide-tip[data-open] { transition: opacity .12s ease-out; translate: none; }
+}
+
 /* While a search runs, a scan line sweeps along the bar. */
 .find-scan { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; overflow: hidden; }
 .find-scan::after {

@@ -23,6 +23,7 @@ export function FindButton({ find, disabled }: { find: FindState; disabled?: boo
       key={glint}
       className="find-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-ink disabled:opacity-40"
       aria-label={find.open ? "Close search" : "Search in this file"}
+      aria-keyshortcuts={find.open ? undefined : "Meta+F Control+F"}
       aria-expanded={find.open}
     >
       <motion.span
