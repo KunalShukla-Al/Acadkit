@@ -40,7 +40,6 @@ Every table is keyed by `device_id` (the PIN). "App may delete" is the signed-in
 | `push_subscriptions` | this phone's notifications | 011 |
 | `study_chunks` | the search index of the study files, which stay | 030 |
 | `error_log`, `sent_notifications` | operational, not the account's data | 009, 011 |
-| `mytube_sync` | keyed by the signed-in user, not a PIN | 067 |
 
 ### Reset only
 
