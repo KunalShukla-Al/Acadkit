@@ -3,7 +3,7 @@ import { warmViewer } from "@/components/viewer/loaders";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { BookOpen, ChevronLeft, ChevronRight, CloudOff, Folder, FolderSync, Info, Loader2, Search, Sparkles, Upload, X } from "lucide-react";
+import { BookOpen, Check, ChevronLeft, ChevronRight, CircleAlert, CloudOff, FileX, Folder, FolderSync, Info, Loader2, RotateCcw, Search, Sparkles, Upload, X } from "lucide-react";
 import { FileRow, SearchHitRow, SwipeToDelete } from "@/components/study/file-row";
 import { StorageMeter } from "@/components/study/storage-meter";
 import { MacLine } from "@/components/mac-line";
@@ -14,8 +14,9 @@ import {
   cancelStudyUpload,
   fetchCurriculum,
   fetchMacHeartbeat,
+  fetchMacJobs,
   fetchPendingSemesterSwitch,
-  fetchPendingUploads,
+  fetchStudyUploads,
   fetchSemesterSwitch,
   fetchStudyStorage,
   uploadStudyFile,
@@ -25,6 +26,7 @@ import { fetchUnits } from "@/api/units";
 import { MAX_UPLOAD_BYTES } from "@acadkit/core/uploads";
 import type { SemesterSwitchStatus } from "@/api/studyFiles";
 import { cn } from "@/lib/utils";
+import { leftOut, serverUploadLines, syncNotes, type UploadLine } from "@/lib/uploadPhases";
 import { useStudyDeletions } from "@/hooks/useStudyDeletions";
 import { useStudyManifest } from "@/hooks/useStudyManifest";
 import { useMacStatus } from "@/hooks/useMacStatus";
@@ -116,13 +118,17 @@ function FilesInner() {
     () => (deletions.data ?? []).filter((d) => d.status === "skipped" && files.some((f) => f.path === d.path)),
     [deletions.data, files]
   );
-  // Uploads from here (migration 033): saved into the folder on the Mac, then synced back.
+  // Uploads from here (migration 033): sent to the server, saved into the folder by the Mac, then synced back.
   const uploads = useQuery({
     queryKey: ["study-uploads", pin],
-    queryFn: () => fetchPendingUploads(pin),
-    refetchInterval: (q) => ((q.state.data?.length ?? 0) > 0 ? 60_000 : false),
+    queryFn: () => fetchStudyUploads(pin),
+    refetchInterval: (q) => ((q.state.data ?? []).some((u) => u.status !== "skipped") ? 60_000 : false),
     retry: 1,
   });
+  const pendingUploads = useMemo(() => (uploads.data ?? []).filter((u) => u.status === "pending"), [uploads.data]);
+  // What the last sync left out or kept old (scripts/lib/skips.mjs), shared with the Mac line.
+  const jobs = useQuery({ queryKey: ["mac-jobs", pin], queryFn: () => fetchMacJobs(pin), staleTime: 5 * 60_000, retry: 1 });
+  const skipped = jobs.data?.jobs.sync?.skipped?.files;
   const heartbeat = useQuery({
     queryKey: ["study-heartbeat", pin],
     queryFn: () => fetchMacHeartbeat(pin),
@@ -135,7 +141,7 @@ function FilesInner() {
   const macQuiet = heartbeat.data != null && now - heartbeat.data > 24 * 60 * 60_000 && mac !== "awake" && mac !== "syncing";
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const pendingCount = pendingByPath.size + (uploads.data?.length ?? 0);
+  const pendingCount = pendingByPath.size + pendingUploads.length;
   const prevPending = useRef(pendingCount);
   useEffect(() => {
     // Some went through on the Mac: the file list has changed.
@@ -149,20 +155,44 @@ function FilesInner() {
   }, [switchedAt, pin, qc]);
 
   const refreshUploads = () => qc.invalidateQueries({ queryKey: ["study-uploads", pin] });
+  // This device's part: each file shows as sending until the server has it, or as failed with why.
+  const [sending, setSending] = useState<(UploadLine & { file: File; folder: string })[]>([]);
   const sendFiles = useMutation({
     mutationFn: async ({ list, folder }: { list: File[]; folder: string }) => {
-      for (const f of list) await uploadStudyFile(pin, folder, f);
-      return list.length;
+      const batch = list.map((file) => ({
+        id: crypto.randomUUID(),
+        path: folder ? `${folder}/${file.name}` : file.name,
+        size: file.size,
+        phase: "sending" as const,
+        text: "Sending to AcadKit…",
+        file,
+        folder,
+      }));
+      setSending((s) => [...s, ...batch]);
+      let sent = 0;
+      for (const b of batch) {
+        try {
+          await uploadStudyFile(pin, b.folder, b.file);
+          sent++;
+          setSending((s) => s.filter((x) => x.id !== b.id));
+        } catch (err) {
+          const why = (err as Error)?.message || "check your connection";
+          setSending((s) => s.map((x) => (x.id === b.id ? { ...x, phase: "failed" as const, text: `Couldn't send: ${why}` } : x)));
+        }
+      }
+      return sent;
     },
     onSuccess: (n) => {
-      toast.success(`${n === 1 ? "File" : `${n} files`} sent. Your Mac saves ${n === 1 ? "it" : "them"} at its next sync.`);
-      refreshUploads();
-    },
-    onError: (err) => {
-      toast.error((err as Error)?.message ?? "Couldn't upload. Check your connection and try again.");
+      if (n) toast.success(`${n === 1 ? "File" : `${n} files`} sent. Your Mac saves ${n === 1 ? "it" : "them"} when it next syncs.`);
       refreshUploads();
     },
   });
+  const retrySend = (id: string) => {
+    const b = sending.find((x) => x.id === id);
+    if (!b) return;
+    setSending((s) => s.filter((x) => x.id !== id));
+    sendFiles.mutate({ list: [b.file], folder: b.folder });
+  };
   const cancelUpload = useMutation({
     mutationFn: cancelStudyUpload,
     onSuccess: refreshUploads,
@@ -176,6 +206,15 @@ function FilesInner() {
     const ok = chosen.filter((f) => f.size <= MAX_UPLOAD_BYTES);
     if (ok.length) sendFiles.mutate({ list: ok, folder: dir });
   }
+
+  const listed = useMemo(() => new Set(files.map((f) => f.path)), [files]);
+  const uploadLines = useMemo(
+    () => [...sending, ...serverUploadLines(uploads.data ?? [], listed, now, macQuiet)],
+    [sending, uploads.data, listed, now, macQuiet]
+  );
+  const notes = useMemo(() => syncNotes(skipped), [skipped]);
+  const missing = useMemo(() => leftOut(skipped, listed), [skipped, listed]);
+  const inDir = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "") === dir;
 
   const trimmed = query.trim();
   const searching = trimmed.length > 0;
@@ -447,26 +486,44 @@ function FilesInner() {
         {!searching && view.folders.filter((x) => !isReferenceFolder(dir, x.name) && !isHiddenFolder(dir, x.name)).map(folderRow)}
 
         {!searching &&
-          (uploads.data ?? [])
-            .filter((u) => (u.path.includes("/") ? u.path.slice(0, u.path.lastIndexOf("/")) : "") === dir)
-            .map((u) => (
-              <div key={u.id} className="flex w-full items-center gap-3 py-3.5 pl-4 pr-2">
-                <Upload className="h-5 w-5 shrink-0 text-accent" strokeWidth={1.8} />
-                <span className="min-w-0 flex-1 opacity-70">
+          uploadLines.filter((u) => inDir(u.path)).map((u) => {
+            const Icon = UPLOAD_ICONS[u.phase];
+            const server = uploads.data?.find((x) => x.id === u.id);
+            return (
+              <div key={u.id} className="flex w-full items-center gap-3 py-3.5 pl-4 pr-2" data-phase={u.phase}>
+                <Icon
+                  className={cn(
+                    "h-5 w-5 shrink-0",
+                    u.phase === "sending" && "animate-spin text-muted",
+                    u.phase === "waiting" && "text-accent",
+                    u.phase === "saved" && "text-good-deep",
+                    (u.phase === "failed" || u.phase === "skipped") && "text-bad-deep"
+                  )}
+                  strokeWidth={1.8}
+                />
+                <span className={cn("min-w-0 flex-1", u.phase !== "failed" && u.phase !== "skipped" && "opacity-70")}>
                   <span className="block truncate text-sm font-semibold">{baseName(u.path)}</span>
-                  <span className="block truncate text-xs font-medium text-muted">Saving to your Mac at the next sync…</span>
+                  <span className={cn("block truncate text-xs font-medium", u.phase === "failed" || u.phase === "skipped" ? "text-bad-deep" : "text-muted")}>{u.text}</span>
                 </span>
                 <span className="shrink-0 text-xs font-semibold text-muted tabular">{formatSize(u.size)}</span>
-                <button
-                  type="button"
-                  onClick={() => cancelUpload.mutate(u)}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-muted hover:text-ink"
-                  aria-label={`Cancel upload of ${baseName(u.path)}`}
-                >
-                  <X className="h-4 w-4" />
-                </button>
+                {u.phase === "failed" && (
+                  <button type="button" onClick={() => retrySend(u.id)} className={SIDE} aria-label={`Send ${baseName(u.path)} again`}>
+                    <RotateCcw className="h-4 w-4" />
+                  </button>
+                )}
+                {u.phase === "failed" && (
+                  <button type="button" onClick={() => setSending((s) => s.filter((x) => x.id !== u.id))} className={SIDE} aria-label={`Dismiss ${baseName(u.path)}`}>
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+                {u.phase === "waiting" && server && (
+                  <button type="button" onClick={() => cancelUpload.mutate(server)} className={SIDE} aria-label={`Cancel upload of ${baseName(u.path)}`}>
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
               </div>
-            ))}
+            );
+          })}
 
         {shown.map((f) => (
           <FileRow
@@ -475,10 +532,23 @@ function FilesInner() {
             showFolder={searching}
             course={courseLinkFor(f, folderSubject)}
             {...syllabusLabel(f)}
+            note={syllabusLabel(f).note ?? notes.get(f.path)}
             onDelete={canDelete ? () => askDelete(f) : undefined}
             swipeToDelete
           />
         ))}
+
+        {!searching &&
+          missing.filter((f) => inDir(f.path)).map((f) => (
+            <div key={f.path} className="flex w-full items-center gap-3 py-3.5 pl-4 pr-4" data-phase="left-out">
+              <FileX className="h-5 w-5 shrink-0 text-warn-deep" strokeWidth={1.8} />
+              <span className="min-w-0 flex-1 opacity-70">
+                <span className="block truncate text-sm font-semibold">{baseName(f.path)}</span>
+                <span className="block truncate text-xs font-medium text-warn-deep">{f.text}</span>
+              </span>
+              {f.size != null && <span className="shrink-0 text-xs font-semibold text-muted tabular">{formatSize(f.size)}</span>}
+            </div>
+          ))}
 
         {!searching && view.folders.filter((x) => isReferenceFolder(dir, x.name) && !isHiddenFolder(dir, x.name)).map(folderRow)}
 
@@ -495,6 +565,11 @@ function FilesInner() {
     </div>
   );
 }
+
+/** Each upload phase's icon: on its way, stuck here, with the Mac, saved, or refused. */
+const UPLOAD_ICONS = { sending: Loader2, failed: CircleAlert, waiting: Upload, saved: Check, skipped: CircleAlert } as const;
+
+const SIDE = "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-muted hover:text-ink";
 
 /** The Mac moving to the next semester's folder: waiting for it, working, done (for a few days), or stuck. */
 function SwitchCard({ pending, status, now }: { pending: number | null; status: SemesterSwitchStatus | null; now: number }) {

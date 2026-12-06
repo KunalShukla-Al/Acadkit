@@ -317,6 +317,12 @@ function stateOf(req) {
 
 let seq = 1000;
 
+/** Columns the real tables fill in on insert, where the app reads them back. */
+const COLUMN_DEFAULTS = {
+  // Migration 033.
+  study_uploads: () => ({ status: "pending", note: null, created_at: new Date().toISOString(), done_at: null }),
+};
+
 /** Apply PostgREST-style `col=eq.value` / `in.(…)` filters. */
 function filter(rows, params) {
   for (const [k, v] of params) {
@@ -669,7 +675,7 @@ function handleRest(req, res, u, { db }) {
           : null;
         if (hit) Object.assign(hit, row), out.push(hit);
         else {
-          const fresh = { id: uid(table.slice(0, 3), ++seq), ...row };
+          const fresh = { id: uid(table.slice(0, 3), ++seq), ...COLUMN_DEFAULTS[table]?.(), ...row };
           db[table].push(fresh);
           out.push(fresh);
         }
