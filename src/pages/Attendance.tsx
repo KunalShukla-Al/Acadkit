@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { Dot, EmptyState, Skeleton } from "@/components/ui/misc";
 import { ProgressRing } from "@/components/viz/progress-ring";
-import { AnimatedNumber } from "@/components/viz/animated-number";
+import { RollingNumber } from "@/components/primitives/rolling-number";
 import { AttendanceHeatmap } from "@/components/viz/heatmap";
 import { BunkWallet } from "@/components/viz/bunk-wallet";
 import { classesPerDayOrder, forecast, remainingDays } from "@/lib/forecast";
@@ -76,7 +76,7 @@ function SubjectRow({
       >
         <ProgressRing value={pct ?? 0} size={56} strokeWidth={6} color={attendanceColor(pct)}>
           <span className={cn("text-xs font-extrabold tabular", attendanceTextClass(pct))}>
-            {pct === null ? "—" : `${Math.round(pct)}`}
+            {pct === null ? "—" : <RollingNumber value={pct} decimals={0} />}
           </span>
         </ProgressRing>
 
@@ -272,7 +272,7 @@ function AttendanceInner() {
                 <span className="text-2xl font-extrabold text-muted">—</span>
               ) : (
                 <span className={cn("text-5xl font-extrabold tabular", attendanceTextClass(pct))}>
-                  <AnimatedNumber value={pct} decimals={0} />
+                  <RollingNumber value={pct} decimals={0} />
                   <span className="text-2xl">%</span>
                 </span>
               )}
