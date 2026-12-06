@@ -14,6 +14,7 @@ import { useSwipe } from "@/hooks/useSwipe";
 import { slideVariants } from "@/lib/slide";
 import { cn, haptic } from "@/lib/utils";
 import type { TimetableSlot } from "@acadkit/core/types";
+import { SubjectLink } from "@/components/subject-link";
 
 /** +1/-1 for which way to slide when paging between day orders, kept until the next page. */
 function useDaySlideDirection(day: number) {
@@ -166,19 +167,16 @@ function TimetableInner() {
               const isNow = st === "now";
               const isNext = slot.id === nextId;
               return (
-                <motion.button
+                // The row edits the class; its name, raised above, opens the subject.
+                <motion.div
                   key={slot.id}
                   layout
                   initial={false}
                   animate={{ x: 0 }}
                   exit={{ opacity: 0, x: 14 }}
                   transition={{ type: "spring", stiffness: 300, damping: 28 }}
-                  onClick={() => {
-                    setEditing(slot);
-                    setSheetOpen(true);
-                  }}
                   className={cn(
-                    "card relative flex w-full items-center gap-4 p-4 text-left transition-transform active:scale-[0.99]",
+                    "card relative flex w-full items-center gap-4 p-4 text-left transition-transform has-[>button:active]:scale-[0.99]",
                     isNow && "ring-2 ring-accent",
                     isNext && "ring-1 ring-accent/30"
                   )}
@@ -188,7 +186,7 @@ function TimetableInner() {
                     {/* A class that's over goes grey, still readable: fading the row took its text under 4.5:1. */}
                     <p className={cn("flex items-start gap-2 font-bold", st === "past" && "text-muted")}>
                       <Dot color={subject?.color_hex ?? "#888"} className={cn("mt-1.5 shrink-0", st === "past" && "opacity-40")} />
-                      <span className="line-clamp-2">{subject?.name ?? "Unknown subject"}</span>
+                      <SubjectLink subject={subject} className="relative z-10 line-clamp-2" />
                     </p>
                     <p className="mt-0.5 text-xs font-medium text-muted">
                       {formatTime(slot.start_time)} – {formatTime(slot.end_time)}
@@ -202,7 +200,16 @@ function TimetableInner() {
                   ) : isLab ? (
                     <Badge className="bg-accent-2/15 text-accent-2">lab</Badge>
                   ) : null}
-                </motion.button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditing(slot);
+                      setSheetOpen(true);
+                    }}
+                    className="absolute inset-0 rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+                    aria-label={`Edit ${subject?.name ?? "this class"}, ${formatTime(slot.start_time)}`}
+                  />
+                </motion.div>
               );
             })}
           </motion.div>

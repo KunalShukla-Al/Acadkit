@@ -11,7 +11,8 @@ import { formatTimeRange } from "@acadkit/core/dates";
 import { say, VOICE } from "@/lib/voice";
 import { useTone } from "@/hooks/useTone";
 import { cn } from "@/lib/utils";
-import type { AttendanceStatus } from "@acadkit/core/types";
+import type { AttendanceStatus, Subject } from "@acadkit/core/types";
+import { SubjectLink } from "@/components/subject-link";
 
 /** Where you are in the day, as a single glanceable strip. */
 
@@ -50,6 +51,7 @@ export function LiveClassCard({ slots, nowMinutes, statusFor, disabled }: Props)
       <Strip
         label={say(VOICE.upNext, tone)}
         title={next.subject?.name ?? "Unknown subject"}
+        subject={next.subject}
         colour={next.subject?.color_hex ?? "#888"}
         detail={`${say(VOICE.startsIn, tone, formatGap(minutesUntil))} · ${formatTimeRange(
           next.slot.start_time,
@@ -67,6 +69,7 @@ export function LiveClassCard({ slots, nowMinutes, statusFor, disabled }: Props)
     <Strip
       label={say(VOICE.inClassNow, tone)}
       title={current.subject?.name ?? "Unknown subject"}
+      subject={current.subject}
       colour={current.subject?.color_hex ?? "#888"}
       detail={`${say(VOICE.minutesLeft, tone, formatGap(minutesLeft))}${
         current.slot.room ? ` · ${current.slot.room}` : ""
@@ -97,6 +100,7 @@ export function LiveClassCard({ slots, nowMinutes, statusFor, disabled }: Props)
 function Strip({
   label,
   title,
+  subject,
   detail,
   colour,
   progress,
@@ -104,6 +108,8 @@ function Strip({
 }: {
   label: string;
   title: string;
+  /** A class's subject: the title opens its page. */
+  subject?: Subject | null;
   detail?: string;
   colour: string;
   progress?: number;
@@ -131,7 +137,7 @@ function Strip({
         />
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">{label}</p>
-          <p className="line-clamp-1 text-sm font-bold">{title}</p>
+          <p className="line-clamp-1 text-sm font-bold">{subject ? <SubjectLink subject={subject} stretch /> : title}</p>
           {detail && <p className="truncate text-xs font-medium text-muted">{detail}</p>}
         </div>
         {action}
