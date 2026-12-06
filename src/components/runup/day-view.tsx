@@ -106,7 +106,7 @@ export function DayView({
           {day?.focus && <p className="mt-1 text-sm font-semibold text-accent-deep">{day.focus}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <DayButton to={prev} label="Previous day">
+          <DayButton to={prev} label="Previous day" keys="ArrowLeft">
             <ChevronLeft className="h-5 w-5" />
           </DayButton>
           {date !== today && where === "during" && (
@@ -114,7 +114,7 @@ export function DayView({
               Today
             </Link>
           )}
-          <DayButton to={next} label="Next day">
+          <DayButton to={next} label="Next day" keys="ArrowRight">
             <ChevronRight className="h-5 w-5" />
           </DayButton>
         </div>
@@ -234,7 +234,7 @@ export function DayView({
   );
 }
 
-function DayButton({ to, label, children }: { to: string | null; label: string; children: React.ReactNode }) {
+function DayButton({ to, label, keys, children }: { to: string | null; label: string; keys: string; children: React.ReactNode }) {
   if (!to)
     return (
       <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-xl text-muted/40">
@@ -242,7 +242,7 @@ function DayButton({ to, label, children }: { to: string | null; label: string; 
       </span>
     );
   return (
-    <Link to={`/desk/${to}`} replace aria-label={label} className="flex h-9 w-9 items-center justify-center rounded-xl bg-surface-2 hover:bg-surface-2/70">
+    <Link to={`/desk/${to}`} replace aria-label={label} aria-keyshortcuts={keys} className="flex h-9 w-9 items-center justify-center rounded-xl bg-surface-2 hover:bg-surface-2/70">
       {children}
     </Link>
   );

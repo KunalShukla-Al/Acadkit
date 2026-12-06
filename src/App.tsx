@@ -5,6 +5,7 @@ import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import { MotionConfig } from "motion/react";
 import { Toaster } from "sonner";
+import { GlideTip } from "@/components/layout/glide-tip";
 import { registerMutationDefaults } from "@/api/mutations";
 import { AppShell } from "@/components/layout/app-shell";
 import { ErrorBoundary } from "@/components/error-boundary";
@@ -209,6 +210,7 @@ export default function App({ initialAuth = null, recovery = null }: { initialAu
               descriptionClassName: "text-muted!",
             }}
           />
+          <GlideTip />
           <AuthReset />
           <UpdatePrompt />
           {/* Order matters: hold the launch screen until the stored session has been read, or every launch flashes a sign-in screen at someone who is already signed in. */}

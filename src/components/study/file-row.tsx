@@ -107,7 +107,7 @@ export function FileRow({
           to={`/subject/${course}`}
           className={`${side} text-accent hover:text-accent`}
           aria-label={`Open the ${course} course page`}
-          title="Course page: chapters and topics"
+          data-tip="Course page: chapters and topics"
         >
           <GraduationCap className="h-4 w-4" />
         </Link>
