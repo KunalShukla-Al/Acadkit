@@ -20,6 +20,16 @@ export async function fetchStudyManifest(pin: string): Promise<StudyManifest | n
   return JSON.parse(await data.text()) as StudyManifest;
 }
 
+/**
+ * When the Mac last wrote the manifest (the storage object's `updated_at`), read
+ * from the folder listing so nothing is downloaded. Null before the first sync.
+ */
+export async function fetchManifestStamp(pin: string): Promise<string | null> {
+  const { data, error } = await supabase.storage.from(BUCKET).list(pin, { search: "manifest.json", limit: 5 });
+  if (error) throw error;
+  return data?.find((o) => o.name === "manifest.json")?.updated_at ?? null;
+}
+
 /** A JSON object in this PIN's storage, or null when it isn't there. */
 /** A JSON file in the bucket, or null when it isn't there. */
 export async function storedJson<T>(key: string): Promise<T | null> {
