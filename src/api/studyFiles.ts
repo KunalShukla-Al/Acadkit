@@ -5,6 +5,7 @@ import { MAX_UPLOAD_BYTES, safeUploadName } from "@acadkit/core/uploads";
 import { baseName, type StorageData, type StudyFile, type StudyHit, type StudyManifest } from "@/lib/studyFiles";
 import type { PrepData, TopicsData, TopicsIndex } from "@/lib/examPrep";
 import { shownFile } from "@/lib/viewer";
+import { SETTLED_FOR, type UploadRecord } from "@/lib/uploadPhases";
 
 const BUCKET = "study-files";
 
@@ -221,15 +222,20 @@ export interface StudyUpload {
   size: number;
 }
 
-export async function fetchPendingUploads(pin: string): Promise<StudyUpload[]> {
-  const { data, error } = await supabase
-    .from("study_uploads")
-    .select("id, path, key, size")
-    .eq("device_id", pin)
-    .eq("status", "pending")
-    .order("created_at");
-  if (error) throw error;
-  return data ?? [];
+/**
+ * This PIN's uploads still waiting for the Mac, and those it saved or skipped
+ * in the last day, so Study can say what happened to each.
+ */
+export async function fetchStudyUploads(pin: string, now = Date.now()): Promise<UploadRecord[]> {
+  const since = new Date(now - SETTLED_FOR).toISOString();
+  const cols = "id, path, key, size, status, note, done_at";
+  const [pending, settled] = await Promise.all([
+    supabase.from("study_uploads").select(cols).eq("device_id", pin).eq("status", "pending").order("created_at"),
+    supabase.from("study_uploads").select(cols).eq("device_id", pin).in("status", ["done", "skipped"]).gte("done_at", since).order("created_at"),
+  ]);
+  if (pending.error) throw pending.error;
+  if (settled.error) throw settled.error;
+  return [...(pending.data ?? []), ...(settled.data ?? [])] as UploadRecord[];
 }
 
 /**

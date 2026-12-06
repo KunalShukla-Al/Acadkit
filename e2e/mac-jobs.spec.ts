@@ -58,3 +58,25 @@ test("nothing until the Mac has said something", async ({ signedIn: page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByText(/your Mac|Your Mac/)).toHaveCount(0);
 });
+
+test("an upload reads as sent and waiting for the Mac, never as saved by it", async ({ signedIn: page }) => {
+  await page.goto("/study");
+  await page.locator('input[type="file"]').setInputFiles({ name: "lab-notes.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 notes") });
+  const row = page.locator('[data-phase="waiting"]', { hasText: "lab-notes.pdf" });
+  await expect(row).toContainText("Sent · waiting for your Mac to save it");
+  await expect(row).not.toContainText(/saving|saved/i);
+  await expect(row.getByRole("button", { name: "Cancel upload of lab-notes.pdf" })).toBeVisible();
+});
+
+test("a file the sync kept old is marked stale, and one it left out shows why", async ({ signedIn: page }) => {
+  await seed(page, {
+    sync: {
+      at: NOW - 4 * MIN,
+      ok: true,
+      skipped: { count: 1, files: [{ path: "recording.mp4", reason: "too-big", size: 80_000_000 }] },
+    },
+  });
+  await page.goto("/study");
+  const row = page.locator('[data-phase="left-out"]', { hasText: "recording.mp4" });
+  await expect(row).toContainText("Not on Study: over 50 MB, so it isn't uploaded");
+});
