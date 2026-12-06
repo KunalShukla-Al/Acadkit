@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { RollingNumber } from "@/components/primitives/rolling-number";
 import { haptic } from "@/lib/utils";
 import { parsePage, scrubPage } from "@/lib/pager";
 import { goToPage, trackPages, type Pager, type Pages } from "@/components/viewer/page-tracking";
@@ -88,9 +89,7 @@ export function PageCounter({ pager }: { pager: Pager }) {
         style={{ touchAction: "none" }}
         aria-label={`Page ${current} of ${total}. Drag sideways to flip through; tap to go to a page.`}
       >
-        <span className="flex text-ink">
-          <Rolling value={shown} />
-        </span>
+        <RollingNumber value={shown} className="text-ink" />
         <span className="px-0.5">/</span>
         <span>{total}</span>
       </button>
@@ -99,9 +98,7 @@ export function PageCounter({ pager }: { pager: Pager }) {
             className="scrub-pop pointer-events-none absolute bottom-full left-1/2 mb-5 flex w-28 -translate-x-1/2 flex-col items-center gap-1.5 rounded-2xl border bg-surface/95 px-3 py-2.5 shadow-lg backdrop-blur-sm"
             aria-hidden
           >
-            <span className="flex text-3xl font-extrabold leading-none text-ink tabular">
-              <Rolling value={scrub} />
-            </span>
+            <RollingNumber value={scrub} className="text-3xl font-extrabold leading-none text-ink" />
             <span className="text-[11px] font-bold text-muted">of {total}</span>
             <span className="h-1 w-full overflow-hidden rounded-full bg-surface-2">
               <span className="block h-full rounded-full bg-accent" style={{ width: `${(scrub / total) * 100}%` }} />
@@ -139,45 +136,6 @@ function PageField({ current, total, onDone }: { current: number; total: number;
       />
       <span className="px-0.5">/</span>
       <span>{total}</span>
-    </span>
-  );
-}
-
-/**
- * A number whose changed digits roll up as it grows and down as it shrinks,
- * each in its own column: the old digit slides out as the new one slides in.
- * Plain CSS keyframes (index.css, .roll-*), restarted by keying on the value.
- */
-function Rolling({ value }: { value: number }) {
-  const [prev, setPrev] = useState(value);
-  const [from, setFrom] = useState<number | null>(null);
-  if (value !== prev) {
-    setFrom(prev);
-    setPrev(value);
-  }
-  const up = from === null || value > from;
-  const digits = String(value).split("");
-  const old = from === null ? "" : String(from);
-  return (
-    // Flex all the way down: a clipped digit column has no text baseline, so inline it would sit high.
-    <span className="flex">
-      {digits.map((d, i) => {
-        // Columns line up from the right: the ones under the ones.
-        const o = old[old.length - digits.length + i];
-        const rolled = from !== null && o !== d;
-        return (
-          <span key={digits.length - i} className="relative block h-[1.2em] w-[1ch] overflow-hidden text-center leading-[1.2em]">
-            {rolled && o !== undefined && (
-              <span key={`was-${value}`} className={`absolute inset-0 ${up ? "roll-out-up" : "roll-out-down"}`} aria-hidden>
-                {o}
-              </span>
-            )}
-            <span key={`is-${value}`} className={`block ${rolled ? (up ? "roll-in-up" : "roll-in-down") : ""}`}>
-              {d}
-            </span>
-          </span>
-        );
-      })}
     </span>
   );
 }

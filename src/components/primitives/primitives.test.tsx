@@ -12,6 +12,7 @@ import { Line } from "@/components/primitives/line";
 import { Row, Rows } from "@/components/primitives/row";
 import { SheetActions } from "@/components/primitives/sheet";
 import { Empty } from "@/components/primitives/empty";
+import { RollingNumber } from "@/components/primitives/rolling-number";
 
 const html = (node: React.ReactNode) => renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>);
 
@@ -23,6 +24,15 @@ describe("the primitives", () => {
     expect(out).toContain(">attendance</p>");
     expect(out).toContain("text-good-deep");
     expect(out).toContain("text-5xl");
+  });
+
+  it("RollingNumber gives screen readers the number and hides the digit columns", () => {
+    const out = html(<RollingNumber value={18.5} decimals={2} trim />);
+    expect(out).toContain('<span class="sr-only">18.5</span><span aria-hidden="true">');
+    // The digits are drawn, not written: the number is in the text once.
+    expect(out.replace(/<[^>]+>/g, "")).toBe("18.5");
+    expect(out.match(/inline-block w-\[1ch\]/g)).toHaveLength(3);
+    expect(out).not.toContain("roll-in");
   });
 
   it("Line puts a mark, the sentence and a value on one line", () => {

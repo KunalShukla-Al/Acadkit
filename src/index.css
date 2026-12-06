@@ -391,7 +391,8 @@
 @keyframes find-spin { to { transform: rotate(360deg); } }
 @keyframes find-glint { from { transform: translateX(-120%); } to { transform: translateX(120%); } }
 
-/* The page counter: digits that roll like an odometer, and the page you'd land on, popping up over the pill while you scrub. */
+/* Rolling numbers (primitives/rolling-number.tsx): digits that roll like an odometer. Then the viewer's page you'd land on, popping up over the pill while you scrub. */
+.roll-digit::before { content: attr(data-d); }
 .roll-in-up { animation: roll-in-up .26s cubic-bezier(.2, .9, .3, 1.15) both; }
 .roll-in-down { animation: roll-in-down .26s cubic-bezier(.2, .9, .3, 1.15) both; }
 .roll-out-up { animation: roll-out-up .26s ease-in both; }

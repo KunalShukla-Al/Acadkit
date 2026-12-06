@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useRunup, useTodayISO } from "@/hooks/useRunup";
 import { dayProgress, openingDay } from "@/lib/runup";
 import { cn } from "@/lib/utils";
+import { RollingNumber } from "@/components/primitives/rolling-number";
 
 /**
  * The Desk from anywhere: a ring of the day's targets done and the count,
@@ -44,7 +45,11 @@ export function DeskChip({ wide = false }: { wide?: boolean }) {
         )}
       </svg>
       <span className={cn(wide && "flex-1")}>Desk</span>
-      {total > 0 && <span className={cn("tabular", !active && "text-muted")}>{ticked}/{total}</span>}
+      {total > 0 && (
+        <span className={cn("tabular", !active && "text-muted")}>
+          <RollingNumber value={ticked} />/{total}
+        </span>
+      )}
     </Link>
   );
 }

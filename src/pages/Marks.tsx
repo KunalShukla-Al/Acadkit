@@ -7,7 +7,7 @@ import { ShareImageButton } from "@/components/share-image-button";
 import { Badge, Dot, Skeleton } from "@/components/ui/misc";
 import { SgpaDial } from "@/components/viz/sgpa-dial";
 import { GradeBadge } from "@/components/viz/grade-badge";
-import { AnimatedNumber } from "@/components/viz/animated-number";
+import { RollingNumber } from "@/components/primitives/rolling-number";
 import { MarkSheet } from "@/components/sheets/mark-sheet";
 import {
   useAttendance,
@@ -127,14 +127,14 @@ function SubjectMarksCard({
         <div className="mb-1.5 flex items-baseline justify-between gap-3 text-xs font-semibold">
           <span className="tabular">
             <span className="text-muted">Internals so far</span>{" "}
-            <AnimatedNumber value={floorMarks(marks.internalObtained)} decimals={2} trim />
+            <RollingNumber value={floorMarks(marks.internalObtained)} decimals={2} trim />
             <span className="text-muted"> / {marks.internalMax}</span>
           </span>
           {marks.hasAnyMarks ? (
             <span className="flex items-center gap-1 tabular">
               <TrendingUp className="h-3.5 w-3.5 text-accent" />
               <span className="text-muted">On pace</span>
-              <AnimatedNumber value={floorTotal(marks.predictedTotal)} decimals={2} trim />
+              <RollingNumber value={floorTotal(marks.predictedTotal)} decimals={2} trim />
               <span className="text-muted">/ 100</span>
             </span>
           ) : (
