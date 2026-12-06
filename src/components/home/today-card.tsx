@@ -16,6 +16,7 @@ import { deadlineName } from "@/lib/deadlines";
 import { subjectShort } from "@acadkit/core/subjectShort";
 import { cn } from "@/lib/utils";
 import type { TimetableSlot } from "@acadkit/core/types";
+import { SubjectLink } from "@/components/subject-link";
 
 /** The day: its classes, now and next, or the day you're back. */
 export function TodayCard() {
@@ -188,14 +189,14 @@ export function TodayCard() {
                   r.start_time === slot.start_time
               );
               return (
-                // Read-only.
+                // Read-only: the row opens the subject's page.
                 <motion.div
                   key={slot.id}
                   layout
                   initial={false}
                   animate={{ y: 0 }}
                   className={cn(
-                    "flex items-center justify-between gap-3 rounded-2xl border bg-surface-2/40 p-3",
+                    "relative flex items-center justify-between gap-3 rounded-2xl border bg-surface-2/40 p-3 has-[a:hover]:bg-surface-2/70",
                     isNow && "ring-2 ring-accent",
                     isNext && "ring-1 ring-accent/30"
                   )}
@@ -206,7 +207,7 @@ export function TodayCard() {
                     <Dot color={subject?.color_hex ?? "#888"} className={cn(st === "past" && "opacity-40")} />
                     <div className="min-w-0">
                       <p className={cn("line-clamp-2 text-sm font-bold", st === "past" && "text-muted")}>
-                        {subject?.name ?? "Unknown subject"}
+                        <SubjectLink subject={subject} stretch className="after:rounded-2xl" />
                       </p>
                       <p className="truncate text-xs font-medium text-muted">
                         {slot.slot_type === "lab" ? "Lab · " : ""}
