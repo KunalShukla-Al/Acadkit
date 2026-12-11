@@ -101,6 +101,34 @@ Passing: (1) puts an AI Unit 2 file first, with no "Nothing here matches closely
 that line above its results; (3) puts a COA file first; (4) narrows the results, and each says its
 unit.
 
+## ⌘K on the Mac (24 Dec)
+
+This decides whether ⌘K stays (docs/mac.md). Use Safari's installed app, then repeat 1–3 with
+VoiceOver on (⌘F5).
+
+1. On Today, press ⌘K and type "os", then Enter.
+2. Press ⌘K, type "deadlo", then Enter.
+3. Press ⌘K, type "banker", choose Search inside files, then press Enter.
+4. Press ⌘K, then Esc.
+
+Passing: (1) opens Operating Systems' subject page; (2) opens the deadlocks file beside Study's
+list; (3) lands on Study's results for "banker"; (4) puts focus back where it was. VoiceOver reads
+each option's name and its course as the arrows move. If ⌘K is slower than the sidebar for
+(1) and (2), it is removed before the 28 Dec freeze.
+
+## Studio on the iPhone (25 Dec)
+
+This decides whether Studio stays. In Settings → Theme, choose Studio.
+
+1. Outdoors in daylight at half brightness, read Today's next class, Attendance's overall figure
+   and a subject's marks.
+2. Indoors at night with the system in dark mode, read the same three.
+3. Switch back to Brutalist, then to Studio again, and close and reopen the app.
+
+Passing: every line reads without squinting in (1) and (2), the tab bar's lit tab is clear in
+both, and (3) reopens in Studio. If any fails, Studio is removed before the 28 Dec freeze and the
+two existing themes stay.
+
 ## Results
 
 | Check | Date | Device and iOS | Result |
@@ -112,6 +140,8 @@ unit.
 | Study Desk gate | | | not yet run |
 | Search on the phone | | | not yet run |
 | Study beside the preview | | | not yet run |
+| ⌘K on the Mac | | | not yet run |
+| Studio on the iPhone | | | not yet run |
 
 ## Failures
 

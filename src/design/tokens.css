@@ -78,4 +78,43 @@
     --brand: 0 0% 96%;
     --brand-ink: 0 0% 4%;
   }
+  /* studio: Calm: warm paper and soft charcoal, one teal accent, no shouting. Medium radii and a light shadow; text in the app's body face, numbers too. */
+  [data-theme='studio'] {
+    --bg: 40 22% 97%;
+    --surface: 40 30% 99%;
+    --surface-2: 38 16% 93%;
+    --line: 30 12% 18%;
+    --ink: 30 14% 12%;
+    --muted: 30 6% 38%;
+    --accent: 174 44% 29%;
+    --accent-2: 14 48% 50%;
+    --good-deep: 150 48% 26%;
+    --warn-deep: 32 75% 28%;
+    --bad-deep: 4 62% 40%;
+    --accent-deep: 174 52% 24%;
+    --shadow-card: 0 1px 2px rgb(60 40 20 / 0.05), 0 8px 24px -12px rgb(60 40 20 / 0.14);
+    --line-alpha: 0.1;
+    --radius-card: 1.25rem;
+    --brand: var(--accent);
+    --brand-ink: 40 30% 98%;
+  }
+  [data-theme='studio'].dark {
+    --bg: 200 8% 9%;
+    --surface: 200 7% 12%;
+    --surface-2: 200 6% 17%;
+    --line: 40 20% 92%;
+    --ink: 40 18% 92%;
+    --muted: 40 6% 64%;
+    --accent: 172 38% 56%;
+    --accent-2: 14 55% 64%;
+    --good-deep: 150 45% 60%;
+    --warn-deep: 40 75% 62%;
+    --bad-deep: 4 70% 70%;
+    --accent-deep: 172 45% 66%;
+    --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 30px -16px rgb(0 0 0 / 0.7);
+    --line-alpha: 0.12;
+    --radius-card: 1.25rem;
+    --brand: var(--accent);
+    --brand-ink: 200 10% 8%;
+  }
 }

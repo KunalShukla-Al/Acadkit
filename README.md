@@ -49,11 +49,12 @@ and settings. Today leads with the next thing that carries marks.
 
 ## Themes
 
-Settings carries two looks, synced with the account:
+Settings carries three looks, synced with the account:
 
 - **Brutalist** (the default) — lime on near-black or near-white, oversized lowercase titles in
   Chakra Petch, bordered squircle cards.
 - **OLED** — true black with no colour, for an always-on screen.
+- **Studio** — warm paper by day, soft charcoal by night, one teal accent and gentle shadows.
 
 Each is a set of light-and-dark design tokens, and a unit test holds every theme to WCAG AA
 contrast.

@@ -2,7 +2,7 @@ import { expect, test, waitForLaunch } from "./fixtures";
 
 /**
  * The design catalog (/design) and the five tabs and the corner in the
- * brutalist theme, light and dark, on a phone and on a Mac-sized screen, against the
+ * brutalist theme, and the catalog in Studio, light and dark, on a phone and on a Mac-sized screen, against the
  * pictures in visual.spec.ts-snapshots. A change to a token, a primitive
  * or a screen shows up here as a diff; npm run test:visual --
  * --update-snapshots takes new ones.
@@ -30,6 +30,26 @@ for (const { device, use } of SCREENS) {
         await page.evaluate(() => document.fonts.ready);
         await expect(page.locator("html")).toHaveAttribute("data-theme", "brutalist");
         await expect(page).toHaveScreenshot(`design-${device}-${mode}.png`, { fullPage: true, maxDiffPixelRatio: 0.002 });
+      });
+    }
+  });
+}
+
+/** The catalog again in Studio, the candidate theme, so a change to its tokens shows as a diff too. */
+for (const { device, use } of SCREENS) {
+  test.describe(`studio on a ${device}`, () => {
+    test.use({ ...use, deviceScaleFactor: 1 });
+    for (const mode of ["light", "dark"] as const) {
+      test(`the catalog, ${mode}`, async ({ signedIn: page }) => {
+        await page.evaluate((m) => {
+          localStorage.setItem("acadkit:theme-mode", m);
+          localStorage.setItem("acadkit:theme-name", "studio");
+        }, mode);
+        await page.goto("/design");
+        await waitForLaunch(page);
+        await page.evaluate(() => document.fonts.ready);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", "studio");
+        await expect(page).toHaveScreenshot(`design-${device}-studio-${mode}.png`, { fullPage: true, maxDiffPixelRatio: 0.002 });
       });
     }
   });

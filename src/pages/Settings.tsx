@@ -413,6 +413,12 @@ function SubjectsCard() {
   );
 }
 
+const THEME_HINTS: Record<ThemeName, string> = {
+  brutalist: "Lime, loud, oversized",
+  oled: "True black, no colour",
+  studio: "Warm paper, one calm teal",
+};
+
 function LookGroup() {
   const themeName = useAppStore((s) => s.themeName);
   const setThemeName = useAppStore((s) => s.setThemeName);
@@ -422,19 +428,18 @@ function LookGroup() {
     <Group>
       <Row
         label="Theme"
-        hint={
-          themeName === "oled" ? "True black, no colour" : "Lime, loud, oversized"
-        }
+        hint={THEME_HINTS[themeName]}
       >
         <Segmented<ThemeName>
           layoutId="theme-name"
           options={[
             { value: "brutalist", label: "Brutalist" },
             { value: "oled", label: "OLED" },
+            { value: "studio", label: "Studio" },
           ]}
           value={themeName}
           onChange={setThemeName}
-          className="w-64"
+          className="w-80"
         />
       </Row>
       <div className="px-5 py-3.5">

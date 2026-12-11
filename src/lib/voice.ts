@@ -1,7 +1,7 @@
 /**
  * The app's copy, in the register of the theme (src/hooks/useTone.ts).
- * Brutalist talks back: lowercase, blunt, a joke where one fits. OLED talks
- * quietly: short statements, the number first. Each line is written plain;
+ * Brutalist talks back: lowercase, blunt, a joke where one fits. OLED and
+ * Studio talk quietly: short statements, the number first. Each line is written plain;
  * a theme's own line replaces it where it has one.
  */
 
