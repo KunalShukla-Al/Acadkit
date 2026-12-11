@@ -308,6 +308,13 @@ export async function fetchStudyBlob(file: StudyFile, key: string = file.key): P
   return data;
 }
 
+/** The bytes stored under `key`, straight from the bucket (offline pins check what they keep). */
+export async function downloadStudyKey(key: string): Promise<Blob> {
+  const { data, error } = await supabase.storage.from(BUCKET).download(key);
+  if (error) throw error;
+  return data;
+}
+
 /**
  * Put what the viewer would show for `file` on this device ahead of time
  * (Tomorrow offline). True once it's there; false when it couldn't be,

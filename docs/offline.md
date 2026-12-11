@@ -32,6 +32,18 @@ never push pins out.
 - **New versions.** A pin follows its path. When the Mac syncs a new version, the pin goes back to
   `queued` for the new copy. When the file leaves the folder, its pin goes too.
 - **Removing.** Unpinning frees the copies no other pin uses.
+- **Ready means checked.** A copy counts as ready only after it's read back from the device and
+  its SHA-256 matches the hash in its storage name (`<pin>/blobs/<sha256>.<ext>`). A failed pin
+  says why: offline, the download failed, no room, or a copy that didn't match.
+
+## Where it shows
+
+- **Viewer.** The pin button beside Find: Keep offline → downloading → Kept offline, or a warning
+  that tries again when tapped.
+- **File rows.** A small mark beside the size for a pinned file.
+
+The keeper (`src/lib/pinKeeper.ts`) runs from the app shell while there are pins. It follows each
+new manifest, and downloads what's queued at launch and when the phone comes back online.
 
 ## Accounts
 

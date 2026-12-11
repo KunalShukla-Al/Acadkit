@@ -121,6 +121,26 @@ export function setPinState(pins: Pins, path: string, state: PinState, detail: {
   return { ...pins, [path]: next };
 }
 
+// The pins as the app shows them: read once per account, then kept in step with each write.
+let snapshot: { account: string | null; pins: Pins } | null = null;
+const listeners = new Set<() => void>();
+const changed = (next: typeof snapshot) => {
+  snapshot = next;
+  for (const fn of listeners) fn();
+};
+
+/** This account's pins now, for useSyncExternalStore: the same object until they change. */
+export function currentPins(): Pins {
+  const account = getStoredPin();
+  if (snapshot?.account !== account) snapshot = { account, pins: readPins(account) };
+  return snapshot.pins;
+}
+
+export function subscribePins(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+}
+
 /** This account's pins as saved (none for another account, or signed out). */
 export function readPins(account = getStoredPin()): Pins {
   if (!account) return {};
@@ -143,10 +163,11 @@ export function writePins(pins: Pins, epoch = accountEpoch(), account = getStore
   if (!account || !stillCurrent(epoch)) return false;
   try {
     localStorage.setItem(KEY, JSON.stringify({ account, pins }));
-    return true;
   } catch {
     return false;
   }
+  changed({ account, pins });
+  return true;
 }
 
 /** Forget every pin (sign-out): they were the old account's. */
@@ -156,7 +177,8 @@ export function clearPins() {
   } catch {
     // Storage off: nothing was saved.
   }
+  changed(null);
 }
 
 /** Cache keys the file cache must not evict. */
-export const pinnedKeys = (pins = readPins()) => new Set(Object.values(pins).map((p) => p.key));
+export const pinnedKeys = (pins = currentPins()) => new Set(Object.values(pins).map((p) => p.key));

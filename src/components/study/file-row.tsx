@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { Link } from "react-router-dom";
 import { motion, useMotionValue, useTransform } from "motion/react";
 import { viewerHref } from "@/lib/viewer";
+import { PinMark } from "@/components/study/pin-button";
 import { usePrefetchFile } from "@/hooks/usePrefetchFile";
 import { useViewerLinkState } from "@/hooks/useViewerLink";
 import {
@@ -84,6 +85,7 @@ export function FileRow({
           <span className="block truncate text-[11px] font-bold text-warn-deep">{pyqLabel(file)}</span>
         )}
       </span>
+      <PinMark path={file.path} />
       <span className="shrink-0 text-xs font-semibold text-muted tabular">
         {formatSize(file.size)}
       </span>

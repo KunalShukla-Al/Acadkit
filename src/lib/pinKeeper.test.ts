@@ -1,0 +1,122 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
+import { downloadStudyKey } from "@/api/studyFiles";
+import { verifyCached } from "@/lib/fileCache";
+import { clearPins, currentPins, PIN_BUDGET } from "@/lib/offlinePins";
+import { followFiles, keepPins, pinFile, PIN_FAILED, retryPin } from "@/lib/pinKeeper";
+import { storePin } from "@/lib/pin";
+import type { StudyFile } from "@/lib/studyFiles";
+
+vi.mock("@/api/studyFiles", () => ({ downloadStudyKey: vi.fn() }));
+const download = vi.mocked(downloadStudyKey);
+
+/** CacheStorage, enough of it. */
+function fakeCaches() {
+  const stores = new Map<string, Map<string, Response>>();
+  return {
+    async open(name: string) {
+      if (!stores.has(name)) stores.set(name, new Map());
+      const m = stores.get(name)!;
+      return {
+        put: async (url: string, res: Response) => void m.set(url, res.clone()),
+        match: async (url: string) => m.get(url)?.clone(),
+        delete: async (url: string) => m.delete(url),
+      };
+    },
+    delete: async (name: string) => stores.delete(name),
+  };
+}
+
+const bytes = (text: string) => new Blob([text], { type: "application/pdf" });
+const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+/** A file whose key names the hash of `text`, as the sync names them. */
+const file = (path: string, text: string): StudyFile => ({ path, key: `1234/blobs/${sha(text)}.pdf`, size: text.length, mtime: 0 });
+
+const settle = async () => {
+  for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
+};
+
+beforeEach(() => {
+  vi.stubGlobal("caches", fakeCaches());
+  localStorage.clear();
+  clearPins();
+  storePin("1234");
+  download.mockReset();
+  Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("pinning one file", () => {
+  it("downloads it, and calls it ready only once the copy here checks out", async () => {
+    const notes = file("OS/u1.pdf", "unit one notes");
+    download.mockResolvedValue(bytes("unit one notes"));
+    expect(pinFile(notes)).toEqual({ ok: true });
+    expect(currentPins()["OS/u1.pdf"].state).toMatch(/queued|downloading/);
+    await settle();
+    expect(currentPins()["OS/u1.pdf"]).toMatchObject({ state: "ready", size: 14 });
+    expect(await verifyCached(notes.key)).toEqual({ ok: true, size: 14 });
+  });
+
+  it("fails a copy whose bytes aren't the ones its key names, and says so", async () => {
+    download.mockResolvedValue(bytes("something else entirely"));
+    pinFile(file("OS/u1.pdf", "unit one notes"));
+    await settle();
+    expect(currentPins()["OS/u1.pdf"]).toMatchObject({ state: "failed", error: PIN_FAILED.mismatch });
+  });
+
+  it("fails with why when the download doesn't come, and goes again on Try again", async () => {
+    download.mockRejectedValueOnce(new Error("503"));
+    pinFile(file("OS/u1.pdf", "unit one notes"));
+    await settle();
+    expect(currentPins()["OS/u1.pdf"]).toMatchObject({ state: "failed", error: PIN_FAILED.download });
+
+    download.mockResolvedValue(bytes("unit one notes"));
+    retryPin("OS/u1.pdf");
+    await settle();
+    expect(currentPins()["OS/u1.pdf"].state).toBe("ready");
+  });
+
+  it("says it's offline instead of trying, when it is", async () => {
+    Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+    pinFile(file("OS/u1.pdf", "unit one notes"));
+    await settle();
+    expect(download).not.toHaveBeenCalled();
+    expect(currentPins()["OS/u1.pdf"]).toMatchObject({ state: "failed", error: PIN_FAILED.offline });
+  });
+
+  it("needs no download for a file already here", async () => {
+    download.mockResolvedValue(bytes("unit one notes"));
+    pinFile(file("OS/u1.pdf", "unit one notes"));
+    await settle();
+    pinFile(file("OS/copy.pdf", "unit one notes"));
+    await settle();
+    expect(download).toHaveBeenCalledTimes(1);
+    expect(currentPins()["OS/copy.pdf"].state).toBe("ready");
+  });
+
+  it("refuses a file bigger than the room left, before downloading anything", () => {
+    const big = { ...file("OS/huge.pdf", "x"), size: PIN_BUDGET + 1 };
+    expect(pinFile(big)).toEqual({ ok: false, need: PIN_BUDGET + 1, left: PIN_BUDGET });
+    expect(currentPins()).toEqual({});
+    expect(download).not.toHaveBeenCalled();
+  });
+});
+
+describe("a new version from the Mac", () => {
+  it("queues the new copy, keeps it, and drops the old one", async () => {
+    download.mockResolvedValue(bytes("version one"));
+    const v1 = file("OS/u1.pdf", "version one");
+    pinFile(v1);
+    await settle();
+
+    const v2 = file("OS/u1.pdf", "version two");
+    download.mockResolvedValue(bytes("version two"));
+    await followFiles([v2]);
+    expect(currentPins()["OS/u1.pdf"]).toMatchObject({ key: v2.key, state: "queued" });
+    expect(await verifyCached(v1.key)).toEqual({ ok: false, why: "missing" });
+    await keepPins();
+    await settle();
+    expect(currentPins()["OS/u1.pdf"]).toMatchObject({ key: v2.key, state: "ready" });
+  });
+});
