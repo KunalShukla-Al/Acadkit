@@ -9,6 +9,7 @@ query is embedded with gte-small, and the nearest passages come back grouped by 
 | Passages and their vectors | `study_chunks` (migration 030), one row per passage, RLS by PIN |
 | Embedding a query, finding passages | The `study-search` edge function → `match_study_chunks` |
 | Grouping passages by file | `groupHits` (`src/lib/studyFiles.ts`) |
+| Exact terms: codes, names, words | `search_study_chunks` (migration 072), Postgres full-text search, RLS by PIN |
 
 ## What search can read
 

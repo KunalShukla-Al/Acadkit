@@ -84,3 +84,19 @@ half the term or name I'd type (`exact`).
   with the Mac's copy of gte-small, then `match_study_chunks` in the local database. The phone's search
   adds the edge function's own embedding and the network, which this doesn't measure.
 - Per-query results are in `eval/search-baseline.tsv`.
+
+### Exact terms alone (19 Dec 2026)
+
+`search_study_chunks` (migration 072) ranks passages by the query's words, with those that hold every
+word first. On its own it trails search by meaning, but it misses different queries.
+
+| | Queries | First file | Top 5 | MRR |
+| --- | --- | --- | --- | --- |
+| By meaning | 65 | 86% | 97% | 0.90 |
+| By exact terms | 65 | 68% | 92% | 0.78 |
+
+- Of the 9 queries search by meaning doesn't answer first, exact terms answer 4 first ("PEAS
+  description of an agent", "SQL GROUP BY with HAVING", "Booth multiplication", "DMA transfer"), and the
+  last two by meaning never reached the top 5.
+- Questions in my own words are where it falls short: 23 first in 34, against 33 by meaning.
+- It searches in 6 ms at the median, with no embedding.

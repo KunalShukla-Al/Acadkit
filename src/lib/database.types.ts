@@ -785,6 +785,7 @@ export type Database = {
           device_id: string;
           embedding: string;
           file_key: string;
+          fts: unknown;
           id: number;
           model: string;
           page: number | null;
@@ -795,6 +796,7 @@ export type Database = {
           device_id: string;
           embedding: string;
           file_key: string;
+          fts?: never;
           id?: never;
           model?: string;
           page?: number | null;
@@ -805,6 +807,7 @@ export type Database = {
           device_id?: string;
           embedding?: string;
           file_key?: string;
+          fts?: never;
           id?: never;
           model?: string;
           page?: number | null;
@@ -1090,6 +1093,16 @@ export type Database = {
         }[];
       };
       reset_account: { Args: { pin: string }; Returns: undefined };
+      search_study_chunks: {
+        Args: { match_count?: number; p_device: string; query: string };
+        Returns: {
+          chunk_index: number;
+          content: string;
+          file_key: string;
+          page: number;
+          rank: number;
+        }[];
+      };
     };
     Enums: {
       [_ in never]: never;

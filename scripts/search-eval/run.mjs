@@ -41,12 +41,24 @@ if (args[0] === "index") {
   process.exit(0);
 }
 
-/** Each way of searching: a query (and its vector) in, passages out, best first. */
+/** Each way of searching: a query (and its vector, if `embeds`) in, passages out, best first, each with a `similarity` to rank by. */
 const METHODS = {
-  vector: async (query, vector) => {
-    const { data, error } = await db.rpc("match_study_chunks", { p_device: PIN, query_embedding: vector, match_count: LIMIT });
-    if (error) throw new Error(error.message);
-    return data;
+  vector: {
+    embeds: true,
+    search: async (query, vector) => {
+      const { data, error } = await db.rpc("match_study_chunks", { p_device: PIN, query_embedding: vector, match_count: LIMIT });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+  },
+  // Migration 072: exact terms, ranked 0-2 (every word first).
+  text: {
+    embeds: false,
+    search: async (query) => {
+      const { data, error } = await db.rpc("search_study_chunks", { p_device: PIN, query, match_count: LIMIT });
+      if (error) throw new Error(error.message);
+      return data.map((h) => ({ ...h, similarity: h.rank }));
+    },
   },
 };
 const method = flag("--method") ?? "vector";
@@ -68,9 +80,9 @@ await embedTexts(["warm up"]);
 const results = [];
 for (const q of queries) {
   const t0 = performance.now();
-  const [vector] = await embedTexts([q.query]);
+  const [vector] = METHODS[method].embeds ? await embedTexts([q.query]) : [null];
   const t1 = performance.now();
-  const hits = await METHODS[method](q.query, vector);
+  const hits = await METHODS[method].search(q.query, vector);
   const t2 = performance.now();
   const ranked = groupHits(hits, files).map((g) => ({ key: g.file.key, path: g.file.path, page: g.hits[0].page }));
   const relevant = q.relevant.map((l) => ({ key: keyOf.get(l.path), pages: l.pages }));
