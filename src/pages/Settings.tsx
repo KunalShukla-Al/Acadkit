@@ -21,7 +21,6 @@ import {
   useAttendance,
   useAutoMark,
   useClearAutoMarks,
-  usePortalSnapshots,
   useSettings,
   useSubjects,
   useUpdateSettings,
@@ -32,12 +31,12 @@ import { signOut } from "@/lib/auth";
 import { describePending } from "@/lib/autoMark";
 import { COMMIT, notesFor, VERSION } from "@/lib/release";
 import { formatSize } from "@/lib/studyFiles";
-import { lastClassDay, syncHealth } from "@/lib/syncHealth";
+import { useSyncHealth } from "@/hooks/useSyncHealth";
 import { parseTomorrow, savedTomorrow, TOMORROW_EVENT, tomorrowLine } from "@/lib/tomorrow";
 import type { ThemeName } from "@/lib/themes";
 import { cn, haptic } from "@/lib/utils";
 import { canTap } from "@/lib/haptics";
-import { buildEffectiveMap, semesterWindow } from "@acadkit/core/calendar";
+import { semesterWindow } from "@acadkit/core/calendar";
 import { relativeDay, formatDate } from "@acadkit/core/dates";
 import { useAppStore, type ColorMode } from "@/store/app";
 import type { Subject } from "@acadkit/core/types";
@@ -160,12 +159,9 @@ function SignedInRow() {
 
 function PortalGroup() {
   const qc = useQueryClient();
-  const { data: snapshots } = usePortalSnapshots();
-  const { data: settings } = useSettings();
   const [busy, setBusy] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
-  const lastClass = lastClassDay(buildEffectiveMap(settings?.declared_holidays ?? [], semesterWindow(settings)));
-  const health = syncHealth(snapshots ?? [], new Date(), lastClass);
+  const health = useSyncHealth();
 
   async function refresh() {
     setBusy(true);

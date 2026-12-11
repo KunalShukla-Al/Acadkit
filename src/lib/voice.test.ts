@@ -29,8 +29,8 @@ describe("the app's voice", () => {
 
   it("falls back to the plain line where a register has none of its own", () => {
     expect(say(VOICE.titleMarks, "quiet")).toBe(say(VOICE.titleMarks, "plain"));
-    expect(say(VOICE.upNext, "quiet")).toBe("Next");
-    expect(say(VOICE.inClassNow, "brutal")).toBe("currently trapped");
+    expect(say(VOICE.minutesLeft, "quiet", "5 min")).toBe("5 min left");
+    expect(say(VOICE.startsIn, "brutal", "5 min")).toBe("5 min of freedom");
   });
 
   it("agrees with itself on plurals", () => {

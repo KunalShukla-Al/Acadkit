@@ -30,7 +30,7 @@ import {
 import { buildEffectiveMap, semesterWindow } from "@acadkit/core/calendar";
 import { formatDate, relativeDay, todayISO } from "@acadkit/core/dates";
 import { attendanceTrend, type SubjectProjection } from "@acadkit/core/projections";
-import { lastClassDay, syncHealth } from "@/lib/syncHealth";
+import { useSyncHealth } from "@/hooks/useSyncHealth";
 import { ShareImageButton } from "@/components/share-image-button";
 import { buildAttendanceShare, renderAttendanceCard } from "@/lib/shareCard";
 import { say, VOICE } from "@/lib/voice";
@@ -173,8 +173,7 @@ function AttendanceInner() {
     [settings?.declared_holidays, semWindow]
   );
   // Read on or after the last class day, the portal is final: no nudge to sync again.
-  const lastClass = useMemo(() => lastClassDay(effMap), [effMap]);
-  const health = useMemo(() => syncHealth(snapshots ?? [], new Date(), lastClass), [snapshots, lastClass]);
+  const health = useSyncHealth();
 
   // The rest of the semester, each day carrying its day order's class
   // count - what a pencilled-in skip actually costs.

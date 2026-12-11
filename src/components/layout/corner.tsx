@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { MoreHorizontal, Star } from "lucide-react";
+import { CalendarDays, MoreHorizontal, Star } from "lucide-react";
 import { useToday } from "@/hooks/useToday";
 import { CornerMark } from "@/components/layout/corner-mark";
 import { cornerBox } from "@/components/layout/corner-shape";
@@ -20,8 +20,8 @@ const HOLD_MS = 450;
 /**
  * The corner: a lime squircle floating in the bottom-right (corner-shape.ts),
  * above the tab bar on a phone (`--nav-h`, which the bar keeps), carrying
- * today's Day Order (a star on a day without classes). A tap opens the
- * calendar, the page I open most. Held, or from More in the Mac's sidebar,
+ * today's Day Order (a star on a day without classes) under a calendar
+ * glyph, which says what a tap opens: the calendar, the page I open most. Held, or from More in the Mac's sidebar,
  * it grows into a card of the pages used now and then (Skips, History,
  * Settings; `corner-menu.tsx`), and it turns into that card's close button.
  * The Desk hides it, since its own controls sit in that corner; the menu
@@ -108,11 +108,14 @@ export function Corner() {
         )}
       >
         <CornerMark>
-          {dayOrder ? (
-            <span className="font-display text-[26px] font-bold leading-none tabular">{dayOrder}</span>
-          ) : (
-            <Star className="h-5 w-5" strokeWidth={2.4} fill="currentColor" />
-          )}
+          <span className="flex flex-col items-center gap-0.5">
+            <CalendarDays className="h-3.5 w-3.5 opacity-75" strokeWidth={2.6} data-calendar-cue />
+            {dayOrder ? (
+              <span className="font-display text-[22px] font-bold leading-none tabular">{dayOrder}</span>
+            ) : (
+              <Star className="h-[18px] w-[18px]" strokeWidth={2.4} fill="currentColor" />
+            )}
+          </span>
         </CornerMark>
       </button>
 

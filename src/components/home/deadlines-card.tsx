@@ -7,6 +7,7 @@ import { Badge, Dot, Skeleton } from "@/components/ui/misc";
 import { DeadlineSheet } from "@/components/sheets/deadline-sheet";
 import { useDeadlines, useMarks, useSettings, useSubjects, useUpdateDeadline } from "@/hooks/useData";
 import { deadlineLabel, upcomingDeadlines } from "@/lib/deadlines";
+import { nextMarked } from "@/lib/examCountdown";
 import { deadlineNeed, describeNeed } from "@/lib/deadlineTarget";
 import { say, VOICE } from "@/lib/voice";
 import { useTone } from "@/hooks/useTone";
@@ -17,8 +18,8 @@ import type { Deadline } from "@acadkit/core/types";
 
 /**
  * What's due, soonest first, with what each needs of you; add, tick off or
- * edit them here. `preview` is Today's: the next three, each opening the
- * Deadlines page.
+ * edit them here. `preview` is Today's: the next three after the countdown's
+ * test, each opening the Deadlines page.
  */
 export function DeadlinesCard({ preview = false }: { preview?: boolean }) {
   const tone = useTone();
@@ -44,7 +45,12 @@ export function DeadlinesCard({ preview = false }: { preview?: boolean }) {
   }, []);
   // Five on the page; the header (or the button under the list) opens the rest in place.
   const [showAll, setShowAll] = useState(false);
-  const allUpcoming = useMemo(() => upcomingDeadlines(deadlines, now, Infinity), [deadlines, now]);
+  // Today's countdown already shows the next test that carries marks, so its preview leaves that one out.
+  const allUpcoming = useMemo(() => {
+    const upcoming = upcomingDeadlines(deadlines, now, Infinity);
+    const featured = preview ? nextMarked(deadlines, new Date(now))?.deadline.id : undefined;
+    return featured ? upcoming.filter((d) => d.id !== featured) : upcoming;
+  }, [deadlines, now, preview]);
   const upcoming = preview ? allUpcoming.slice(0, 3) : showAll ? allUpcoming : allUpcoming.slice(0, 5);
   // Days by the calendar in IST: a test at 2 PM is today all morning, not tomorrow.
   const todayIst = istParts(new Date(now).toISOString()).date;
