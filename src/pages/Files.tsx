@@ -7,6 +7,7 @@ import { BookOpen, Check, ChevronLeft, ChevronRight, CircleAlert, CloudOff, File
 import { FileRow, SearchHitRow, SwipeToDelete } from "@/components/study/file-row";
 import { StorageMeter } from "@/components/study/storage-meter";
 import { MacLine } from "@/components/mac-line";
+import { PullToSync } from "@/components/study/pull-to-sync";
 import { Input } from "@/components/ui/input";
 import { EmptyState, Skeleton } from "@/components/ui/misc";
 import { usePin } from "@/hooks/useData";
@@ -324,6 +325,7 @@ function FilesInner() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
+      <PullToSync mac={mac} />
       <div className="-mt-2 flex items-center gap-3 px-1 pb-2">
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">Study</h1>

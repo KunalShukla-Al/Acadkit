@@ -29,6 +29,13 @@ export async function serverRows<T = Record<string, unknown>>(
   return res.json();
 }
 
+/** The PINs pull to sync has asked the Mac about so far (the mock records them). */
+export async function macAsks(request: APIRequestContext): Promise<string[]> {
+  const res = await request.get(`${MOCK_ORIGIN}/__asks`);
+  expect(res.ok()).toBeTruthy();
+  return res.json();
+}
+
 /**
  * Wait out the launch screen. The first app launch of a day plays the full
  * sequence (~1.9 s), and anything read before it lifts - a screenshot, an
