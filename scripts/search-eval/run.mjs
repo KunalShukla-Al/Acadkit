@@ -4,6 +4,8 @@
  *   npm run search:eval -- index           read, cut and embed STUDY_DIR into the local database
  *   npm run search:eval                    score every query; EVAL.md records the numbers
  *   npm run search:eval -- --save <file>   and write each query's result, one line each
+ *   --method vector|text|hybrid            how to search (hybrid takes --k, --w and --every, fuse.ts)
+ *   --split dev                            only the dev queries: tune there, then check held-out once
  *
  * It runs against the local Supabase (scripts/local-db.sh passes its URL and service key), with
  * the sync's own indexer and the app's own grouping, so it measures what the phone shows.
@@ -13,6 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import { groupHits } from "../../src/lib/studyFiles.ts";
+import { fuseHits } from "./fuse.ts";
 import { embedTexts } from "../study-index/embed.mjs";
 import { indexStudyFolder } from "../study-index/index.mjs";
 import { readCorpus } from "./corpus.mjs";
@@ -42,29 +45,43 @@ if (args[0] === "index") {
 }
 
 /** Each way of searching: a query (and its vector, if `embeds`) in, passages out, best first, each with a `similarity` to rank by. */
+const vectorSearch = async (vector) => {
+  const { data, error } = await db.rpc("match_study_chunks", { p_device: PIN, query_embedding: vector, match_count: LIMIT });
+  if (error) throw new Error(error.message);
+  return data;
+};
+const textSearch = async (query) => {
+  const { data, error } = await db.rpc("search_study_chunks", { p_device: PIN, query, match_count: LIMIT });
+  if (error) throw new Error(error.message);
+  return data;
+};
+const fusion = { k: Number(flag("--k") ?? 60), termWeight: Number(flag("--w") ?? 1), limit: LIMIT };
 const METHODS = {
   vector: {
     embeds: true,
-    search: async (query, vector) => {
-      const { data, error } = await db.rpc("match_study_chunks", { p_device: PIN, query_embedding: vector, match_count: LIMIT });
-      if (error) throw new Error(error.message);
-      return data;
-    },
+    search: (query, vector) => vectorSearch(vector),
   },
   // Migration 072: exact terms, ranked 0-2 (every word first).
   text: {
     embeds: false,
-    search: async (query) => {
-      const { data, error } = await db.rpc("search_study_chunks", { p_device: PIN, query, match_count: LIMIT });
-      if (error) throw new Error(error.message);
-      return data.map((h) => ({ ...h, similarity: h.rank }));
+    search: async (query) => (await textSearch(query)).map((h) => ({ ...h, similarity: h.rank })),
+  },
+  // Both at once, fused by rank (fuse.ts); grouped by the fused score.
+  hybrid: {
+    embeds: true,
+    search: async (query, vector) => {
+      const [meaning, terms] = await Promise.all([vectorSearch(vector), textSearch(query)]);
+      // --every: only passages holding every word vote (rank 1 and up, migration 072).
+      const voting = args.includes("--every") ? terms.filter((h) => h.rank >= 1) : terms;
+      return fuseHits(meaning, voting, fusion).map((h) => ({ ...h, similarity: h.score }));
     },
   },
 };
 const method = flag("--method") ?? "vector";
 if (!METHODS[method]) throw new Error(`--method is one of ${Object.keys(METHODS).join(", ")}`);
 
-const queries = readQueries(readFileSync(QUERIES, "utf8"));
+const split = flag("--split");
+const queries = readQueries(readFileSync(QUERIES, "utf8")).filter((q) => !split || q.split === split);
 const keyOf = new Map(files.map((f) => [f.path, f.key]));
 const missing = queries.flatMap((q) => q.relevant.filter((l) => !keyOf.has(l.path)).map((l) => `${q.id}: ${l.path}`));
 if (missing.length) throw new Error(`Labels name files that aren't in ${dir}:\n  ${missing.join("\n  ")}`);
@@ -101,12 +118,12 @@ for (const q of queries) {
 const pct = (x) => (x == null ? "–" : `${Math.round(x * 100)}%`);
 const row = (name, s) =>
   `| ${name} | ${s.queries} | ${pct(s.hit1)} | ${pct(s.hit3)} | ${pct(s.hit5)} | ${pct(s.page5)} | ${s.mrr?.toFixed(2) ?? "–"} | ${s.absent} | ${pct(s.absentShown)} | ${Math.round(s.p50)} / ${Math.round(s.p95)} ms |`;
-console.log(`\n${method}, ${files.length} files in ${path.basename(dir)}\n`);
+console.log(`\n${method}${method === "hybrid" ? ` (k ${fusion.k}, terms ×${fusion.termWeight})` : ""}, ${files.length} files in ${path.basename(dir)}\n`);
 console.log("| Split | Queries | First | Top 3 | Top 5 | Page in top 5 | MRR | Absent | Absent shown | p50 / p95 |");
 console.log("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
-for (const split of ["dev", "held-out"]) console.log(row(split, summarize(results.filter((r) => r.split === split))));
+for (const name of split ? [split] : ["dev", "held-out"]) console.log(row(name, summarize(results.filter((r) => r.split === name))));
 const all = summarize(results);
-console.log(row("all", all));
+if (!split) console.log(row("all", all));
 if (all.bar) console.log(`\nBest bar between answered and absent: ${all.bar.bar.toFixed(3)}, right for ${pct(all.bar.accuracy)} of queries.`);
 const ms = (key) => results.map((r) => r[key]).sort((a, b) => a - b)[Math.floor(results.length / 2)];
 console.log(`Median embed ${Math.round(ms("embedMs"))} ms, search ${Math.round(ms("searchMs"))} ms.`);

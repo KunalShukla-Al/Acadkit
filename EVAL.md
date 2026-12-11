@@ -100,3 +100,27 @@ word first. On its own it trails search by meaning, but it misses different quer
   last two by meaning never reached the top 5.
 - Questions in my own words are where it falls short: 23 first in 34, against 33 by meaning.
 - It searches in 6 ms at the median, with no embedding.
+
+### Hybrid ranking: rejected (20 Dec 2026)
+
+Search by meaning and by exact terms, fused by rank (`scripts/search-eval/fuse.ts`): each list adds
+weight / (k + rank) for a passage it holds. Tuned on the dev queries only, then checked once on the
+held-out ones. It would ship only if held-out MRR beat search by meaning with the top 5 kept at 100%.
+
+| Dev (44) | First file | Top 5 | MRR |
+| --- | --- | --- | --- |
+| By meaning | 84% | 95% | 0.88 |
+| Fused, every passage votes (best: k 10, terms ×0.5) | 80% | 95% | 0.87 |
+| Fused, only passages with every word vote (k 10, terms ×0.5) | 89% | 93% | 0.91 |
+
+| Held out (21) | First file | Top 5 | MRR | Latency, p50 / p95 |
+| --- | --- | --- | --- | --- |
+| By meaning | 90% | 100% | 0.95 | 8 / 14 ms |
+| Fused, the dev's best | 90% | 100% | 0.94 | 12 / 35 ms |
+
+- **Rejected.** On queries it was never tuned on, the fusion answers no more first and ranks a
+  little lower, for half again the latency. Search in the app stays by meaning.
+- Letting every passage vote drags the wrong files up: exact terms match common words in long
+  questions. Only passages with every word are safe to fuse, and even they only moved the dev queries.
+- `search_study_chunks` stays in the database. It finds what meaning misses on terms (Booth, DMA), so
+  a scope that asks for exact terms is the better use of it than a blend.
