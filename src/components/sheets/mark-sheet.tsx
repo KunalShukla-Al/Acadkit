@@ -5,6 +5,8 @@ import { Sheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
+import { NumberPad } from "@/components/ui/number-pad";
+import { applyKey, padInput, usesPad, type PadKey } from "@/lib/numberPad";
 import { useAddMark, useDeleteMark, useTimetable, useUpdateMark, useUpdateSubject } from "@/hooks/useData";
 import { useResetOn } from "@/hooks/useResetOn";
 import { announceComponent } from "@acadkit/core/plan";
@@ -45,11 +47,15 @@ export function MarkSheet({ open, onClose, subject, mark, existing, announced = 
   const [componentType, setComponentType] = useState<MarkComponentType>("CT");
   const [obtained, setObtained] = useState("");
   const [max, setMax] = useState("");
+  // The number field the pad types into, on a touch screen; none while the label has the keyboard.
+  const [padFor, setPadFor] = useState<"obtained" | "max" | null>(null);
 
   const nextLabel = (type: MarkComponentType) =>
     nextComponentLabel(type, labIntegrated, existing);
 
   useResetOn(open ? (mark?.id ?? `new ${announced?.key ?? ""}`) : null, () => {
+    // A new mark starts in Obtained, so the pad is there from the sheet's first frame.
+    setPadFor(!mark && usesPad() ? "obtained" : null);
     if (mark) {
       setLabel(mark.label);
       setComponentType(mark.component_type);
@@ -75,6 +81,11 @@ export function MarkSheet({ open, onClose, subject, mark, existing, announced = 
     setComponentType(type);
     // Keep hand-typed labels; only regenerate ones we generated
     if (!mark && (label === "" || AUTO_LABEL.test(label))) setLabel(nextLabel(type));
+  }
+
+  function typeKey(key: PadKey) {
+    if (padFor === "obtained") setObtained((v) => applyKey(v, key));
+    if (padFor === "max") setMax((v) => applyKey(v, key));
   }
 
   function save() {
@@ -138,6 +149,7 @@ export function MarkSheet({ open, onClose, subject, mark, existing, announced = 
           <Input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
+            onFocus={() => setPadFor(null)}
             placeholder="e.g. CT-1"
           />
         </Field>
@@ -145,8 +157,7 @@ export function MarkSheet({ open, onClose, subject, mark, existing, announced = 
         <div className="grid grid-cols-2 gap-3">
           <Field label="Obtained">
             <Input
-              type="number"
-              inputMode="decimal"
+              {...padInput(() => setPadFor("obtained"))}
               min={0}
               value={obtained}
               onChange={(e) => setObtained(e.target.value)}
@@ -156,8 +167,7 @@ export function MarkSheet({ open, onClose, subject, mark, existing, announced = 
           </Field>
           <Field label="Out of">
             <Input
-              type="number"
-              inputMode="decimal"
+              {...padInput(() => setPadFor("max"))}
               min={1}
               value={max}
               onChange={(e) => setMax(e.target.value)}
@@ -172,6 +182,8 @@ export function MarkSheet({ open, onClose, subject, mark, existing, announced = 
             target, and you fill in the score when it's back.
           </p>
         )}
+
+        <NumberPad open={padFor !== null} onKey={typeKey} />
 
         <div className="flex gap-2.5 pt-1">
           {mark && (
