@@ -308,7 +308,8 @@ const SEED = {
  * inbox and the switch status (scripts/lib/semester.mjs).
  */
 const states = new Map();
-const freshState = () => ({ db: structuredClone(SEED), stored: new Map() });
+// `asks`: each pull to sync's request for the Mac (migration 070), read back through /__asks.
+const freshState = () => ({ db: structuredClone(SEED), stored: new Map(), asks: [] });
 const stateKey = (req) => String(req.headers["x-mock-db"] ?? "");
 function stateOf(req) {
   if (!states.has(stateKey(req))) states.set(stateKey(req), freshState());
@@ -549,6 +550,20 @@ const server = createServer((req, res) => {
 
   // ---- storage (study files) ---- Serves the real study folder from this Mac, so /files previews with real names and sizes.
   if (u.pathname.startsWith("/storage/v1/")) return mockStorage(req, res, u, state);
+
+  // ---- pull to sync ---- The Mac isn't here: the request is only recorded, for the specs.
+  if (req.method === "POST" && u.pathname === "/rest/v1/rpc/ask_mac_to_sync") {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    return req.on("end", () => {
+      state.asks.push(JSON.parse(raw || "{}").pin ?? null);
+      res.writeHead(204).end();
+    });
+  }
+  if (req.method === "GET" && u.pathname === "/__asks") {
+    res.writeHead(200, { "content-type": "application/json" });
+    return res.end(JSON.stringify(state.asks));
+  }
 
   // ---- study search ---- Without its model: word overlap stands in for meaning.
   if (u.pathname === "/functions/v1/study-search") return mockStudySearch(req, res);

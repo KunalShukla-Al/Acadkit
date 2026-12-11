@@ -208,6 +208,15 @@ export async function cancelStudyDeletions(pin: string, paths: string[]): Promis
   if (error) throw error;
 }
 
+/**
+ * Ask the Mac to sync now (pull down on Study): one request on its channel, sent for a PIN this
+ * account owns (ask_mac_to_sync, migration 070). The Mac runs its tick at once, or when it wakes.
+ */
+export async function askMacToSync(pin: string): Promise<void> {
+  const { error } = await supabase.rpc("ask_mac_to_sync", { pin });
+  if (error) throw error;
+}
+
 /** When the Mac last ran each job (scripts/lib/jobs.mjs), or null before it has said. */
 export async function fetchMacJobs(pin: string): Promise<import("@/lib/macJobs").MacJobsData | null> {
   return storedJson(`${pin}/jobs.json`);
