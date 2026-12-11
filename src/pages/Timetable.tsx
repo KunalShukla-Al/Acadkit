@@ -14,6 +14,7 @@ import { slideVariants } from "@/lib/slide";
 import { cn, haptic } from "@/lib/utils";
 import type { TimetableSlot } from "@acadkit/core/types";
 import { SubjectLink } from "@/components/subject-link";
+import { PRESS_ROW } from "@/lib/press";
 
 /** +1/-1 for which way to slide when paging between day orders, kept until the next page. */
 function useDaySlideDirection(day: number) {
@@ -173,8 +174,11 @@ function TimetableInner() {
                   animate={{ x: 0 }}
                   exit={{ opacity: 0, x: 14 }}
                   transition={{ type: "spring", stiffness: 300, damping: 28 }}
+                  // Pressing the name or the row, the card gives. Its button and link are the Tab stops, not the card.
+                  whileTap={PRESS_ROW}
+                  tabIndex={-1}
                   className={cn(
-                    "card relative flex w-full items-center gap-4 p-4 text-left transition-transform has-[>button:active]:scale-[0.99]",
+                    "card relative flex w-full items-center gap-4 p-4 text-left",
                     isNow && "ring-2 ring-accent",
                     isNext && "ring-1 ring-accent/30"
                   )}

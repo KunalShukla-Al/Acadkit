@@ -142,6 +142,18 @@ Passing: in (1) and (2) the name moves into the next page's title in a blink, wi
 the old page and no stutter; (3) just opens the page. If (1) or (2) stutters, the morph is
 removed before the 28 Dec freeze.
 
+## Pressing a class on the iPhone (11 Dec)
+
+Browser emulation can't show this; Chrome's touch emulation delays every press, the buttons'
+included. On a class day:
+
+1. On Today, press and hold a class. Let go, then tap it.
+2. On Timetable, press and hold a class's name, then the rest of its row.
+3. Start a scroll with your finger on a class.
+
+Passing: (1) and (2) give under the finger at once and spring back on release, with no underline;
+the tap opens the subject. (3) scrolls without pressing or opening anything.
+
 ## Results
 
 | Check | Date | Device and iOS | Result |
@@ -156,6 +168,7 @@ removed before the 28 Dec freeze.
 | ⌘K on the Mac | | | not yet run |
 | Studio on the iPhone | | | not yet run |
 | Connected navigation | | | not yet run |
+| Pressing a class | | | not yet run |
 
 ## Failures
 
