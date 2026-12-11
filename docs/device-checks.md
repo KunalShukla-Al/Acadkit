@@ -41,6 +41,36 @@ bounce doesn't fight the pull.
 
 Passing: on the iPhone, the tab bar sits on the bottom edge with no gap under it, on every tab.
 
+## Study Desk gate (22 Dec)
+
+The automated half is `e2e/desk-journey.spec.ts`: one account in a phone and a Mac-sized window at
+once, where a tick, an MCQ pick, a revision flag and an attempted mark made on one show on the
+other. This half needs the real devices, Sem 4's data and the Mac's Study Desk app.
+
+On the iPhone, from the Home Screen:
+
+1. Open the Desk. Today shows today's Sem 4 plan with its classes; yesterday's unfinished work is
+   carried.
+2. Open the Calendar: plan days and FT-I's window (25 Jan) are marked. Deadlines lists FT-I for
+   each Sem 4 course.
+3. Priorities: pick a course and FT-I, then By unit. Topics are ranked with readiness and stars.
+4. Practice: answer one Part A MCQ wrong (it grades, and flags To revise). Open a written question,
+   tap Show answer, then tap a drawn page: the viewer opens on that page.
+5. Ask Claude on that question with the Mac awake: an answer arrives within a minute.
+6. Tick one Today task.
+7. Open an old `/runup` link (from a notification or Safari history): it lands on the same day.
+
+On the Mac:
+
+8. In AcadKit in the browser, the Desk shows the tick from 6, the MCQ pick and its flag from 4.
+9. Quit Study Desk.app, wait for a sync (or pull to sync on the phone), and open it: the same
+   tick and MCQ pick are there.
+10. In Study Desk.app, mark another question attempted. Quit it, then pull down on Study on the
+   iPhone to sync the Mac. Open that question on the Desk: it shows Attempted.
+
+Passing: every step as written, with Sem 4's courses (not Sem 3's) throughout. A step that needs
+the Mac awake is retried once after waking it.
+
 ## Search on the phone (22 Dec)
 
 The phone embeds queries with the edge function's gte-small; the eval used the Mac's copy. This
@@ -64,6 +94,7 @@ unit.
 | Haptics | | | not yet run |
 | Pull to sync | | | not yet run |
 | Tab bar at the bottom | | | not yet run |
+| Study Desk gate | | | not yet run |
 | Search on the phone | | | not yet run |
 
 ## Failures

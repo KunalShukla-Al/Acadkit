@@ -12,7 +12,7 @@ export const NEW_USER = "11111111-1111-4111-8111-111111111111";
  * started. Pinning it keeps the calendar the same whatever day CI runs.
  */
 export const TODAY = "2026-10-07";
-const NOW = new Date(`${TODAY}T07:30:00+05:30`);
+export const NOW = new Date(`${TODAY}T07:30:00+05:30`);
 
 /** Rows the mock backend holds right now - what actually got saved. */
 export async function serverRows<T = Record<string, unknown>>(
