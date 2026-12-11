@@ -7,6 +7,7 @@ import { PinMark } from "@/components/study/pin-button";
 import { useLongPress } from "@/hooks/useLongPress";
 import { confirmTap } from "@/lib/haptics";
 import { usePrefetchFile } from "@/hooks/usePrefetchFile";
+import { useMorphLink } from "@/hooks/useMorphLink";
 import { useViewerLinkState } from "@/hooks/useViewerLink";
 import {
   File,
@@ -86,6 +87,7 @@ export function FileRow({
 }) {
   const prefetch = usePrefetchFile();
   const viewerState = useViewerLinkState();
+  const morph = useMorphLink("file-title", viewerState);
   // The menu mounts on its first opening and stays, so it can close with its animation.
   const [menu, setMenu] = useState<boolean | null>(null);
   const openMenu = () => {
@@ -99,7 +101,9 @@ export function FileRow({
     <>
       <Icon className="h-5 w-5 shrink-0 text-muted" strokeWidth={1.8} />
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 block wrap-break-word text-sm font-semibold">{title || baseName(file.path)}</span>
+        <span data-morph-from className="line-clamp-2 block wrap-break-word text-sm font-semibold">
+          {title || baseName(file.path)}
+        </span>
         {note ? (
           <span className="block truncate text-xs font-medium text-muted">{note}</span>
         ) : (
@@ -127,12 +131,13 @@ export function FileRow({
       data-path={file.path}
       aria-current={current ? "true" : undefined}
       onClick={
-        onOpen &&
-        ((e) => {
-          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-          e.preventDefault();
-          onOpen();
-        })
+        onOpen
+          ? (e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              onOpen();
+            }
+          : morph
       }
       {...prefetch(file)}
       {...hold}
@@ -247,6 +252,7 @@ export function Snippet({ content, query }: { content: string; query: string }) 
 export function SearchHitRow({ file, hits, query, course }: { file: StudyFile; hits: StudyHit[]; query: string; course?: string | null }) {
   const prefetch = usePrefetchFile();
   const viewerState = useViewerLinkState();
+  const morph = useMorphLink("file-title", viewerState);
   const Icon = ICONS[extOf(file.path)] ?? File;
   const folder = file.path.includes("/") ? file.path.slice(0, file.path.lastIndexOf("/")) : "";
   const best = hits[0];
@@ -257,7 +263,9 @@ export function SearchHitRow({ file, hits, query, course }: { file: StudyFile; h
     <>
       <Icon className="mt-0.5 h-5 w-5 shrink-0 text-muted" strokeWidth={1.8} />
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 block wrap-break-word text-sm font-semibold">{baseName(file.path)}</span>
+        <span data-morph-from className="line-clamp-2 block wrap-break-word text-sm font-semibold">
+          {baseName(file.path)}
+        </span>
         <span className="block truncate text-xs font-medium text-muted">
           {[...(source.length ? source : [folder && prettyName(folder)]), pages.length > 0 && `p. ${pages.slice(0, 4).join(", ")}${pages.length > 4 ? "…" : ""}`]
             .filter(Boolean)
@@ -273,6 +281,7 @@ export function SearchHitRow({ file, hits, query, course }: { file: StudyFile; h
     <Link
       to={viewerHref(file.path, extOf(file.path) === "pdf" ? best.page : null)}
       state={viewerState}
+      onClick={morph}
       {...prefetch(file)}
       className={`${row} hover:rounded-2xl hover:outline-solid hover:outline-1 hover:outline-white/80 hover:outline-offset-[-6px]`}
     >

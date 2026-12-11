@@ -129,6 +129,18 @@ Passing: every line reads without squinting in (1) and (2), the tab bar's lit ta
 both, and (3) reopens in Studio. If any fails, Studio is removed before the 28 Dec freeze and the
 two existing themes stay.
 
+## Connected navigation on the iPhone (27 Dec)
+
+View transitions need Safari 18 or later. With Reduce Motion off:
+
+1. On Today, tap a class's subject name.
+2. In Study, search "deadlocks" and tap the first result.
+3. Turn on Settings → Accessibility → Motion → Reduce Motion, and repeat (1).
+
+Passing: in (1) and (2) the name moves into the next page's title in a blink, with no flash of
+the old page and no stutter; (3) just opens the page. If (1) or (2) stutters, the morph is
+removed before the 28 Dec freeze.
+
 ## Results
 
 | Check | Date | Device and iOS | Result |
@@ -142,6 +154,7 @@ two existing themes stay.
 | Study beside the preview | | | not yet run |
 | ⌘K on the Mac | | | not yet run |
 | Studio on the iPhone | | | not yet run |
+| Connected navigation | | | not yet run |
 
 ## Failures
 

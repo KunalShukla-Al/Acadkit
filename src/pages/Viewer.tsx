@@ -164,7 +164,9 @@ export default function Viewer({ overlay = false, pane }: { overlay?: boolean; p
             {pane ? <X className="h-5 w-5" /> : <ChevronLeft className="h-5 w-5" />}
           </button>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold">{title}</p>
+            <p data-morph={pane ? undefined : "file-title"} className="truncate text-sm font-bold">
+              {title}
+            </p>
             {file && (
               <p className="truncate text-[11px] font-medium text-muted">
                 {prettyName(file.path.split("/").slice(0, -1).join(" / ")) || "Study"} · {formatSize(file.size)}

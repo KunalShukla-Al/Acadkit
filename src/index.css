@@ -163,6 +163,37 @@
      and true #000 in dark mode. The restraint itself is the theme. */
 }
 
+/* Connected navigation (src/lib/morph.ts). The name keeps its own size and slides from the row to
+   the title while the two crossfade; the rest of the page crossfades quickly. */
+[data-morph="subject-title"] {
+  view-transition-name: subject-title;
+}
+[data-morph="file-title"] {
+  view-transition-name: file-title;
+}
+::view-transition-group(*) {
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+::view-transition-group(root) {
+  animation-duration: 160ms;
+}
+::view-transition-old(subject-title),
+::view-transition-new(subject-title),
+::view-transition-old(file-title),
+::view-transition-new(file-title) {
+  inline-size: auto;
+  block-size: auto;
+  object-fit: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
 @layer base {
   * {
     border-color: hsl(var(--line) / var(--line-alpha));

@@ -74,6 +74,15 @@ All three share one hierarchy, shown in the Type section of `/design`:
 - Card padding follows the card's role: stat tiles `p-3`, list items `p-4` or `px-4 py-3`,
   content `p-5`, hero dials `p-6`, row lists `p-0`.
 
+Motion is brief, and only connects one place to the next (`src/lib/morph.ts`, the browser's view
+transitions):
+
+- A subject's name on Today or the Timetable travels into the subject page's title.
+- A file's name, in Study or in search results, travels into the viewer's title.
+- Each takes about 220ms, and the rest of the page crossfades in 160ms.
+- Nothing plays under reduced motion or where the browser lacks view transitions, and cards never
+  animate in.
+
 ## What stays private
 
 The one model, gte-small for search and links, runs on my Mac, and nothing in AcadKit holds a key
