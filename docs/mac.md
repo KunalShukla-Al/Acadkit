@@ -23,3 +23,20 @@ list keeps its folder, scroll and search, so comparing files is one click each, 
   file never remounts it or drops its focus.
 - It stays only if it makes finding files faster on the real Mac: the trial is in
   docs/device-checks.md. If it doesn't, it comes out.
+
+## ⌘K: jump to anything
+
+⌘K (Ctrl+K elsewhere), or Jump to… in the sidebar, opens one box for every place in the app.
+
+| Typed | Lists |
+|---|---|
+| Nothing | Every page, every subject, and Sync your Mac now |
+| A name or code | Matching pages and subjects, then the six best files by name |
+| Three letters or more | Also Search inside files for what's typed, which opens Study's results |
+
+- ↑/↓ choose, Enter opens, Esc closes and gives focus back.
+- A file opens beside Study's list, in its folder.
+- A page that starts with what's typed ranks above one that only contains it (`matchRank`,
+  `src/lib/commandJump.ts`).
+- The phone has no way in. Its tabs and corner are its navigation, and ⌘K adds nothing to them.
+- On a Mac the box loads once the page is idle, so the first ⌘K keeps every key typed after it.

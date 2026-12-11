@@ -102,9 +102,10 @@ function FilesInner() {
   // The row the list shares with an open file (StudySplit).
   const row = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
-  const [query, setQuery] = useState("");
+  // ?q= (⌘K's "Search inside files") starts a search inside files at once.
+  const [query, setQuery] = useState(() => params.get("q") ?? "");
   // The query last sent for a search inside files; results show while the box still says it.
-  const [deep, setDeep] = useState<string | null>(null);
+  const [deep, setDeep] = useState<string | null>(() => params.get("q"));
 
   const { manifest, files } = useStudyManifest();
   // Written by each sync, beside the manifest (scripts/lib/storage.mjs).

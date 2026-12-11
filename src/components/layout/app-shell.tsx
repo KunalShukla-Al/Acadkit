@@ -16,6 +16,11 @@ import { usePushKeyMove } from "@/hooks/usePush";
 import { useTomorrowOffline } from "@/hooks/useTomorrowOffline";
 import { usePinKeeper } from "@/hooks/useOfflinePins";
 import { movedTo } from "@/lib/screens";
+import { useCommandJump } from "@/hooks/useCommandJump";
+
+/** ⌘K: loaded ahead on a Mac (useCommandJump), else when it first opens. */
+const loadJump = () => import("@/components/layout/command-jump");
+const CommandJump = lazy(loadJump);
 import { cn } from "@/lib/utils";
 
 // The chip reads the whole run-up plan, so it loads on its own, just after the page.
@@ -50,6 +55,7 @@ export function AppShell() {
   usePinKeeper();
   const location = useLocation();
   const outlet = useOutlet();
+  const [jump, setJump] = useCommandJump(loadJump);
   // Study with a file open beside its list takes the window's whole width (Files.tsx shows it only on a wide window).
   const splitStudy = location.pathname === "/study" && new URLSearchParams(location.search).has("open");
 
@@ -89,6 +95,11 @@ export function AppShell() {
       </div>
 
       <Corner />
+      {jump && (
+        <Suspense fallback={null}>
+          <CommandJump onClose={() => setJump(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }
