@@ -269,6 +269,11 @@ test("the Desk's tests, windows and units show on Deadlines, the Calendar and th
 
   await page.goto("/calendar");
   await expect(page.getByText("test window or semester date")).toBeVisible();
+  // The plan has tasks nearly every day, so it marks no date; the day's sheet still lists them.
+  await expect(page.getByText("plan day")).toHaveCount(0);
+  await page.getByRole("button", { name: /^7/ }).first().click();
+  await expect(page.getByRole("link", { name: /2 tasks on the plan/ })).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /^13/ }).first().click();
   await expect(page.getByText("FT-III window")).toBeVisible();
 

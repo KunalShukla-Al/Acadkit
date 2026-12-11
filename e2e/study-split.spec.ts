@@ -49,6 +49,23 @@ test.describe("on a Mac-sized window", () => {
     await expect(page.getByRole("separator", { name: "Resize the file list" })).toHaveAttribute("aria-valuenow", "60");
   });
 
+  test("the page fills the preview wherever the divider sits", async ({ signedIn: page }) => {
+    // Unit 2's notes are 300 points wide, so a full-screen viewer caps them at 450 px; in the pane they follow its width.
+    await page.goto("/study?dir=Operating_Systems&open=Operating_Systems%2FUnit+2+scheduling+notes.pdf");
+    await waitForLaunch(page);
+    const divider = page.getByRole("separator", { name: "Resize the file list" });
+    const pane = divider.locator("xpath=following-sibling::div[1]");
+    const pdfPage = page.locator('[id^="pdf-page-"]').first();
+    await expect(pdfPage).toBeVisible();
+    const margin = async () => (await pane.boundingBox())!.width - (await pdfPage.boundingBox())!.width;
+
+    await divider.focus();
+    for (const end of ["Home", "End"]) {
+      await page.keyboard.press(end);
+      await expect.poll(margin).toBeLessThan(32);
+    }
+  });
+
   test("full screen leaves the split for the viewer", async ({ signedIn: page }) => {
     await page.goto("/study?dir=Operating_Systems&open=Operating_Systems%2FUnit+2+scheduling+notes.pdf");
     await waitForLaunch(page);

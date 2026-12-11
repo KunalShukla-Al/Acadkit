@@ -19,6 +19,7 @@ import { subjectShort } from "@acadkit/core/subjectShort";
 import { cn } from "@/lib/utils";
 import type { TimetableSlot } from "@acadkit/core/types";
 import { SubjectLink } from "@/components/subject-link";
+import { PRESS_ROW } from "@/lib/press";
 
 /**
  * The day in order: one list of its classes, the one you're in and the next
@@ -192,6 +193,9 @@ export function TodayCard() {
                   layout
                   initial={false}
                   animate={{ y: 0 }}
+                  whileTap={subject ? PRESS_ROW : undefined}
+                  // Motion makes a pressable box focusable; the link inside is the Tab stop.
+                  tabIndex={-1}
                   className={cn(
                     "relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border bg-surface-2/40 p-3 has-[a:hover]:bg-surface-2/70",
                     isNow && "ring-2 ring-accent",

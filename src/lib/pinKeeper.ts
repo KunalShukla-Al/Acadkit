@@ -1,13 +1,13 @@
 import { downloadStudyKey } from "@/api/studyFiles";
 import { accountEpoch, stillCurrent } from "@/lib/account";
-import { dropFiles, storeFile, verifyCached } from "@/lib/fileCache";
+import { dropFiles, sha256, storeFile, verifyCached } from "@/lib/fileCache";
 import { addPins, currentPins, followManifest, removePins, setPinState, writePins } from "@/lib/offlinePins";
 import type { StudyFile } from "@/lib/studyFiles";
 
 /**
  * Offline pins, carried out: each queued pin is downloaded in turn, kept in the file cache, and
- * marked ready only once the copy there checks out (its SHA-256 is the one its key names). The
- * rules are in src/lib/offlinePins.ts.
+ * marked ready only once the copy there checks out (its SHA-256 is that of the bytes that came
+ * down). The rules are in src/lib/offlinePins.ts.
  */
 
 export type PinResult = { ok: true } | { ok: false; need: number; left: number };
@@ -80,7 +80,9 @@ async function keepCopy(key: string, epoch: number): Promise<{ ok: true; size: n
     return { ok: false, error: navigator.onLine ? PIN_FAILED.download : PIN_FAILED.offline };
   }
   await storeFile(key, blob, epoch);
-  const kept = await verifyCached(key, blob.size);
+  // Checked against what came down, not the key's hash: a big PDF goes up shrunk under its
+  // original's key (scripts/lib/shrink.mjs), so its bytes never hash to the key.
+  const kept = await verifyCached(key, { sha: await sha256(blob) });
   if (kept.ok) return kept;
   return { ok: false, error: kept.why === "missing" ? PIN_FAILED.room : PIN_FAILED.mismatch };
 }

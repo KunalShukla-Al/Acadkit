@@ -11,15 +11,15 @@ import type { StudyFile } from "@/lib/studyFiles";
 vi.mock("@/api/studyFiles", () => ({ downloadStudyKey: vi.fn() }));
 const download = vi.mocked(downloadStudyKey);
 
-/** CacheStorage, enough of it. */
-function fakeCaches() {
+/** CacheStorage, enough of it. `garble` stores other bytes than it's given, as a failing disk would. */
+function fakeCaches({ garble = false } = {}) {
   const stores = new Map<string, Map<string, Response>>();
   return {
     async open(name: string) {
       if (!stores.has(name)) stores.set(name, new Map());
       const m = stores.get(name)!;
       return {
-        put: async (url: string, res: Response) => void m.set(url, res.clone()),
+        put: async (url: string, res: Response) => void m.set(url, garble ? new Response("garbled") : res.clone()),
         match: async (url: string) => m.get(url)?.clone(),
         delete: async (url: string) => m.delete(url),
       };
@@ -58,8 +58,17 @@ describe("pinning one file", () => {
     expect(await verifyCached(notes.key)).toEqual({ ok: true, size: 14 });
   });
 
-  it("fails a copy whose bytes aren't the ones its key names, and says so", async () => {
-    download.mockResolvedValue(bytes("something else entirely"));
+  it("keeps a shrunk copy, whose bytes aren't the ones its key names", async () => {
+    // A big PDF goes up shrunk under its original's key (scripts/lib/shrink.mjs).
+    download.mockResolvedValue(bytes("shrunk"));
+    pinFile(file("OS/u1.pdf", "unit one notes"));
+    await settle();
+    expect(currentPins()["OS/u1.pdf"]).toMatchObject({ state: "ready", size: 6 });
+  });
+
+  it("fails a copy this device didn't keep whole, and says so", async () => {
+    vi.stubGlobal("caches", fakeCaches({ garble: true }));
+    download.mockResolvedValue(bytes("unit one notes"));
     pinFile(file("OS/u1.pdf", "unit one notes"));
     await settle();
     expect(currentPins()["OS/u1.pdf"]).toMatchObject({ state: "failed", error: PIN_FAILED.mismatch });
