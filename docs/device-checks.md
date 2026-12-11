@@ -154,6 +154,24 @@ included. On a class day:
 Passing: (1) and (2) give under the finger at once and spring back on release, with no underline;
 the tap opens the subject. (3) scrolls without pressing or opening anything.
 
+## Marks number pad
+
+1. Marks → a subject's Add marks.
+2. Type 12.5 on the sheet's pad, tap Out of, type 15, and save.
+3. Open it again and tap the Label field.
+
+Passing: no keyboard and no keyboard toolbar while typing the numbers, the sheet doesn't jump as it
+opens, and each key taps lightly. The label brings up the keyboard, and the pad steps aside.
+
+## Offline files stay kept
+
+1. Keep a course offline from its page.
+2. A week later, after the phone has run short of space at some point, open a kept file in
+   Airplane Mode.
+
+Passing: Study's offline line reads "… of" the uploaded folder, with no 500 MB, and the kept file
+still opens.
+
 ## Results
 
 | Check | Date | Device and iOS | Result |
@@ -169,6 +187,8 @@ the tap opens the subject. (3) scrolls without pressing or opening anything.
 | Studio on the iPhone | | | not yet run |
 | Connected navigation | | | not yet run |
 | Pressing a class | | | not yet run |
+| Marks number pad | | | not yet run |
+| Offline files stay kept | | | not yet run |
 
 ## Failures
 
