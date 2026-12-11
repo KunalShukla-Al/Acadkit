@@ -57,18 +57,35 @@ test.describe("on a phone", () => {
     await expect(lit(page)).toHaveCount(0);
   });
 
-  test("the bar's labels fold away while you scroll down, and come back at the top", async ({ signedIn: page }) => {
+  test("the corner shows it opens the calendar, and a keyboard opens it too", async ({ signedIn: page }) => {
+    const corner = page.getByRole("button", { name: /^Day Order 3\. Calendar/ });
+    await expect(corner.locator("[data-calendar-cue]")).toBeVisible();
+    await corner.focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL("/calendar");
+  });
+});
+
+test.describe("on the narrowest phone", () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test("all five tab labels stay whole and readable, even scrolled down a page", async ({ signedIn: page }) => {
     await page.goto("/attendance");
     await expect(page.getByRole("button", { name: /Operating Systems/ }).first()).toBeVisible();
-    const label = bar(page).getByText("Attendance", { exact: true });
-    await expect.poll(() => label.evaluate((e) => e.getBoundingClientRect().height)).toBeGreaterThan(5);
     for (let i = 0; i < 6; i++) {
       await page.evaluate(() => window.scrollBy(0, 150));
       await page.waitForTimeout(60);
     }
-    await expect.poll(() => label.evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(1);
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await expect.poll(() => label.evaluate((e) => e.getBoundingClientRect().height)).toBeGreaterThan(5);
+    const labels = page.getByRole("navigation", { name: "Primary" }).last().getByRole("link").locator("span:not([data-nav-pill])");
+    await expect(labels).toHaveText(["Today", "Timetable", "Attendance", "Marks", "Study"]);
+    const sizes = await labels.evaluateAll((els) =>
+      els.map((e) => {
+        const box = e.getBoundingClientRect();
+        const link = e.parentElement!.getBoundingClientRect();
+        return { px: parseFloat(getComputedStyle(e).fontSize), whole: box.left >= link.left && box.right <= link.right && box.height > 5 };
+      })
+    );
+    for (const s of sizes) expect(s).toEqual({ px: 11, whole: true });
   });
 });
 
