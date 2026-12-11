@@ -1082,6 +1082,16 @@ export type Database = {
           similarity: number;
         }[];
       };
+      match_study_chunks_in: {
+        Args: { match_count?: number; p_device: string; p_keys: string[]; query_embedding: string };
+        Returns: {
+          chunk_index: number;
+          content: string;
+          file_key: string;
+          page: number;
+          similarity: number;
+        }[];
+      };
       match_study_chunks_many: {
         Args: { match_count?: number; p_device: string; query_embeddings: Json };
         Returns: {

@@ -313,7 +313,7 @@ const states = new Map();
 // `unread`: fixture paths the search index can't read fully, set through /__search-index: `noText`
 // for a scan with nothing legible, `later` for a file added since the index last ran, `part` for a
 // long file read in part.
-const freshState = () => ({ db: structuredClone(SEED), stored: new Map(), asks: [], unread: { noText: [], later: [], part: [] } });
+const freshState = () => ({ db: structuredClone(SEED), stored: new Map(), asks: [], searches: [], unread: { noText: [], later: [], part: [] } });
 const stateKey = (req) => String(req.headers["x-mock-db"] ?? "");
 function stateOf(req) {
   if (!states.has(stateKey(req))) states.set(stateKey(req), freshState());
@@ -570,6 +570,10 @@ const server = createServer((req, res) => {
       res.writeHead(204).end();
     });
   }
+  if (req.method === "GET" && u.pathname === "/__searches") {
+    res.writeHead(200, { "content-type": "application/json" });
+    return res.end(JSON.stringify(state.searches));
+  }
   if (req.method === "GET" && u.pathname === "/__asks") {
     res.writeHead(200, { "content-type": "application/json" });
     return res.end(JSON.stringify(state.asks));
@@ -611,10 +615,13 @@ function mockStudySearch(req, res, state) {
   let raw = "";
   req.on("data", (c) => (raw += c));
   req.on("end", () => {
-    const words = String(JSON.parse(raw || "{}").query ?? "").toLowerCase().match(/[a-z0-9]{3,}/g) ?? [];
+    const body = JSON.parse(raw || "{}");
+    const words = String(body.query ?? "").toLowerCase().match(/[a-z0-9]{3,}/g) ?? [];
     const indexed = new Set(searchIndex(state).indexed);
+    const scope = Array.isArray(body.keys) ? new Set(body.keys) : null;
+    state.searches.push({ query: body.query, ...(scope ? { keys: body.keys } : {}) });
     const results = studyFiles
-      .filter((f) => indexed.has(f.key) && words.some((w) => f.path.toLowerCase().includes(w)))
+      .filter((f) => indexed.has(f.key) && (!scope || scope.has(f.key)) && words.some((w) => f.path.toLowerCase().includes(w)))
       .map((f) => ({ file_key: f.key, chunk_index: 0, page: 1, content: `From ${path.basename(f.path)}: ${words.join(" ")}.`, similarity: 0.8 }));
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ results }));

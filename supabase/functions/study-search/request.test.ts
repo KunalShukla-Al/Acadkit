@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_BODY_BYTES, ownsPin, readSearchRequest } from "./request.ts";
+import { MAX_BODY_BYTES, MAX_KEYS, ownsPin, readSearchRequest } from "./request.ts";
 
 const post = (body: string, headers: Record<string, string> = {}) =>
   new Request("https://fn.test/study-search", { method: "POST", body, headers });
@@ -36,6 +36,25 @@ describe("readSearchRequest", () => {
     expect(await readSearchRequest(post(JSON.stringify({ query: "x", device_id: "12" })))).toMatchObject({
       error: "device_id must be 4 digits",
     });
+  });
+});
+
+describe("readSearchRequest: a scope", () => {
+  const scoped = (keys: unknown) => post(JSON.stringify({ query: "x", device_id: "1111", keys }));
+
+  it("reads the keys of the files in scope", async () => {
+    expect(await readSearchRequest(scoped(["1111/blobs/a.pdf", "1111/blobs/b.pdf"]))).toMatchObject({ keys: ["1111/blobs/a.pdf", "1111/blobs/b.pdf"] });
+  });
+
+  it("takes a course's worth of keys", async () => {
+    const keys = Array.from({ length: MAX_KEYS }, (_, i) => `1111/blobs/${"f".repeat(64)}${i}.pdf`);
+    expect(await readSearchRequest(scoped(keys))).toMatchObject({ keys });
+  });
+
+  it("refuses another PIN's keys, too many, and anything not a list of keys", async () => {
+    for (const keys of [["2222/blobs/a.pdf"], Array(MAX_KEYS + 1).fill("1111/blobs/a.pdf"), "1111/blobs/a.pdf", [1]]) {
+      expect(await readSearchRequest(scoped(keys))).toMatchObject({ status: 400 });
+    }
   });
 });
 

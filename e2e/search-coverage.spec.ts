@@ -34,3 +34,13 @@ test("a long file read in part is searched, and named as read in part", async ({
   const sheet = page.getByRole("dialog", { name: "Files search can't read" });
   await expect(sheet.getByRole("region", { name: "Long files read in part" })).toContainText("Unit 3 deadlocks (6 pages).pdf");
 });
+
+test("a unit scope searches only that unit's files, and each result says where it's from", async ({ signedIn: page, request }) => {
+  await search(page, "notes deadlocks");
+  await expect(page.getByRole("link", { name: /Unit 2 scheduling notes/ }).last()).toBeVisible();
+  await page.getByRole("group", { name: "Unit" }).getByRole("button", { name: "Unit 3" }).click();
+  await expect(page.getByRole("link", { name: /Unit 3 deadlocks.*Unit 3 · Notes · p\. 1/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Unit 2 scheduling notes/ })).toHaveCount(0);
+  const searches = await (await request.get("http://127.0.0.1:54321/__searches")).json();
+  expect(searches.at(-1).keys).toHaveLength(1);
+});

@@ -51,6 +51,18 @@ export function searchWeight(f: StudyFile): number {
 
 export type FileKind = "notes" | "lab" | "guide" | "pyq" | "syllabus" | "assignment" | "whatsapp" | "other";
 
+/** The kinds in the order a subject's files show them, with their names. */
+export const FILE_KINDS: { kind: FileKind; label: string }[] = [
+  { kind: "notes", label: "Notes" },
+  { kind: "guide", label: "Guides & prep" },
+  { kind: "lab", label: "Lab" },
+  { kind: "assignment", label: "Assignments" },
+  { kind: "pyq", label: "Past papers" },
+  { kind: "syllabus", label: "Syllabus & plan" },
+  { kind: "whatsapp", label: "From WhatsApp" },
+  { kind: "other", label: "Other" },
+];
+
 export interface StudyManifest {
   version: 1;
   /** Name of the folder on the Mac, e.g. "SRM_Sem3". */

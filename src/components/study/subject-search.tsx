@@ -1,43 +1,33 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Search, Sparkles, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { FileRow, SearchHitRow } from "@/components/study/file-row";
 import { SearchGaps } from "@/components/study/search-gaps";
-import { usePin } from "@/hooks/useData";
+import { ScopeChips } from "@/components/study/search-scope";
 import { useStudyDeletions } from "@/hooks/useStudyDeletions";
-import { searchStudyFiles } from "@/api/studyFiles";
-import { groupHits, searchFiles, type StudyFile } from "@/lib/studyFiles";
+import { useStudySearch } from "@/hooks/useStudySearch";
+import { inScope, type SearchScope } from "@/lib/searchScope";
+import { searchFiles, type StudyFile } from "@/lib/studyFiles";
 
 const MIN_DEEP = 3;
 
 /**
  * Search one subject's files: typing matches their names at once, Enter
- * searches inside them by meaning - the Study
- * page's search, confined to this subject.
+ * searches inside them by meaning, among this subject's passages only,
+ * narrowed further by unit or kind of file.
  */
 export function SubjectSearch({ files, name }: { files: StudyFile[]; name: string }) {
-  const pin = usePin();
   const { available: canDelete, askDelete, deleteWithUndo } = useStudyDeletions();
   const [query, setQuery] = useState("");
   const [deep, setDeep] = useState<string | null>(null);
+  const [scope, setScope] = useState<SearchScope>({});
   const trimmed = query.trim();
   const searching = trimmed.length > 0;
   const deepActive = deep !== null && deep === trimmed;
 
   const byName = useMemo(() => (searching ? searchFiles(files, trimmed, 20) : []), [files, trimmed, searching]);
-  const hits = useQuery({
-    queryKey: ["study-search", pin, deep],
-    queryFn: () => searchStudyFiles(pin, deep!),
-    enabled: deepActive,
-    staleTime: 10 * 60_000,
-    retry: 0,
-  });
-  const keys = useMemo(() => new Set(files.map((f) => f.key)), [files]);
-  const grouped = useMemo(
-    () => (deepActive && hits.data ? groupHits(hits.data.hits.filter((h) => keys.has(h.file_key)), files) : []),
-    [deepActive, hits.data, files, keys]
-  );
+  const scoped = useMemo(() => files.filter((f) => inScope(f, scope)), [files, scope]);
+  const { hits, grouped } = useStudySearch(deepActive ? deep : null, files, scoped);
 
   return (
     <section className="space-y-2">
@@ -89,6 +79,7 @@ export function SubjectSearch({ files, name }: { files: StudyFile[]; name: strin
           <p className="flex items-center gap-1.5 px-4 py-2.5 text-[11px] font-bold uppercase tracking-widest text-muted">
             <Sparkles className="h-3 w-3" /> Inside these files
           </p>
+          <ScopeChips files={files} scope={scope} onChange={setScope} />
           {hits.isLoading && <p className="px-4 py-6 text-center text-sm font-medium text-muted">Searching…</p>}
           {hits.isError && (
             <p className="px-4 py-6 text-center text-sm font-medium text-muted">Couldn't search inside right now. Try again.</p>
@@ -96,7 +87,7 @@ export function SubjectSearch({ files, name }: { files: StudyFile[]; name: strin
           {grouped.map((g) => (
             <SearchHitRow key={g.file.key} file={g.file} hits={g.hits} query={deep!} />
           ))}
-          {hits.data && <SearchGaps files={files} empty={grouped.length === 0} />}
+          {hits.data && <SearchGaps files={scoped} empty={grouped.length === 0} />}
         </section>
       )}
 

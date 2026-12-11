@@ -140,12 +140,13 @@ export async function fetchPart<T>(pin: string, name: string): Promise<T> {
 
 /**
  * Passages nearest to a query by meaning, from the study-search edge
- * function (gte-small embeddings, migration 030). It runs as you, so
- * row-level security limits it to your own files.
+ * function (gte-small embeddings, migration 030), among every file or
+ * only `keys`, the files in scope (073). It runs as you, so row-level
+ * security limits it to your own files.
  */
-export async function searchStudyFiles(pin: string, query: string): Promise<{ hits: StudyHit[] }> {
+export async function searchStudyFiles(pin: string, query: string, keys?: string[]): Promise<{ hits: StudyHit[] }> {
   const { data, error } = await supabase.functions.invoke("study-search", {
-    body: { query, device_id: pin, limit: 24 },
+    body: { query, device_id: pin, limit: 24, ...(keys ? { keys } : {}) },
   });
   if (error) throw error;
   return { hits: (data as { results?: StudyHit[] } | null)?.results ?? [] };

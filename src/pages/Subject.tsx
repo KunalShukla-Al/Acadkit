@@ -32,19 +32,8 @@ import { semesterWindow } from "@acadkit/core/calendar";
 import { titleCase } from "@/lib/curriculum";
 import type { SubjectTopics } from "@/lib/examPrep";
 import { courseProgress, unitsWithoutNotes, type CourseUnits } from "@/lib/units";
-import { pastPaperGroups, type FileKind, type StudyFile } from "@/lib/studyFiles";
+import { FILE_KINDS, pastPaperGroups, type StudyFile } from "@/lib/studyFiles";
 import { cn } from "@/lib/utils";
-
-const KIND_ORDER: { kind: FileKind; label: string }[] = [
-  { kind: "notes", label: "Notes" },
-  { kind: "guide", label: "Guides & prep" },
-  { kind: "lab", label: "Lab" },
-  { kind: "assignment", label: "Assignments" },
-  { kind: "pyq", label: "Past papers" },
-  { kind: "syllabus", label: "Syllabus & plan" },
-  { kind: "whatsapp", label: "From WhatsApp" },
-  { kind: "other", label: "Other" },
-];
 
 const norm = (code: string) => code.replace(/\s/g, "").toUpperCase();
 
@@ -386,7 +375,7 @@ function FilesSection({ files, course, name }: { files: StudyFile[]; course: Cou
   const [openExams, setOpenExams] = useState<Set<string>>(new Set());
   const groups = useMemo(
     () =>
-      KIND_ORDER.map((g) => ({ ...g, files: files.filter((f) => (f.kind ?? "other") === g.kind) })).filter(
+      FILE_KINDS.map((g) => ({ ...g, files: files.filter((f) => (f.kind ?? "other") === g.kind) })).filter(
         (g) => g.files.length > 0
       ),
     [files]

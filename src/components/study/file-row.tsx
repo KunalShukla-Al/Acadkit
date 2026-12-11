@@ -22,6 +22,7 @@ import {
 import {
   baseName,
   extOf,
+  FILE_KINDS,
   formatSize,
   highlight,
   prettyName,
@@ -199,10 +200,6 @@ export function SwipeToDelete({ children, onDelete, label }: { children: React.R
   );
 }
 
-/**
- * A file found by meaning: its best passage, the words that matched,
- * and - for paged formats - the page it's on, which the link opens at.
- */
 /** The part of a passage worth reading, with the query's words marked. */
 export function Snippet({ content, query }: { content: string; query: string }) {
   return (
@@ -220,21 +217,29 @@ export function Snippet({ content, query }: { content: string; query: string }) 
   );
 }
 
-export function SearchHitRow({ file, hits, query }: { file: StudyFile; hits: StudyHit[]; query: string }) {
+/**
+ * A file found by meaning: where it's from (its course, when the search spans courses, then its
+ * unit and kind, or its folder when untagged), the pages that matched, and its best passage with
+ * the words that matched. A PDF opens at that passage's page.
+ */
+export function SearchHitRow({ file, hits, query, course }: { file: StudyFile; hits: StudyHit[]; query: string; course?: string | null }) {
   const prefetch = usePrefetchFile();
   const viewerState = useViewerLinkState();
   const Icon = ICONS[extOf(file.path)] ?? File;
   const folder = file.path.includes("/") ? file.path.slice(0, file.path.lastIndexOf("/")) : "";
   const best = hits[0];
   const pages = [...new Set(hits.map((h) => h.page).filter((p): p is number => p !== null))];
+  const kind = file.kind && file.kind !== "other" ? FILE_KINDS.find((k) => k.kind === file.kind)?.label : null;
+  const source = [course, file.unit != null && `Unit ${file.unit}`, kind].filter(Boolean);
   const body = (
     <>
       <Icon className="mt-0.5 h-5 w-5 shrink-0 text-muted" strokeWidth={1.8} />
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 block wrap-break-word text-sm font-semibold">{baseName(file.path)}</span>
         <span className="block truncate text-xs font-medium text-muted">
-          {folder && prettyName(folder)}
-          {pages.length > 0 && ` · p. ${pages.slice(0, 4).join(", ")}${pages.length > 4 ? "…" : ""}`}
+          {[...(source.length ? source : [folder && prettyName(folder)]), pages.length > 0 && `p. ${pages.slice(0, 4).join(", ")}${pages.length > 4 ? "…" : ""}`]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
         <Snippet content={best.content} query={query} />
       </span>
