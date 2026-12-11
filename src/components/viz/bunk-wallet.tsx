@@ -4,6 +4,7 @@ import { AnimatedNumber } from "@/components/viz/animated-number";
 import { buildWallet } from "@/lib/bunkWallet";
 import { useSurvivalPlan } from "@/hooks/useSurvivalPlan";
 import { formatDate } from "@acadkit/core/dates";
+import { COPY } from "@/lib/copy";
 import { say, VOICE } from "@/lib/voice";
 import { useTone } from "@/hooks/useTone";
 import { cn } from "@/lib/utils";
@@ -70,11 +71,11 @@ export function BunkWallet({ stats }: { stats: SubjectAttendance[] }) {
                   <span className="line-clamp-1 text-sm font-bold">{subject.subject.name}</span>
                   {onEdge ? (
                     <span className="mt-0.5 block text-[11px] font-bold text-warn-deep">
-                      {say(VOICE.onTheEdge, tone)}
+                      {COPY.onTheEdge()}
                     </span>
                   ) : last ? (
                     <span className="mt-0.5 block text-[11px] font-medium text-muted">
-                      {say(VOICE.skipBy, tone, formatDate(last, { day: "numeric", month: "short" }))}
+                      {COPY.skipBy(formatDate(last, { day: "numeric", month: "short" }))}
                     </span>
                   ) : null}
                 </span>
@@ -114,7 +115,7 @@ export function BunkWallet({ stats }: { stats: SubjectAttendance[] }) {
                   </span>
                 )}
                 <span className="shrink-0 text-xs font-bold text-bad-deep">
-                  {say(VOICE.walletOwed, tone, owed)}
+                  {COPY.walletOwed(owed)}
                 </span>
               </li>
             ))}

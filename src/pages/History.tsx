@@ -26,6 +26,7 @@ import { DegreePlan } from "@/components/insights/degree-plan";
 import { buildEffectiveMap, semesterWindow } from "@acadkit/core/calendar";
 import { attendanceLine, attendancePattern, marksPattern } from "@/lib/archivePattern";
 import { useNavigate } from "react-router-dom";
+import { COPY } from "@/lib/copy";
 import { say, VOICE } from "@/lib/voice";
 import { useTone } from "@/hooks/useTone";
 import { computeOverallAttendance } from "@acadkit/core/attendance";
@@ -211,7 +212,7 @@ export default function History() {
         sem_end: settings?.sem_end ?? null,
       });
       await qc.invalidateQueries({ queryKey: ["archives", pin] });
-      toast.success(say(VOICE.semesterArchived, tone));
+      toast.success(COPY.semesterArchived());
       // The recap plays now, while the term it counts is still here;
       // clearing for the new semester is its last card (Wrapped.tsx).
       navigate("/wrapped", { state: { archived: label.trim() || defaultLabel } });
@@ -240,7 +241,7 @@ export default function History() {
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="px-1">
         <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">
-          {say(VOICE.titleHistory, tone)}
+          {COPY.titleHistory()}
         </h1>
       </div>
 
@@ -353,7 +354,7 @@ export default function History() {
           <EmptyState
             icon={GraduationCap}
             title={say(VOICE.historyEmptyTitle, tone)}
-            description={say(VOICE.historyEmptyBody, tone)}
+            description={COPY.historyEmptyBody()}
             className="py-8"
           />
         </section>

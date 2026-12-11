@@ -8,8 +8,7 @@ import { SlotSheet } from "@/components/sheets/slot-sheet";
 import { useSubjects, useTimetable } from "@/hooks/useData";
 import { useToday } from "@/hooks/useToday";
 import { formatTime } from "@acadkit/core/dates";
-import { say, VOICE } from "@/lib/voice";
-import { useTone } from "@/hooks/useTone";
+import { COPY } from "@/lib/copy";
 import { useSwipe } from "@/hooks/useSwipe";
 import { slideVariants } from "@/lib/slide";
 import { cn, haptic } from "@/lib/utils";
@@ -30,7 +29,6 @@ export default function Timetable() {
 }
 
 function TimetableInner() {
-  const tone = useTone();
   const { data: timetable, isLoading: tLoading } = useTimetable();
   const { data: subjects, isLoading: sLoading } = useSubjects();
   /** Today, not "the day worth showing". */
@@ -92,7 +90,7 @@ function TimetableInner() {
   return (
     <div className="relative space-y-4">
       <div className="flex items-center justify-between gap-3 px-1">
-        <h1 className="min-w-0 text-2xl font-extrabold tracking-tight lg:text-3xl">{say(VOICE.titleTimetable, tone)}</h1>
+        <h1 className="min-w-0 text-2xl font-extrabold tracking-tight lg:text-3xl">{COPY.titleTimetable()}</h1>
         <Button
           variant="secondary"
           size="sm"
@@ -134,7 +132,7 @@ function TimetableInner() {
             <EmptyState
               icon={CalendarPlus}
               title={`Day Order ${dayOrder} is empty`}
-              description={say(VOICE.timetableEmptyBody, tone)}
+              description={COPY.timetableEmptyBody()}
               action={
                 <Button
                   variant="secondary"

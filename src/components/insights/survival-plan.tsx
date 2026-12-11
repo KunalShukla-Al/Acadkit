@@ -3,11 +3,10 @@ import { toast } from "sonner";
 import { BadgeCheck, CalendarClock, Share2 } from "lucide-react";
 import { Badge, EmptyState } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
-import { useTone } from "@/hooks/useTone";
 import { formatDate, todayISO } from "@acadkit/core/dates";
 import { renderSurvivalCard, shareCard } from "@/lib/shareCard";
 import { survivalPlanFrom } from "@/lib/survival";
-import { say, VOICE } from "@/lib/voice";
+import { COPY } from "@/lib/copy";
 import { cn } from "@/lib/utils";
 import type {
   AttendanceRecord,
@@ -29,7 +28,6 @@ export function SurvivalPlan({
   timetable: TimetableSlot[];
   effMap: Record<string, number>;
 }) {
-  const tone = useTone();
   const [sharing, setSharing] = useState(false);
 
   const plan = useMemo(
@@ -52,7 +50,7 @@ export function SurvivalPlan({
       <section className="card space-y-3 p-5">
         <div className="flex items-start justify-between gap-3">
           <p className="text-sm font-bold">
-            {say(VOICE.planIntro, tone, plan.freeDays.length, plan.days.length)}
+            {COPY.planIntro(plan.freeDays.length, plan.days.length)}
           </p>
           <Button
             variant="secondary"
@@ -63,10 +61,10 @@ export function SurvivalPlan({
               setSharing(true);
               try {
                 const blob = await renderSurvivalCard({
-                  headline: say(VOICE.planIntro, tone, plan.freeDays.length, plan.days.length),
+                  headline: COPY.planIntro(plan.freeDays.length, plan.days.length),
                   freeDays: plan.freeDays.map((d) => formatDate(d)),
                   deadline: plan.firstRequiredDate
-                    ? say(VOICE.planDeadline, tone, formatDate(plan.firstRequiredDate))
+                    ? COPY.planDeadline(formatDate(plan.firstRequiredDate))
                     : null,
                   lost: plan.lost.map((s) => s.code),
                   footer: `AcadKit · ${formatDate(todayISO())}`,
@@ -86,8 +84,8 @@ export function SurvivalPlan({
         </div>
         <p className="text-sm font-semibold text-warn-deep">
           {plan.firstRequiredDate
-            ? say(VOICE.planDeadline, tone, formatDate(plan.firstRequiredDate))
-            : say(VOICE.planNoDeadline, tone)}
+            ? COPY.planDeadline(formatDate(plan.firstRequiredDate))
+            : COPY.planNoDeadline()}
         </p>
         {plan.onMedicalLeave.length > 0 && (
           // Why the plan is survivable at all. Computed to 65% and
@@ -106,7 +104,7 @@ export function SurvivalPlan({
         )}
         {plan.lost.length > 0 && (
           <p className="text-sm font-semibold text-bad-deep">
-            {say(VOICE.planLost, tone, plan.lost.length)}{" "}
+            {COPY.planLost(plan.lost.length)}{" "}
             <span className="font-mono text-xs">
               {plan.lost.map((s) => s.code).join(", ")}
             </span>
@@ -143,7 +141,7 @@ export function SurvivalPlan({
             </div>
 
             <span className={cn("shrink-0 text-[11px] font-bold", day.free ? "text-good-deep" : "text-bad-deep")}>
-              {day.free ? say(VOICE.dayFree, tone) : say(VOICE.dayRequired, tone, day.requiredCount)}
+              {day.free ? COPY.dayFree() : COPY.dayRequired(day.requiredCount)}
             </span>
           </section>
         ))}

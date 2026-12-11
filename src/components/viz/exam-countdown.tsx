@@ -9,6 +9,7 @@ import { deadlineName } from "@/lib/deadlines";
 import { semesterWindow } from "@acadkit/core/calendar";
 import { formatDate } from "@acadkit/core/dates";
 import { testTitle } from "@acadkit/core/subjectShort";
+import { COPY } from "@/lib/copy";
 import { say, VOICE } from "@/lib/voice";
 import { useTone } from "@/hooks/useTone";
 import { useDeadlines, useMarks, useSettings, useSubjects } from "@/hooks/useData";
@@ -100,7 +101,7 @@ export function ExamCountdown() {
       {/* The whole reason the date was typed in: what to aim for. */}
       <div className="mt-4 border-t pt-3">
         {daysAway === 0 ? (
-          <p className="text-sm font-bold">{say(VOICE.examToday, tone)}</p>
+          <p className="text-sm font-bold">{COPY.examToday()}</p>
         ) : advice ? (
           <p className="text-sm font-bold text-accent">{advice}</p>
         ) : (
@@ -109,7 +110,7 @@ export function ExamCountdown() {
             to="/marks"
             className="flex items-center gap-1.5 text-sm font-semibold text-muted"
           >
-            {say(VOICE.examNoPace, tone)}
+            {COPY.examNoPace()}
             <ArrowRight className="h-3.5 w-3.5 shrink-0" />
           </Link>
         )}

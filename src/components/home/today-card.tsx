@@ -8,6 +8,7 @@ import { useAttendance, useDeadlines, useSettings, useSubjects, useTimetable } f
 import { useToday } from "@/hooks/useToday";
 import { daysUntilSemesterStart, nextWorkingDate, semesterWindow } from "@acadkit/core/calendar";
 import { formatDate, formatDateLong, formatTimeRange, relativeDay, timeToMinutes } from "@acadkit/core/dates";
+import { COPY } from "@/lib/copy";
 import { say, VOICE } from "@/lib/voice";
 import { useTone } from "@/hooks/useTone";
 import { classProgress, formatGap, liveState, stillScheduled, type LiveSlot } from "@/lib/liveClass";
@@ -180,9 +181,9 @@ export function TodayCard() {
               // The minutes belong to the row they describe: left in this class, or until the next.
               const minutes =
                 isNow && live?.kind === "in"
-                  ? say(VOICE.minutesLeft, tone, formatGap(live.minutesLeft))
+                  ? COPY.minutesLeft(formatGap(live.minutesLeft))
                   : isNext
-                    ? say(VOICE.startsIn, tone, formatGap(timeToMinutes(slot.start_time) - nowMin))
+                    ? COPY.startsIn(formatGap(timeToMinutes(slot.start_time) - nowMin))
                     : null;
               return (
                 // Read-only: the row opens the subject's page.
@@ -262,13 +263,12 @@ export function TodayCard() {
  * first sync or after the last class day.
  */
 function SyncLine() {
-  const tone = useTone();
   const health = useSyncHealth();
   if (health.state === "stale" && health.days !== null) {
     return (
       <p className="mt-1 flex items-center gap-1.5 text-xs font-bold text-warn-deep">
         <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-        {say(VOICE.syncStale, tone, health.days)}
+        {COPY.syncStale(health.days)}
       </p>
     );
   }

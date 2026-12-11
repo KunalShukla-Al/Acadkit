@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { motion } from "motion/react";
 import { ChevronDown, GraduationCap, Target } from "lucide-react";
 import { useDeadlines, useMarks } from "@/hooks/useData";
-import { useTone } from "@/hooks/useTone";
 import { CgpaCard } from "@/components/insights/cgpa-card";
 import { SubjectBudgetCard } from "@/components/insights/subject-budget";
 import { EmptyState } from "@/components/ui/misc";
@@ -13,12 +12,11 @@ import { countsInSgpa, groupMarksBySubject } from "@acadkit/core/grades";
 import type { buildProjection } from "@acadkit/core/projections";
 import { subjectShort } from "@acadkit/core/subjectShort";
 import { todayISO } from "@acadkit/core/dates";
-import { say, VOICE } from "@/lib/voice";
+import { COPY } from "@/lib/copy";
 
 /** Everything grade-shaped, in one place: Marks → Targets. */
 
 export function GradesProjection({ report }: { report: ReturnType<typeof buildProjection> }) {
-  const tone = useTone();
   const { data: marks } = useMarks();
   const { data: deadlines } = useDeadlines();
   const bySubject = useMemo(() => groupMarksBySubject(marks ?? []), [marks]);
@@ -53,7 +51,7 @@ export function GradesProjection({ report }: { report: ReturnType<typeof buildPr
       <section className="card">
         <EmptyState
           icon={GraduationCap}
-          title={say(VOICE.insightsNeedMarks, tone)}
+          title={COPY.insightsNeedMarks()}
           description="Add your subjects and this backsolves what every remaining test and the end-sem have to return for the grade you're aiming at - re-spread after each result."
           className="py-10"
         />
@@ -67,7 +65,7 @@ export function GradesProjection({ report }: { report: ReturnType<typeof buildPr
       {realised.sgpa !== null && (
         <section className="card flex flex-col items-center gap-3 p-6">
           <p className="flex items-center gap-1.5 eyebrow text-muted">
-            <Target className="h-3 w-3" /> {say(VOICE.realisedTitle, tone)}
+            <Target className="h-3 w-3" /> {COPY.realisedTitle()}
           </p>
           <p className="text-5xl font-extrabold tabular accent-gradient-text">
             <AnimatedNumber value={realised.sgpa} decimals={2} />

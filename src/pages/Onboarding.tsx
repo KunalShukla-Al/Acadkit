@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, ClipboardPaste, GraduationCap, ListPlus, Loader2, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
+import { COPY } from "@/lib/copy";
 import { say, VOICE } from "@/lib/voice";
 import { useTone } from "@/hooks/useTone";
 import { Button } from "@/components/ui/button";
@@ -128,7 +129,7 @@ export default function Onboarding() {
         await importPortalAttendance(pin, pasted.attendance);
       }
       setPin(pin);
-      toast.success(say(VOICE.onboardingDone, tone));
+      toast.success(COPY.onboardingDone());
     } catch (err) {
       toast.error("Couldn't set things up", {
         description: err instanceof Error ? err.message : "Check your connection and retry.",
@@ -366,7 +367,7 @@ export default function Onboarding() {
                   disabled={busy || !!subjectsProblem}
                 >
                   {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : null}
-                  {say(VOICE.onboardingAction, tone)}
+                  {COPY.onboardingAction()}
                 </Button>
               </div>
             </motion.div>

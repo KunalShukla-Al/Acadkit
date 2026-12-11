@@ -1,17 +1,13 @@
 /**
- * The app's copy, in the register of the theme (src/hooks/useTone.ts).
- * Brutalist talks back: lowercase, blunt, a joke where one fits. OLED and
- * Studio talk quietly: short statements, the number first. Each line is written plain;
- * a theme's own line replaces it where it has one.
+ * The app's personality: greetings, headings, Wrapped, the skip wallet's flavour. Brutal talks
+ * back: lowercase, blunt, a joke where one fits. Quiet keeps to short statements, the number
+ * first. Each line is written plain; a register's own line replaces it where it has one.
+ *
+ * Nothing here reports a state or asks for an action. That copy is in copy.ts, one precise
+ * line in every voice. Which register a screen uses is useTone's choice, not this file's.
  */
 
-import type { ThemeName } from "@/lib/themes";
-
 export type Tone = "plain" | "quiet" | "brutal";
-
-export function toneFor(theme: ThemeName): Tone {
-  return theme === "brutalist" ? "brutal" : "quiet";
-}
 
 type Line<A extends unknown[]> = (...args: A) => string;
 type Copy<A extends unknown[] = []> = { plain: Line<A>; quiet?: Line<A>; brutal?: Line<A> };
@@ -35,17 +31,7 @@ export const VOICE = {
     },
   }),
 
-  /** `left` is a preformatted duration like "22 min". */
-  minutesLeft: pick<[left: string]>({
-    plain: (left) => `${left} left`,
-    brutal: (left) => `${left} of your life left`,
-  }),
 
-  /** `until` is a preformatted duration like "1h 20m". */
-  startsIn: pick<[until: string]>({
-    plain: (until) => `starts in ${until}`,
-    brutal: (until) => `${until} of freedom`,
-  }),
 
   /** Heading on the skip wallet. */
   walletTitle: pick({
@@ -83,12 +69,6 @@ export const VOICE = {
     brutal: () => "in debt",
   }),
 
-  /** `n` is classes needed to climb back to the subject's minimum. */
-  walletOwed: pick<[n: number]>({
-    plain: (n) => `${n} straight to recover`,
-    quiet: (n) => `Attend ${n} in a row to get back`,
-    brutal: (n) => `${n} in a row. no misses.`,
-  }),
 
   /** Shown when nothing has been marked yet. */
   walletEmpty: pick({
@@ -102,33 +82,10 @@ export const VOICE = {
     brutal: () => "incoming",
   }),
 
-  /** Said when the exam is today. */
-  examToday: pick({
-    plain: () => "It's today. Good luck.",
-    quiet: () => "It's today.",
-    brutal: () => "it's today. no notes left to make.",
-  }),
-
-  /** The subject has nothing recorded yet, so there's no pace to aim from. */
-  examNoPace: pick({
-    plain: () => "No marks in this subject yet - nothing to aim from.",
-    quiet: () => "No marks in this subject yet.",
-    brutal: () => "no marks yet. nothing to aim at.",
-  }),
 
 
-  /** `n` days, `c` classes selected. */
-  forecastSelected: pick<[n: number, c: number]>({
-    plain: (n, c) => `Skipping ${n} day${n === 1 ? "" : "s"} · ${c} class${c === 1 ? "" : "es"}`,
-    brutal: (n, c) => `${n} day${n === 1 ? "" : "s"} off · ${c} class${c === 1 ? "" : "es"} binned`,
-  }),
 
-  /** Shown when the plan lands under the minimum. */
-  forecastBelow: pick({
-    plain: () => "That drops you below the attendance bar.",
-    quiet: () => "That puts you under the attendance bar.",
-    brutal: () => "that puts you under. don't.",
-  }),
+
 
   // ---- wrapped ----
 
@@ -220,18 +177,7 @@ export const VOICE = {
     brutal: (n) => `${n} class${n === 1 ? "" : "es"} waiting`,
   }),
 
-  /** `n` free days just disappeared from the plan. */
-  freeDaySpent: pick<[n: number]>({
-    plain: (n) => (n === 1 ? "That cost you a day off" : `That cost you ${n} days off`),
-    quiet: (n) => (n === 1 ? "That uses a free day" : `That uses ${n} free days`),
-    brutal: (n) => (n === 1 ? "there goes a day off" : `there go ${n} days off`),
-  }),
 
-  /** `n` free days remain after the loss. */
-  freeDayLeft: pick<[n: number]>({
-    plain: (n) => (n === 0 ? "No skippable days left." : `${n} skippable day${n === 1 ? "" : "s"} left.`),
-    brutal: (n) => (n === 0 ? "you have none left. attend everything." : `${n} left. spend wisely.`),
-  }),
 
   // ---- trend ----
 
@@ -257,21 +203,7 @@ export const VOICE = {
 
   // ---- the knife edge ----
 
-  /**
-   * At the minimum with nothing spare - still safe, but one absence ends
-   * it. The tensest state the app can describe.
-   */
-  onTheEdge: pick({
-    plain: () => "One absence from dropping",
-    quiet: () => "One absence from the bar",
-    brutal: () => "one miss and it's gone",
-  }),
 
-  /** `when` is a formatted date: the last day this subject can be missed. */
-  skipBy: pick<[when: string]>({
-    plain: (when) => `Last skippable ${when}`,
-    brutal: (when) => `skip by ${when} or not at all`,
-  }),
 
 
   survivalTitle: pick({
@@ -310,50 +242,19 @@ export const VOICE = {
     brutal: () => "an empty grid. tragic.",
   }),
 
-  heatmapEmptyBody: pick({
-    plain: () => "Every day you mark paints this grid green, amber or red.",
-    quiet: () => "Each day you mark shows here.",
-    brutal: () => "mark a day and find out which colour you are.",
-  }),
 
   // ---- marks ----
 
-  noInternals: pick({
-    plain: () => "No internals yet",
-    brutal: () => "no marks. no opinion.",
-  }),
 
   // ---- empty states that ask for setup ----
 
-  timetableEmptyBody: pick({
-    plain: () => "Add the classes that run on this day order - attendance marking needs them.",
-    quiet: () => "No classes on this day order yet.",
-    brutal: () => "nothing here. add your classes or stay in the dark.",
-  }),
 
-  insightsNeedMarks: pick({
-    plain: () => "Add marks to project grades",
-    brutal: () => "give me marks and i'll tell you the damage.",
-  }),
 
   // ---- page titles ----
 
-  titleAttendance: pick({ plain: () => "Attendance" }),
-  titleMarks: pick({ plain: () => "Marks" }),
-  titleTimetable: pick({ plain: () => "Timetable" }),
-  titleCalendar: pick({ plain: () => "Calendar" }),
-  titleAbsences: pick({ plain: () => "Absent log" }),
-  titleHistory: pick({ plain: () => "Semester history" }),
 
 
-  // ---- Targets: the SGPA if every subject short of its target gets there ----
-  realisedTitle: pick({ plain: () => "SGPA if you hit every target" }),
 
-  /** Sits under the attendance ring. `held` is classes conducted. */
-  hoursWasted: pick<[attended: number, held: number]>({
-    plain: (attended, held) => `${attended} of ${held} attended`,
-    brutal: (attended, held) => `${attended} / ${held} hrs wasted`,
-  }),
 
 
   // ---- first contact ----
@@ -368,35 +269,12 @@ export const VOICE = {
     plain: () => "Create your account",
     brutal: () => "new here? bold of you",
   }),
-  signInAction: pick({ plain: () => "Sign in" }),
-  signUpAction: pick({ plain: () => "Create account" }),
-  signInSwap: pick({
-    plain: () => "New here? Create an account",
-    brutal: () => "no account? make one",
-  }),
-  signUpSwap: pick({
-    plain: () => "I already have an account",
-    brutal: () => "i've been here before",
-  }),
-  staysSignedIn: pick({
-    plain: () => "This device stays signed in - you only do this once.",
-    quiet: () => "This device stays signed in.",
-    brutal: () => "you only do this once. small mercies.",
-  }),
 
   onboardingBlurb: pick({
     plain: () =>
       "Attendance, marks, SGPA and your day-order timetable - on every device you sign in to.",
     brutal: () =>
       "attendance, marks and the day order, on every device you sign in to. no escape.",
-  }),
-  onboardingAction: pick({
-    plain: () => "Set up my semester",
-    brutal: () => "let's see the damage",
-  }),
-  onboardingDone: pick({
-    plain: () => "You're set up - your subjects are ready to edit.",
-    brutal: () => "done. now go ruin it.",
   }),
 
   // ---- absences ----
@@ -406,110 +284,27 @@ export const VOICE = {
     brutal: () => "every period you skipped, itemised.",
   }),
   absentEmptyTitle: pick({ plain: () => "Clean sheet", quiet: () => "No absences" }),
-  absentEmptyBody: pick({
-    plain: () => "No absents on record. Keep it that way!",
-    quiet: () => "Classes you miss show here.",
-    brutal: () => "no absences on record. either you're good or you're not marking.",
-  }),
 
   // ---- survival schedule ----
 
 
-  planIntro: pick<[free: number, total: number]>({
-    plain: (free, total) =>
-      `${free} of the next ${total} class days can be missed without dropping a subject.`,
-    brutal: (free, total) =>
-      free === 0
-        ? `zero free days out of ${total}. every single one counts now.`
-        : `${free} days off left out of ${total}. spend them wisely.`,
-  }),
 
-  planDeadline: pick<[date: string]>({
-    plain: (date) => `From ${date}, every class matters.`,
-    quiet: (date) => `From ${date}, every class counts.`,
-    brutal: (date) => `after ${date} you attend everything. no exceptions.`,
-  }),
 
-  planNoDeadline: pick({
-    plain: () => "Nothing is mandatory yet.",
-    quiet: () => "No class is compulsory yet.",
-    brutal: () => "nothing mandatory yet. enjoy it.",
-  }),
 
-  planLost: pick<[n: number]>({
-    plain: (n) => `${n} subject${n === 1 ? "" : "s"} can no longer reach the attendance bar.`,
-    brutal: (n) =>
-      `${n} subject${n === 1 ? " is" : "s are"} already gone - attending won't save ${n === 1 ? "it" : "them"}.`,
-  }),
 
-  dayFree: pick({ plain: () => "Free" }),
-  dayRequired: pick<[n: number]>({
-    plain: (n) => `${n} required`,
-    brutal: (n) => `${n} mandatory`,
-  }),
 
 
   // ---- sync health ----
 
-  syncStale: pick<[days: number]>({
-    plain: (days) => `Portal data is ${days} days old - open the portal and run the sync.`,
-    quiet: (days) => `Portal data is ${days} days old. Sync from the portal to update it.`,
-    brutal: (days) => `${days} days since the portal talked. these numbers are fiction now.`,
-  }),
-  syncNever: pick({
-    plain: () => "Never synced from the portal - these are only classes you marked by hand.",
-    quiet: () => "Not synced from the portal yet. These are the classes you marked.",
-    brutal: () => "never synced. you're grading your own homework.",
-  }),
 
   // ---- calendar ----
 
-  holidayDeclared: pick({
-    plain: () => "Holiday declared - remaining day orders shift forward",
-    quiet: () => "Holiday added. Later day orders move forward a day.",
-    brutal: () => "holiday declared. the rota shuffles along.",
-  }),
-  holidayRemoved: pick({
-    plain: () => "Holiday removed - day orders restored",
-    quiet: () => "Holiday removed. Day orders are back.",
-    brutal: () => "holiday revoked. back to work.",
-  }),
-  holidayPromptTitle: pick({
-    plain: () => "Name this holiday",
-    brutal: () => "what are we calling this one?",
-  }),
-  classDayAdded: pick<[dayOrder: number]>({
-    plain: (n) => `Classes added - this day follows Day Order ${n}`,
-    quiet: (n) => `Class day added. Day Order ${n}.`,
-    brutal: (n) => `no day off after all. day order ${n} it is.`,
-  }),
-  classDayRemoved: pick({
-    plain: () => "Class day removed",
-    quiet: () => "Class day removed.",
-    brutal: () => "classes cancelled. back to bed.",
-  }),
 
   // ---- history ----
 
   historyEmptyTitle: pick({
     plain: () => "No past semesters yet",
     brutal: () => "no history. spotless record, technically.",
-  }),
-  historyEmptyBody: pick({
-    plain: () =>
-      "When a semester ends, archive it here - its SGPA and per-subject brief are saved, and your CGPA builds up automatically.",
-    quiet: () => "Archive a semester when it ends. Its SGPA goes into your CGPA.",
-    brutal: () =>
-      "archive a semester when it ends and its sgpa is preserved forever, whether you want that or not.",
-  }),
-  semesterArchived: pick({
-    plain: () => "Semester archived",
-    brutal: () => "filed away. it happened.",
-  }),
-  semesterCleared: pick({
-    plain: () => "Cleared - ready for the new semester",
-    quiet: () => "Cleared for the new semester",
-    brutal: () => "wiped. fresh start, same you.",
   }),
 } as const;
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { motion } from "motion/react";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, Loader2, Sparkles } from "lucide-react";
+import { COPY } from "@/lib/copy";
 import { say, VOICE } from "@/lib/voice";
 import { useTone } from "@/hooks/useTone";
 import { Button } from "@/components/ui/button";
@@ -101,7 +102,7 @@ export default function SignIn({
 
             <Button size="lg" className="h-12 w-full" disabled={busy || !password}>
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-              {busy ? "One moment…" : creating ? say(VOICE.signUpAction, tone) : say(VOICE.signInAction, tone)}
+              {busy ? "One moment…" : creating ? COPY.signUpAction() : COPY.signInAction()}
             </Button>
           </form>
         )}
@@ -120,11 +121,11 @@ export default function SignIn({
           className={`${mode === "in" ? "mt-2" : "mt-4"} w-full text-center text-xs font-semibold text-muted underline-offset-4 hover:underline`}
           onClick={() => setMode(mode === "in" ? "up" : "in")}
         >
-          {resetting ? "Back to sign in" : creating ? say(VOICE.signUpSwap, tone) : say(VOICE.signInSwap, tone)}
+          {resetting ? "Back to sign in" : creating ? COPY.signUpSwap() : COPY.signInSwap()}
         </button>
 
         <p className="mt-6 px-1 text-center text-xs text-muted">
-          {say(VOICE.staysSignedIn, tone)}
+          {COPY.staysSignedIn()}
         </p>
         {onBack && (
           <button

@@ -83,6 +83,13 @@ transitions):
 - Nothing plays under reduced motion or where the browser lacks view transitions, and cards never
   animate in.
 
+Copy comes in two kinds:
+
+| Kind | Where | Varies by theme |
+| --- | --- | --- |
+| Functional: states, instructions, confirmations, titles | `src/lib/copy.ts` | No. One precise English line, the catalog a translation would copy |
+| Personality: greetings, headings, Wrapped, trends | `src/lib/voice.ts` | Yes. Brutalist talks back, OLED and Studio keep quiet (`useTone`) |
+
 ## What stays private
 
 The one model, gte-small for search and links, runs on my Mac, and nothing in AcadKit holds a key
