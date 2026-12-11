@@ -3,7 +3,8 @@ import { Ban, BadgeCheck, Check, X } from "lucide-react";
 import { useAttendance, useMarkAttendance, useUnmarkAttendance } from "@/hooks/useData";
 import { isAttended } from "@acadkit/core/attendance";
 import { formatTimeRange } from "@acadkit/core/dates";
-import { cn, haptic } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { confirmTap } from "@/lib/haptics";
 import { Dot } from "@/components/ui/misc";
 import type { AttendanceStatus, Subject, TimetableSlot } from "@acadkit/core/types";
 
@@ -70,7 +71,7 @@ export function SlotMarkRow({
   );
 
   function toggle(status: AttendanceStatus) {
-    haptic(isAttended(status) ? 10 : [8, 30, 8]);
+    confirmTap(isAttended(status) ? 10 : [8, 30, 8]);
     if (record?.status === status) {
       unmark.mutate({ subject_id: slot.subject_id, date, start_time: slot.start_time });
     } else {

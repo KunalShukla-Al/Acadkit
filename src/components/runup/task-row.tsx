@@ -6,7 +6,8 @@ import { SubjectTag } from "@/components/runup/shared";
 import { useSubjectByCode } from "@/components/runup/lookup";
 import { formatDate } from "@acadkit/core/dates";
 import { eventById, formatMinutes, type DayItem, type RunupData } from "@/lib/runup";
-import { cn, haptic } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { confirmTap } from "@/lib/haptics";
 
 /**
  * A task with its tick, then what it comes with: its files, its videos and
@@ -41,7 +42,7 @@ export function TaskRow({
       <button
         type="button"
         onClick={() => {
-          haptic();
+          confirmTap();
           onToggle(task.id, !done);
         }}
         aria-pressed={done}

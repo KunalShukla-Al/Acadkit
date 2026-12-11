@@ -35,6 +35,7 @@ import { useSyncHealth } from "@/hooks/useSyncHealth";
 import { parseTomorrow, savedTomorrow, TOMORROW_EVENT, tomorrowLine } from "@/lib/tomorrow";
 import type { ThemeName } from "@/lib/themes";
 import { cn, haptic } from "@/lib/utils";
+import { canTap } from "@/lib/haptics";
 import { semesterWindow } from "@acadkit/core/calendar";
 import { relativeDay, formatDate } from "@acadkit/core/dates";
 import { useAppStore, type ColorMode } from "@/store/app";
@@ -494,6 +495,18 @@ function TomorrowRow() {
   );
 }
 
+/** Taps under the finger when you mark a class, tick a task or grade an answer; only where the device can tap. */
+function HapticsRow() {
+  const on = useAppStore((s) => s.haptics);
+  const setOn = useAppStore((s) => s.setHaptics);
+  if (!canTap()) return null;
+  return (
+    <Row label="Haptics" hint="A light tap when you mark a class, tick a task or grade an answer">
+      <Switch checked={on} onChange={setOn} label="Haptics" tone="accent" />
+    </Row>
+  );
+}
+
 /** A section that starts folded away. */
 function CollapsibleSection({ title, children }: { title: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -570,6 +583,7 @@ export default function Settings() {
         <Group>
           <RemindersRow />
           <TomorrowRow />
+          <HapticsRow />
         </Group>
       </div>
 

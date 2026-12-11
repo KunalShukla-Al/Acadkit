@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { getStoredPin, storePin, clearPin } from "@/lib/pin";
 import { resolveTheme, type ThemeName } from "@/lib/themes";
+import { hapticsOn, setHapticsOn } from "@/lib/haptics";
 import { backgrounds } from "@/design/css";
 import tokens from "@/design/tokens.json";
 
@@ -63,12 +64,15 @@ interface AppState {
   name: string;
   /** Tomorrow's files go onto this device in the evening (Settings). */
   tomorrowOffline: boolean;
+  /** Taps under the finger on this device (src/lib/haptics.ts). */
+  haptics: boolean;
   setPin: (pin: string) => void;
   resetPin: () => void;
   setThemeName: (theme: ThemeName) => void;
   setThemeMode: (mode: ColorMode) => void;
   setName: (name: string) => void;
   setTomorrowOffline: (on: boolean) => void;
+  setHaptics: (on: boolean) => void;
 }
 
 export const useAppStore = create<AppState>((set) => ({
@@ -80,6 +84,7 @@ export const useAppStore = create<AppState>((set) => ({
     "system",
   name: localStorage.getItem(NAME_KEY) ?? "",
   tomorrowOffline: localStorage.getItem(TOMORROW_OFF_KEY) !== "1",
+  haptics: hapticsOn(),
   setPin: (pin) => {
     storePin(pin);
     set({ pin });
@@ -108,6 +113,10 @@ export const useAppStore = create<AppState>((set) => ({
     if (tomorrowOffline) localStorage.removeItem(TOMORROW_OFF_KEY);
     else localStorage.setItem(TOMORROW_OFF_KEY, "1");
     set({ tomorrowOffline });
+  },
+  setHaptics: (haptics) => {
+    setHapticsOn(haptics);
+    set({ haptics });
   },
 }));
 
