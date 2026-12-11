@@ -2,7 +2,6 @@ import { useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
 import { NAV_ITEMS } from "@/components/layout/nav-items";
-import { useNavCollapsed } from "@/hooks/useNavCollapsed";
 import { useSwipe } from "@/hooks/useSwipe";
 import { screenOf } from "@/lib/screens";
 import { cn, haptic } from "@/lib/utils";
@@ -10,7 +9,6 @@ import { cn, haptic } from "@/lib/utils";
 export function BottomNav() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const collapsed = useNavCollapsed();
   // Each screen is lit for every page it holds.
   const items = NAV_ITEMS;
   const isActive = (to: string) => screenOf(pathname) === screenOf(to);
@@ -50,12 +48,7 @@ export function BottomNav() {
       data-swipe
       {...swipe}
     >
-      <div
-        className={cn(
-          "mx-auto flex max-w-lg items-stretch justify-around px-1 transition-[padding] duration-200",
-          collapsed ? "pb-0.5 pt-1" : "pb-1 pt-1.5"
-        )}
-      >
+      <div className="mx-auto flex max-w-lg items-stretch justify-around px-1 pb-1 pt-1.5">
         {items.map((item) => {
           const active = isActive(item.to);
           return (
@@ -81,23 +74,10 @@ export function BottomNav() {
                 )}
                 strokeWidth={active ? 2.4 : 2}
               />
-              {/* The label is what goes. The icon and the pill are what
-                  make a tab findable at a glance; the word underneath is
-                  reassurance you stop needing after the first week. */}
-              <motion.span
-                initial={false}
-                animate={{
-                  height: collapsed ? 0 : "auto",
-                  opacity: collapsed ? 0 : 1,
-                }}
-                transition={{ type: "spring", stiffness: 400, damping: 34 }}
-                className={cn(
-                  "relative z-10 overflow-hidden text-[9.5px] font-bold leading-[1.2] transition-colors",
-                  active ? "text-accent" : "text-muted"
-                )}
-              >
+              {/* Always there, and whole on a 320px phone: "Attendance" is the longest. */}
+              <span className={cn("relative z-10 text-[11px] font-bold leading-[1.2] tracking-tight transition-colors", active ? "text-accent" : "text-muted")}>
                 {item.label}
-              </motion.span>
+              </span>
             </Link>
           );
         })}
