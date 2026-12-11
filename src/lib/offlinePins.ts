@@ -66,6 +66,33 @@ export function addPins(
   return { ok: true, pins: next };
 }
 
+/** Where a batch of files (a course) stands: none pinned, some, on their way, all ready, or any failed. */
+export interface BatchStatus {
+  state: "none" | "some" | "keeping" | "ready" | "failed";
+  total: number;
+  pinned: number;
+  ready: number;
+  /** The paths whose pin failed. */
+  failed: string[];
+  /** What pinning the rest would take. */
+  rest: number;
+}
+
+/**
+ * A batch's state, worst first: still downloading, then any failure, then any file not pinned.
+ * Ready only when every file in it is.
+ */
+export function batchStatus(pins: Pins, files: Pick<StudyFile, "path" | "size">[]): BatchStatus {
+  const mine = files.map((f) => pins[f.path]);
+  const failed = files.filter((_, i) => mine[i]?.state === "failed").map((f) => f.path);
+  const pinned = mine.filter(Boolean).length;
+  const ready = mine.filter((p) => p?.state === "ready").length;
+  const keeping = mine.some((p) => p?.state === "queued" || p?.state === "downloading");
+  const rest = files.reduce((s, f, i) => s + (mine[i] ? 0 : f.size), 0);
+  const state = pinned === 0 ? "none" : keeping ? "keeping" : failed.length ? "failed" : pinned < files.length ? "some" : "ready";
+  return { state, total: files.length, pinned, ready, failed, rest };
+}
+
 /** Cache keys no pin in `pins` uses any more, out of `keys`. */
 const unused = (pins: Pins, keys: string[]) => {
   const kept = new Set(Object.values(pins).map((p) => p.key));

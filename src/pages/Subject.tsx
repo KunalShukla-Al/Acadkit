@@ -10,6 +10,7 @@ import { UnitList } from "@/components/study/unit-list";
 import { SubjectDesk } from "@/components/desk/subject-desk";
 import { fetchTicks, fetchUnits } from "@/api/units";
 import { SubjectSearch } from "@/components/study/subject-search";
+import { CoursePin } from "@/components/study/course-pin";
 import { useStudyDeletions } from "@/hooks/useStudyDeletions";
 import { useStudyManifest } from "@/hooks/useStudyManifest";
 import { Dot, EmptyState, Skeleton } from "@/components/ui/misc";
@@ -397,6 +398,7 @@ function FilesSection({ files, course, name }: { files: StudyFile[]; course: Cou
         {canDelete && files.length > 0 && <span className="text-[11px] font-medium text-muted">swipe a file right to delete</span>}
       </p>
       {files.length > 0 && <SubjectSearch files={files} name={name} />}
+      {files.length > 0 && <CoursePin files={files} />}
       {course && <NotesGaps course={course} />}
       {groups.map((g) => {
         const isOpen = open === g.kind;

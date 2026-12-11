@@ -4,6 +4,7 @@ import { accountEpoch, endAccount } from "@/lib/account";
 import { evictionPlan } from "@/lib/fileCache";
 import {
   addPins,
+  batchStatus,
   budgetLeft,
   clearPins,
   followManifest,
@@ -78,6 +79,29 @@ describe("following the manifest", () => {
       c: pins.c,
     });
     expect(res.freed.sort()).toEqual(["k1", "k2"]);
+  });
+});
+
+describe("a course's files at once", () => {
+  const files = [file("a", 10), file("b", 20), file("c", 30)];
+  const all = (addPins({}, files, 1) as { pins: Pins }).pins;
+
+  it("is none, or some with what the rest would take", () => {
+    expect(batchStatus({}, files)).toMatchObject({ state: "none", pinned: 0, rest: 60 });
+    const one = (addPins({}, [files[0]], 1) as { pins: Pins }).pins;
+    expect(batchStatus(setPinState(one, "a", "ready"), files)).toMatchObject({ state: "some", ready: 1, rest: 50 });
+  });
+
+  it("is keeping while any file is on its way", () => {
+    expect(batchStatus(setPinState(all, "a", "failed"), files).state).toBe("keeping");
+  });
+
+  it("is ready only when every file is, and failed when one failed among the ready", () => {
+    let pins = all;
+    for (const f of files) pins = setPinState(pins, f.path, "ready");
+    expect(batchStatus(pins, files)).toMatchObject({ state: "ready", ready: 3, failed: [] });
+    pins = setPinState(pins, "b", "failed", { error: "no room" });
+    expect(batchStatus(pins, files)).toMatchObject({ state: "failed", ready: 2, failed: ["b"] });
   });
 });
 

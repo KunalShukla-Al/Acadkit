@@ -40,6 +40,9 @@ never push pins out.
 
 - **Viewer.** The pin button beside Find: Keep offline → downloading → Kept offline, or a warning
   that tries again when tapped.
+- **Subject page.** One line under the course's search: keep the course offline, then how many
+  of its files are ready. It says "All N files kept offline" only when every one is. With any
+  failure it says how many failed, and its sheet lists each file's result, with Try again.
 - **File rows.** A small mark beside the size for a pinned file.
 
 The keeper (`src/lib/pinKeeper.ts`) runs from the app shell while there are pins. It follows each

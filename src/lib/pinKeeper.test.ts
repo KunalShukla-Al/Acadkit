@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { downloadStudyKey } from "@/api/studyFiles";
 import { verifyCached } from "@/lib/fileCache";
 import { clearPins, currentPins, PIN_BUDGET } from "@/lib/offlinePins";
-import { followFiles, keepPins, pinFile, PIN_FAILED, retryPin } from "@/lib/pinKeeper";
+import { followFiles, keepPins, pinFile, pinFiles, PIN_FAILED, retryPin, retryPins } from "@/lib/pinKeeper";
 import { storePin } from "@/lib/pin";
 import type { StudyFile } from "@/lib/studyFiles";
 
@@ -100,6 +100,31 @@ describe("pinning one file", () => {
     expect(pinFile(big)).toEqual({ ok: false, need: PIN_BUDGET + 1, left: PIN_BUDGET });
     expect(currentPins()).toEqual({});
     expect(download).not.toHaveBeenCalled();
+  });
+});
+
+describe("pinning a course", () => {
+  it("keeps every file, and reports the one that failed without calling the course ready", async () => {
+    const texts = ["unit one", "unit two", "unit three"];
+    const files = texts.map((t, i) => file(`OS/u${i + 1}.pdf`, t));
+    download.mockImplementation(async (key) => {
+      if (key === files[1].key) throw new Error("503");
+      return bytes(texts[files.findIndex((f) => f.key === key)]);
+    });
+    expect(pinFiles(files)).toEqual({ ok: true });
+    await settle();
+    expect(Object.values(currentPins()).map((p) => p.state)).toEqual(["ready", "failed", "ready"]);
+
+    download.mockImplementation(async (key) => bytes(texts[files.findIndex((f) => f.key === key)]));
+    retryPins(Object.keys(currentPins()));
+    await settle();
+    expect(Object.values(currentPins()).every((p) => p.state === "ready")).toBe(true);
+  });
+
+  it("pins none of a course that doesn't fit", () => {
+    const files = [file("OS/a.pdf", "a"), { ...file("OS/b.pdf", "b"), size: PIN_BUDGET }];
+    expect(pinFiles(files)).toMatchObject({ ok: false });
+    expect(currentPins()).toEqual({});
   });
 });
 

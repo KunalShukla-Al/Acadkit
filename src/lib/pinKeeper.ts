@@ -12,21 +12,30 @@ import type { StudyFile } from "@/lib/studyFiles";
 
 export type PinResult = { ok: true } | { ok: false; need: number; left: number };
 
-/** Pin one file and start keeping it. Refused, with the numbers, when it doesn't fit the budget. */
-export function pinFile(file: StudyFile): PinResult {
-  const res = addPins(currentPins(), [file]);
+/**
+ * Pin files, a course's at once, and start keeping them. All or none: refused, with the numbers,
+ * when they don't fit the budget.
+ */
+export function pinFiles(files: StudyFile[]): PinResult {
+  const res = addPins(currentPins(), files);
   if (!res.ok) return res;
   writePins(res.pins);
   void keepPins();
   return { ok: true };
 }
 
-/** Try a failed pin again. */
-export function retryPin(path: string) {
-  if (currentPins()[path]?.state !== "failed") return;
-  writePins(setPinState(currentPins(), path, "queued"));
+export const pinFile = (file: StudyFile) => pinFiles([file]);
+
+/** Try failed pins again. */
+export function retryPins(paths: string[]) {
+  let pins = currentPins();
+  for (const path of paths) if (pins[path]?.state === "failed") pins = setPinState(pins, path, "queued");
+  if (pins === currentPins()) return;
+  writePins(pins);
   void keepPins();
 }
+
+export const retryPin = (path: string) => retryPins([path]);
 
 /** Bring the pins up to date with a new manifest, and drop the copies that no pin needs now. */
 export async function followFiles(files: StudyFile[], epoch = accountEpoch()): Promise<void> {
