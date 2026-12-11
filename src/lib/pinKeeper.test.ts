@@ -2,9 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { downloadStudyKey } from "@/api/studyFiles";
-import { verifyCached } from "@/lib/fileCache";
+import { storeFile, verifyCached } from "@/lib/fileCache";
 import { clearPins, currentPins, PIN_BUDGET } from "@/lib/offlinePins";
-import { followFiles, keepPins, pinFile, pinFiles, PIN_FAILED, retryPin, retryPins } from "@/lib/pinKeeper";
+import { followFiles, keepPins, pinFile, pinFiles, PIN_FAILED, retryPin, retryPins, unpinFiles } from "@/lib/pinKeeper";
 import { storePin } from "@/lib/pin";
 import type { StudyFile } from "@/lib/studyFiles";
 
@@ -125,6 +125,32 @@ describe("pinning a course", () => {
     const files = [file("OS/a.pdf", "a"), { ...file("OS/b.pdf", "b"), size: PIN_BUDGET }];
     expect(pinFiles(files)).toMatchObject({ ok: false });
     expect(currentPins()).toEqual({});
+  });
+});
+
+describe("removing pins", () => {
+  it("frees the pinned copy's bytes, and keeps files opened here and copies another pin shares", async () => {
+    const texts: Record<string, string> = {};
+    download.mockImplementation(async (key) => bytes(texts[key]));
+    const notes = file("OS/u1.pdf", "unit one notes");
+    const paper = file("OS/paper.pdf", "a past paper");
+    const twin = file("OS/again/paper.pdf", "a past paper");
+    for (const f of [notes, paper]) texts[f.key] = f.key === notes.key ? "unit one notes" : "a past paper";
+    pinFiles([notes, paper, twin]);
+    await settle();
+    // Opened, not pinned.
+    const opened = file("OS/opened.pdf", "opened once");
+    await storeFile(opened.key, bytes("opened once"));
+
+    expect(await unpinFiles(["OS/u1.pdf", "OS/paper.pdf"])).toBe(14);
+    expect(Object.keys(currentPins())).toEqual(["OS/again/paper.pdf"]);
+    expect((await verifyCached(notes.key)).ok).toBe(false);
+    expect((await verifyCached(twin.key)).ok).toBe(true);
+    expect((await verifyCached(opened.key)).ok).toBe(true);
+  });
+
+  it("frees nothing for paths that aren't pinned", async () => {
+    expect(await unpinFiles(["OS/nope.pdf"])).toBe(0);
   });
 });
 

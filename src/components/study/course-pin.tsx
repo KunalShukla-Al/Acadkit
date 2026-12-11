@@ -3,6 +3,7 @@ import { CircleCheck, Loader2, Pin, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Line } from "@/components/primitives/line";
 import { Sheet } from "@/components/primitives/sheet";
+import { removeOffline } from "@/components/study/offline-actions";
 import { PinMark } from "@/components/study/pin-button";
 import { useOfflinePins } from "@/hooks/useOfflinePins";
 import { confirmTap } from "@/lib/haptics";
@@ -57,6 +58,10 @@ export function CoursePin({ files }: { files: StudyFile[] }) {
         onOpenChange={setOpen}
         title="Offline files"
         description={`${status.ready} of ${status.total} on this device.`}
+        secondary={{
+          label: "Remove from offline",
+          onClick: () => void removeOffline(files.map((f) => f.path).filter((p) => pins[p])).then(() => setOpen(false)),
+        }}
         primary={
           status.failed.length
             ? { label: `Try ${status.failed.length === 1 ? "it" : `all ${status.failed.length}`} again`, onClick: () => retryPins(status.failed) }

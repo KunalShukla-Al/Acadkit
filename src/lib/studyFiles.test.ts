@@ -107,6 +107,7 @@ describe("helpers", () => {
     expect(formatSize(512)).toBe("512 B");
     expect(formatSize(2048)).toBe("2 KB");
     expect(formatSize(12.2 * 1024 * 1024)).toBe("12.2 MB");
+    expect(formatSize(500 * 1024 * 1024)).toBe("500 MB");
     expect(formatSize(1024 ** 3)).toBe("1 GB");
     expect(formatSize(1.5 * 1024 ** 3)).toBe("1.5 GB");
     expect(prettyName("OS_21CSC202J")).toBe("OS 21CSC202J");

@@ -44,6 +44,16 @@ never push pins out.
   of its files are ready. It says "All N files kept offline" only when every one is. With any
   failure it says how many failed, and its sheet lists each file's result, with Try again.
 - **File rows.** A small mark beside the size for a pinned file.
+- **Study's offline meter.** Under the storage meter while there are pins: how much of the 500 MB
+  they take, and how many files. Tapped, it lists every pinned file with a Remove button, and
+  Remove all.
+
+## Removing
+
+The viewer's pin, the course sheet's Remove from offline, and the meter's list all unpin through
+`unpinFiles`. It drops the copies only those pins kept, and says how many bytes that freed. A copy
+another pin shares stays, and so does every file cached by opening it; those go by the usual
+least-recently-opened rule.
 
 The keeper (`src/lib/pinKeeper.ts`) runs from the app shell while there are pins. It follows each
 new manifest, and downloads what's queued at launch and when the phone comes back online.

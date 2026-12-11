@@ -1,7 +1,7 @@
 import { downloadStudyKey } from "@/api/studyFiles";
 import { accountEpoch, stillCurrent } from "@/lib/account";
 import { dropFiles, storeFile, verifyCached } from "@/lib/fileCache";
-import { addPins, currentPins, followManifest, setPinState, writePins } from "@/lib/offlinePins";
+import { addPins, currentPins, followManifest, removePins, setPinState, writePins } from "@/lib/offlinePins";
 import type { StudyFile } from "@/lib/studyFiles";
 
 /**
@@ -36,6 +36,20 @@ export function retryPins(paths: string[]) {
 }
 
 export const retryPin = (path: string) => retryPins([path]);
+
+/**
+ * Unpin files and drop the copies only they kept: a copy another pin shares stays, and so does
+ * every file cached by opening it. The bytes freed, for the line that says so.
+ */
+export async function unpinFiles(paths: string[]): Promise<number> {
+  const before = currentPins();
+  const { pins, freed } = removePins(before, paths);
+  if (Object.keys(pins).length === Object.keys(before).length) return 0;
+  if (!writePins(pins)) return 0;
+  const sizes = new Map(paths.map((p) => before[p]).filter(Boolean).map((p) => [p.key, p.size]));
+  await dropFiles(freed);
+  return freed.reduce((s, key) => s + (sizes.get(key) ?? 0), 0);
+}
 
 /** Bring the pins up to date with a new manifest, and drop the copies that no pin needs now. */
 export async function followFiles(files: StudyFile[], epoch = accountEpoch()): Promise<void> {

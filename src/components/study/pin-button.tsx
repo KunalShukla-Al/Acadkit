@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { CircleCheck, Loader2, Pin, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
+import { removeOffline } from "@/components/study/offline-actions";
 import { useOfflinePins } from "@/hooks/useOfflinePins";
 import { confirmTap } from "@/lib/haptics";
 import { PIN_BUDGET, type OfflinePin } from "@/lib/offlinePins";
@@ -11,9 +12,9 @@ import { cn } from "@/lib/utils";
 /** What a pin's state says, read aloud and as its tip. */
 function pinLabel(pin: OfflinePin | undefined): string {
   if (!pin) return "Keep offline";
-  if (pin.state === "ready") return "Kept offline";
+  if (pin.state === "ready") return "Kept offline. Tap to remove.";
   if (pin.state === "failed") return `Couldn't keep offline: ${pin.error ?? ""} Tap to try again.`;
-  return "Downloading to keep offline";
+  return "Downloading to keep offline. Tap to stop.";
 }
 
 /** The viewer's pin: keep this file on the device, and see it go from downloading to ready, or why it failed. */
@@ -32,7 +33,7 @@ export function PinButton({ file }: { file: StudyFile }) {
 
   const onClick = () => {
     if (state === "failed") return retryPin(file.path);
-    if (pin) return;
+    if (pin) return void removeOffline([file.path]);
     const res = pinFile(file);
     if (res.ok) return confirmTap(10);
     toast.error("Not enough room for offline files", {
