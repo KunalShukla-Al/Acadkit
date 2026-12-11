@@ -28,6 +28,7 @@
     "night:shift": "node --env-file-if-exists=.env.local scripts/night-shift.mjs",
     "send:phone": "node --env-file-if-exists=.env.local scripts/mac/send-to-phone.mjs",
     "mac:install": "bash scripts/mac/install.sh",
+    "mac:check": "bash scripts/mac/check-install.sh",
     "db:start": "bash scripts/local-db.sh start",
     "db:test": "bash scripts/local-db.sh test",
     "db:reset": "bash scripts/local-db.sh reset",

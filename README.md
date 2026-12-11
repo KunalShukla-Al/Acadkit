@@ -149,6 +149,7 @@ bundled into the app, where anyone can read it.
 - [ARCHITECTURE.md](ARCHITECTURE.md): how it's put together and the rules that keep it correct.
 - [docs/adr](docs/adr/README.md): the decisions that shape it, and what each costs.
 - [EVAL.md](EVAL.md): the measurements above, in full.
+- [docs/release.md](docs/release.md): releasing 2.0, the rehearsals, the evidence and the rollback.
 - [SECURITY.md](SECURITY.md): what protects what, and how to report a problem.
 
 ## Stack
