@@ -78,7 +78,7 @@ Bucket `study-files` (025), one folder per PIN.
 
 ## On this device
 
-After a reset, `clearAccountFromDevice` removes what sign-out removes: tomorrow's offline downloads, the files opened on this device, the persisted query cache and the record of pending deletes.
+After a reset, `clearAccountFromDevice` removes what sign-out removes: tomorrow's offline downloads, the files opened on this device, the offline pins ([offline.md](offline.md)), the persisted query cache and the record of pending deletes.
 
 ## Backup and restore
 
