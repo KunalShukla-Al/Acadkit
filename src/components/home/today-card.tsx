@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "motion/react";
-import { ArrowRight, BadgeCheck, Ban, Check, Clock3, PartyPopper, Sunrise, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, BadgeCheck, Ban, Check, Clock3, PartyPopper, Sunrise, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Dot, EmptyState } from "@/components/ui/misc";
 import { useAttendance, useDeadlines, useSettings, useSubjects, useTimetable } from "@/hooks/useData";
 import { useToday } from "@/hooks/useToday";
 import { daysUntilSemesterStart, nextWorkingDate, semesterWindow } from "@acadkit/core/calendar";
-import { formatDate, formatDateLong, formatTimeRange, timeToMinutes } from "@acadkit/core/dates";
+import { formatDate, formatDateLong, formatTimeRange, relativeDay, timeToMinutes } from "@acadkit/core/dates";
 import { say, VOICE } from "@/lib/voice";
 import { useTone } from "@/hooks/useTone";
-import { LiveClassCard } from "@/components/viz/live-class";
+import { classProgress, formatGap, liveState, stillScheduled, type LiveSlot } from "@/lib/liveClass";
+import { useSyncHealth } from "@/hooks/useSyncHealth";
 import { nextExam } from "@/lib/examCountdown";
 import { deadlineName } from "@/lib/deadlines";
 import { subjectShort } from "@acadkit/core/subjectShort";
@@ -18,7 +19,11 @@ import { cn } from "@/lib/utils";
 import type { TimetableSlot } from "@acadkit/core/types";
 import { SubjectLink } from "@/components/subject-link";
 
-/** The day: its classes, now and next, or the day you're back. */
+/**
+ * The day in order: one list of its classes, the one you're in and the next
+ * marked with their minutes. Once the last has ended, the next day's list;
+ * on a holiday, the day you're back.
+ */
 export function TodayCard() {
   const tone = useTone();
   const { date, info, slots, isNextDay, declared } = useToday();
@@ -61,25 +66,16 @@ export function TodayCard() {
       (r) =>
         r.subject_id === slot.subject_id && r.date === date && r.start_time === slot.start_time
     )?.status ?? null;
-  // Once we've rolled over to the next day's schedule, none of its slots
-  // have happened yet - minute-of-day comparisons against "now" no longer apply.
-  const statusOf = (start: string, end: string) =>
-    isNextDay
-      ? "upcoming"
-      : nowMin > timeToMinutes(end)
-        ? "past"
-        : nowMin >= timeToMinutes(start)
-          ? "now"
-          : "upcoming";
-  // "Next" skips anything cancelled, for the same reason the live card
-  // does: a class that isn't happening isn't the one coming up.
-  const nextId = isNextDay
-    ? undefined
-    : slots.find(
-        ({ slot }) =>
-          statusOf(slot.start_time, slot.end_time) === "upcoming" &&
-          statusOfSlot(slot) !== "holiday"
-      )?.slot.id;
+  // Where the day is, from the classes still happening: a cancelled class is
+  // neither the one you're in nor the next. Once Today has rolled over to the
+  // next day's schedule, nothing on it has started.
+  const live = isNextDay
+    ? null
+    : liveState(stillScheduled(slots, ({ slot }: LiveSlot) => statusOfSlot(slot)), nowMin);
+  const currentId = live?.kind === "in" ? live.current.slot.id : undefined;
+  const next = live?.kind === "in" ? live.next : live?.kind === "before" || live?.kind === "gap" ? live.next : null;
+  // A class is over from its end minute, when the next one takes over.
+  const isPast = (end: string) => !isNextDay && nowMin >= timeToMinutes(end);
 
   return (
     <section className="card overflow-hidden">
@@ -88,15 +84,8 @@ export function TodayCard() {
           {isNextDay ? "Up next" : "Today"}
         </p>
         <h2 className="mt-0.5 text-lg font-extrabold">{formatDateLong(date)}</h2>
+        <SyncLine />
       </div>
-
-
-      <LiveClassCard
-        slots={slots}
-        nowMinutes={nowMin}
-        disabled={isNextDay}
-        statusFor={({ slot }) => statusOfSlot(slot)}
-      />
 
       <div className="p-4">
         {info.kind === "pre-semester" ? (
@@ -179,15 +168,22 @@ export function TodayCard() {
         ) : (
           <div className="space-y-2">
             {slots.map(({ slot, subject }) => {
-              const st = statusOf(slot.start_time, slot.end_time);
-              const isNow = st === "now";
-              const isNext = slot.id === nextId;
+              const isNow = slot.id === currentId;
+              const isNext = slot.id === next?.slot.id;
+              const past = isPast(slot.end_time);
               const record = attendance?.find(
                 (r) =>
                   r.subject_id === slot.subject_id &&
                   r.date === date &&
                   r.start_time === slot.start_time
               );
+              // The minutes belong to the row they describe: left in this class, or until the next.
+              const minutes =
+                isNow && live?.kind === "in"
+                  ? say(VOICE.minutesLeft, tone, formatGap(live.minutesLeft))
+                  : isNext
+                    ? say(VOICE.startsIn, tone, formatGap(timeToMinutes(slot.start_time) - nowMin))
+                    : null;
               return (
                 // Read-only: the row opens the subject's page.
                 <motion.div
@@ -196,17 +192,28 @@ export function TodayCard() {
                   initial={false}
                   animate={{ y: 0 }}
                   className={cn(
-                    "relative flex items-center justify-between gap-3 rounded-2xl border bg-surface-2/40 p-3 has-[a:hover]:bg-surface-2/70",
+                    "relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border bg-surface-2/40 p-3 has-[a:hover]:bg-surface-2/70",
                     isNow && "ring-2 ring-accent",
                     isNext && "ring-1 ring-accent/30"
                   )}
                   style={isNow ? { boxShadow: "0 0 0 4px hsl(var(--accent) / 0.12)" } : undefined}
                 >
+                  {/* The class draining away, as a rule on the row's bottom edge. */}
+                  {isNow && live?.kind === "in" && (
+                    <motion.div
+                      aria-hidden
+                      className="absolute inset-x-0 bottom-0 h-[3px] origin-left"
+                      style={{ background: subject?.color_hex ?? "hsl(var(--accent))" }}
+                      initial={false}
+                      animate={{ scaleX: classProgress(live) }}
+                      transition={{ type: "spring", stiffness: 120, damping: 24 }}
+                    />
+                  )}
                   <div className="flex min-w-0 items-center gap-3">
                     {/* A class that's over goes grey, still readable: fading the row took its text under 4.5:1. */}
-                    <Dot color={subject?.color_hex ?? "#888"} className={cn(st === "past" && "opacity-40")} />
+                    <Dot color={subject?.color_hex ?? "#888"} className={cn(past && "opacity-40")} />
                     <div className="min-w-0">
-                      <p className={cn("line-clamp-2 text-sm font-bold", st === "past" && "text-muted")}>
+                      <p className={cn("line-clamp-2 text-sm font-bold", past && "text-muted")}>
                         <SubjectLink subject={subject} stretch className="after:rounded-2xl" />
                       </p>
                       <p className="truncate text-xs font-medium text-muted">
@@ -214,6 +221,7 @@ export function TodayCard() {
                         {formatTimeRange(slot.start_time, slot.end_time)}
                         {slot.room ? ` · ${slot.room}` : ""}
                       </p>
+                      {minutes && <p className="text-xs font-bold">{minutes}</p>}
                     </div>
                   </div>
                   {record?.status === "present" ? (
@@ -247,3 +255,25 @@ export function TodayCard() {
   );
 }
 
+
+/**
+ * When the portal last read your attendance, in one line: quiet while it's
+ * keeping up, a warning once the numbers are a week old, nothing before the
+ * first sync or after the last class day.
+ */
+function SyncLine() {
+  const tone = useTone();
+  const health = useSyncHealth();
+  if (health.state === "stale" && health.days !== null) {
+    return (
+      <p className="mt-1 flex items-center gap-1.5 text-xs font-bold text-warn-deep">
+        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+        {say(VOICE.syncStale, tone, health.days)}
+      </p>
+    );
+  }
+  if ((health.state === "fresh" || health.state === "aging") && health.asOf) {
+    return <p className="mt-0.5 text-[11px] font-medium text-muted">Portal synced {relativeDay(health.asOf)}</p>;
+  }
+  return null;
+}
