@@ -216,8 +216,9 @@ export default function Viewer({ overlay = false, pane }: { overlay?: boolean; p
           key={shown.key}
           className="min-h-0 flex-1"
           mode={shown.kind === "pdf" ? "layout" : "transform"}
-          // A PDF at most 1.5 px per point at 1×, like a PDF app's 100%+: fit to a MacBook's width, a phone-sized page (the study folder's own notes, 100 mm wide) came out 3.5× life size.
-          maxWidth={shown.kind === "pdf" && pdfPoints ? Math.min(1024, Math.round(pdfPoints * PDF_PX_PER_POINT)) : undefined}
+          // Full screen, a PDF is at most 1.5 px per point at 1×, like a PDF app's 100%+: fit to a MacBook's width, a phone-sized page (the study folder's own notes, 100 mm wide) came out 3.5× life size.
+          // In Study's pane the divider sets the width, so the page fills the pane.
+          maxWidth={shown.kind === "pdf" && pdfPoints && !pane ? Math.min(1024, Math.round(pdfPoints * PDF_PX_PER_POINT)) : undefined}
           label={pager && pager.total > 1 ? <PageCounter pager={pager} /> : undefined}
         >
           {({ width, scroller, content }) => (

@@ -81,10 +81,11 @@ browsing folders, not by search, and note the time for each:
 3. The third normal form defined, in DBMS.
 
 Do the three once in a window narrower than 1,024 px, where files open full screen, and once in a
-full-width window with the split.
+full-width window with the split. With a PDF open, drag the divider both ways.
 
-Passing: the split is faster on at least two of the three, and nothing about it gets in the way. If
-not, the split is removed before the 28 Dec freeze.
+Passing: the split is faster on at least two of the three, nothing about it gets in the way, and
+the page grows and shrinks with the pane as the divider moves. If not, the split is removed before
+the 28 Dec freeze.
 
 ## Search on the phone (22 Dec)
 
