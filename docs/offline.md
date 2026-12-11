@@ -1,0 +1,40 @@
+# Files on this device
+
+Study files open with no signal when a copy is on the phone. Copies get there three ways, and all
+three use one store, the file cache (`src/lib/fileCache.ts`, Cache Storage).
+
+| How | What decides | Can be evicted |
+|---|---|---|
+| Opened | I opened the file before | Yes, least recently opened first |
+| Tomorrow offline | The evening run picks the next class day's files (`src/lib/tomorrowOffline.ts`) | Yes, like an opened file |
+| Pinned | I pinned the file or its course (`src/lib/offlinePins.ts`) | No, until I unpin it |
+
+## Budgets
+
+| Store | Limit | When it's full |
+|---|---|---|
+| Unpinned copies | 400 MB (`CAP_BYTES`), one file at most 100 MB | The least recently opened go |
+| Pins | 500 MB (`PIN_BUDGET`) | A new pin is refused before anything downloads |
+
+The cache's cap counts only unpinned copies, so pins never push opened files out, and opened files
+never push pins out.
+
+## Pins
+
+- **A pin is an intent.** It's saved per file path and kept until I remove it, whether or not the
+  copy is here yet.
+- **States.** `queued` → `downloading` → `ready`, or `failed` with why. A download cut off when the
+  app closed reads as `queued` again next time.
+- **All or none.** A course pins whole or not at all. A refusal says how much it needs and how much
+  is left.
+- **Size.** The manifest's size counts until the copy is here, then the size actually stored. An
+  Office file is pinned as the copy the viewer opens (the PDF the Mac made of it).
+- **New versions.** A pin follows its path. When the Mac syncs a new version, the pin goes back to
+  `queued` for the new copy. When the file leaves the folder, its pin goes too.
+- **Removing.** Unpinning frees the copies no other pin uses.
+
+## Accounts
+
+Pins belong to the account that made them. They're saved with its PIN and read back only for it.
+Sign-out and a reset clear them with the rest of the device's copies (`clearAccountFromDevice`). A
+write begun before a sign-out is dropped, so a slow download can't bring an old account's pins back.

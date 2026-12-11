@@ -96,9 +96,10 @@ describe("the file cache across a sign-out", () => {
 });
 
 describe("clearAccountFromDevice", () => {
-  it("clears the client, the persisted copy, the cached files and the evening run's summary", async () => {
+  it("clears the client, the persisted copy, the cached files, the pins and the evening run's summary", async () => {
     await storeFile("pin/a.pdf", blob(), accountEpoch());
     storage.setItem("acadkit:tomorrow", JSON.stringify({ date: "2026-11-26", files: 3, ready: 3, bytes: 10, at: 1 }));
+    storage.setItem("acadkit:offline-pins", JSON.stringify({ account: "1234", pins: { "OS/a.pdf": { key: "pin/a.pdf", size: 1, state: "ready", at: 1 } } }));
     const qc = new QueryClient();
     qc.setQueryData(["subjects", "pin"], [{ id: "os" }]);
     const store = fakeStore();
@@ -109,6 +110,7 @@ describe("clearAccountFromDevice", () => {
     expect(store.removed).toEqual([RQ_CACHE_KEY]);
     expect(caches.stores.has("acadkit-files-v1")).toBe(false);
     expect(storage.getItem("acadkit:tomorrow")).toBeNull();
+    expect(storage.getItem("acadkit:offline-pins")).toBeNull();
   });
 
   it("lets no query in flight land in the cleared client", async () => {
