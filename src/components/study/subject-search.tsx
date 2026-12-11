@@ -1,15 +1,15 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { ChevronRight, Search, Sparkles, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { FileRow, SearchHitRow } from "@/components/study/file-row";
-import { NotClose, SearchGaps } from "@/components/study/search-gaps";
-import { ScopeChips } from "@/components/study/search-scope";
+import { FileRow } from "@/components/study/file-row";
 import { useStudyDeletions } from "@/hooks/useStudyDeletions";
-import { searchError, useStudySearch } from "@/hooks/useStudySearch";
-import { inScope, type SearchScope } from "@/lib/searchScope";
+import type { SearchScope } from "@/lib/searchScope";
 import { searchFiles, type StudyFile } from "@/lib/studyFiles";
 
 const MIN_DEEP = 3;
+
+/** Loaded once a search inside files is sent. */
+const InsideFiles = lazy(() => import("@/components/study/inside-files"));
 
 /**
  * Search one subject's files: typing matches their names at once, Enter
@@ -26,8 +26,6 @@ export function SubjectSearch({ files, name }: { files: StudyFile[]; name: strin
   const deepActive = deep !== null && deep === trimmed;
 
   const byName = useMemo(() => (searching ? searchFiles(files, trimmed, 20) : []), [files, trimmed, searching]);
-  const scoped = useMemo(() => files.filter((f) => inScope(f, scope)), [files, scope]);
-  const { hits, grouped, close } = useStudySearch(deepActive ? deep : null, files, scoped);
 
   return (
     <section className="space-y-2">
@@ -75,19 +73,9 @@ export function SubjectSearch({ files, name }: { files: StudyFile[]; name: strin
       )}
 
       {deepActive && (
-        <section className="card divide-y overflow-hidden p-0">
-          <p className="flex items-center gap-1.5 px-4 py-2.5 text-[11px] font-bold uppercase tracking-widest text-muted">
-            <Sparkles className="h-3 w-3" /> Inside these files
-          </p>
-          <ScopeChips files={files} scope={scope} onChange={setScope} />
-          {hits.isLoading && <p className="px-4 py-6 text-center text-sm font-medium text-muted">Searching…</p>}
-          {hits.isError && <p className="px-4 py-6 text-center text-sm font-medium text-muted">{searchError(hits.error)}</p>}
-          {grouped.length > 0 && !close && <NotClose />}
-          {grouped.map((g) => (
-            <SearchHitRow key={g.file.key} file={g.file} hits={g.hits} query={deep!} />
-          ))}
-          {hits.data && <SearchGaps files={scoped} empty={grouped.length === 0} />}
-        </section>
+        <Suspense fallback={<p className="card px-4 py-6 text-center text-sm font-medium text-muted">Searching…</p>}>
+          <InsideFiles query={deep!} files={files} label="Inside these files" scope={scope} onScope={setScope} />
+        </Suspense>
       )}
 
       {searching && !deepActive && (

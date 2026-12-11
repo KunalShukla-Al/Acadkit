@@ -71,6 +71,21 @@ On the Mac:
 Passing: every step as written, with Sem 4's courses (not Sem 3's) throughout. A step that needs
 the Mac awake is retried once after waking it.
 
+## Study beside the preview, on the Mac (23 Dec)
+
+This decides whether the split view stays (docs/mac.md). Find each of these three in Study by
+browsing folders, not by search, and note the time for each:
+
+1. Banker's algorithm worked through with numbers, in OS.
+2. A Booth multiplication example, in COA.
+3. The third normal form defined, in DBMS.
+
+Do the three once in a window narrower than 1,024 px, where files open full screen, and once in a
+full-width window with the split.
+
+Passing: the split is faster on at least two of the three, and nothing about it gets in the way. If
+not, the split is removed before the 28 Dec freeze.
+
 ## Search on the phone (22 Dec)
 
 The phone embeds queries with the edge function's gte-small; the eval used the Mac's copy. This
@@ -96,6 +111,7 @@ unit.
 | Tab bar at the bottom | | | not yet run |
 | Study Desk gate | | | not yet run |
 | Search on the phone | | | not yet run |
+| Study beside the preview | | | not yet run |
 
 ## Failures
 

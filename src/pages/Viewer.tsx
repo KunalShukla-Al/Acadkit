@@ -1,13 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronLeft, Download, FileQuestion } from "lucide-react";
+import { ChevronLeft, Download, FileQuestion, Maximize2, X } from "lucide-react";
 import { usePin } from "@/hooks/useData";
 import { fetchStudyBlob, fetchStudyManifest, studyDownloadUrl } from "@/api/studyFiles";
 import { PinButton } from "@/components/study/pin-button";
 import { saveFile } from "@/lib/saveFile";
 import { baseName, formatSize, prettyName, type StudyFile } from "@/lib/studyFiles";
-import { codeLanguage, isRenderable, NOTE_SANDBOX, noteDocument, shownFile, viewerKind, type ViewerKind } from "@/lib/viewer";
+import { codeLanguage, isRenderable, NOTE_SANDBOX, noteDocument, shownFile, viewerHref, viewerKind, type ViewerKind } from "@/lib/viewer";
 import { ZoomPane } from "@/components/viewer/zoom-pane";
 import { DocSkeleton, PdfSkeleton } from "@/components/viewer/skeleton";
 import { cn } from "@/lib/utils";
@@ -49,13 +49,17 @@ const DocxView = lazy(loadDocxView);
 const CodeView = lazy(loadCodeView);
 const SheetView = lazy(loadSheetView);
 
-/** A study file, opened inside the app: laid out to the screen, with the file's name and a Download button above it. */
-export default function Viewer({ overlay = false }: { overlay?: boolean }) {
+/**
+ * A study file, opened inside the app: laid out to the screen, with the file's name and a Download
+ * button above it. Full screen, `overlay` over a page, or a `pane` beside Study's list on a wide
+ * window, which closes instead of going back and can open full screen.
+ */
+export default function Viewer({ overlay = false, pane }: { overlay?: boolean; pane?: { path: string; onClose: () => void } }) {
   const pin = usePin();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const path = params.get("path") ?? "";
-  const page = Number(params.get("page")) || null;
+  const path = pane?.path ?? params.get("path") ?? "";
+  const page = pane ? null : Number(params.get("page")) || null;
 
   const manifest = useQuery({ queryKey: ["study-files", pin], queryFn: () => fetchStudyManifest(pin), staleTime: 5 * 60_000 });
   const file = useMemo(() => manifest.data?.files.find((f) => f.path === path) ?? null, [manifest.data, path]);
@@ -141,22 +145,23 @@ export default function Viewer({ overlay = false }: { overlay?: boolean }) {
   }, [overlay]);
 
   function back() {
+    if (pane) return pane.onClose();
     // Came from inside the app: go back to it. Opened directly: go to Study.
     if (window.history.state?.idx > 0) navigate(-1);
     else navigate(studyPath(file?.path.split("/").slice(0, -1).join("/")));
   }
 
   return (
-    <div className={cn("flex flex-col bg-bg", overlay ? "h-full" : "h-dvh")}>
-      <header className="z-20 shrink-0 border-b bg-bg pt-safe-t">
+    <div className={cn("flex flex-col bg-bg", overlay || pane ? "h-full" : "h-dvh")}>
+      <header className={cn("z-20 shrink-0 border-b bg-bg", !pane && "pt-safe-t")}>
         <div className="mx-auto flex max-w-5xl items-center gap-2 px-3 py-2.5">
           <button
             type="button"
             onClick={back}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-ink"
-            aria-label="Back"
+            aria-label={pane ? "Close preview" : "Back"}
           >
-            <ChevronLeft className="h-5 w-5" />
+            {pane ? <X className="h-5 w-5" /> : <ChevronLeft className="h-5 w-5" />}
           </button>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold">{title}</p>
@@ -167,6 +172,16 @@ export default function Viewer({ overlay = false }: { overlay?: boolean }) {
             )}
           </div>
           <FindButton find={find} disabled={!finder} />
+          {pane && (
+            <button
+              type="button"
+              onClick={() => navigate(viewerHref(path))}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-ink"
+              aria-label="Open full screen"
+            >
+              <Maximize2 className="h-4 w-4" />
+            </button>
+          )}
           {file && <PinButton file={file} />}
           {file && (saveable || download.data) ? (
             <SaveLink

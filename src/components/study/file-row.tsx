@@ -30,6 +30,7 @@ import {
   type StudyFile,
   type StudyHit,
 } from "@/lib/studyFiles";
+import { cn } from "@/lib/utils";
 
 const ICONS: Record<string, LucideIcon> = {
   pdf: FileText,
@@ -61,6 +62,8 @@ export function FileRow({
   title,
   note,
   swipeToDelete,
+  onOpen,
+  current,
 }: {
   file: StudyFile;
   showFolder: boolean;
@@ -76,6 +79,10 @@ export function FileRow({
   note?: string | null;
   /** Swipe the row right to delete it, instead of a trash button beside it. */
   swipeToDelete?: boolean;
+  /** Open the file somewhere other than the viewer (Study's preview beside the list); a ⌘-click still opens a tab. */
+  onOpen?: () => void;
+  /** The file open beside the list. */
+  current?: boolean;
 }) {
   const prefetch = usePrefetchFile();
   const viewerState = useViewerLinkState();
@@ -117,6 +124,16 @@ export function FileRow({
       to={viewerHref(file.path)}
       state={viewerState}
       draggable={false}
+      data-path={file.path}
+      aria-current={current ? "true" : undefined}
+      onClick={
+        onOpen &&
+        ((e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+          e.preventDefault();
+          onOpen();
+        })
+      }
       {...prefetch(file)}
       {...hold}
       // iOS's own preview and text selection would take the hold.
@@ -128,7 +145,12 @@ export function FileRow({
   const side = "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-muted hover:text-ink";
   const swipe = swipeToDelete && !!onDelete;
   const content = (
-    <div className="flex w-full items-center gap-1 bg-surface pr-2 hover:rounded-2xl hover:outline-solid hover:outline-1 hover:outline-white/80 hover:outline-offset-[-6px]">
+    <div
+      className={cn(
+        "flex w-full items-center gap-1 pr-2 hover:rounded-2xl hover:outline-solid hover:outline-1 hover:outline-white/80 hover:outline-offset-[-6px]",
+        current ? "bg-accent/10" : "bg-surface"
+      )}
+    >
       {main}
       {course && (
         <Link
