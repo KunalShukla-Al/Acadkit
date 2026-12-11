@@ -72,7 +72,8 @@ export default function Calendar() {
 
   const declared = useMemo(() => settings?.declared_holidays ?? [], [settings]);
 
-  // The Desk's test windows and semester dates, and the plan's days, beside classes and deadlines.
+  // The Desk's test windows and semester dates beside classes and deadlines. The plan has tasks
+  // nearly every day, so it marks no date; a day's sheet lists its tasks.
   const { windows } = useDeskIndex();
   const { plan } = useRunup();
   const planDays = useMemo(() => new Map((plan.data?.days ?? []).filter((d) => d.tasks.length).map((d) => [d.date, d])), [plan.data]);
@@ -256,7 +257,6 @@ export default function Calendar() {
                 )}
                 {isHoliday && <PartyPopper className="h-3 w-3" aria-label="Holiday" />}
                 {inWindowDay && <span aria-hidden className="absolute inset-x-2 bottom-1 h-0.5 rounded-full bg-accent" />}
-                {planDays.has(date) && <span aria-hidden className="absolute left-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-good" />}
                 {dayDeadlines.length > 0 && (
                   <span className="absolute right-1.5 top-1.5 flex gap-0.5">
                     {dayDeadlines.slice(0, 3).map((d) => (
@@ -292,11 +292,6 @@ export default function Calendar() {
           <span className="flex items-center gap-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-bad" /> deadline
           </span>
-          {planDays.size > 0 && (
-            <span className="flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-good" /> plan day
-            </span>
-          )}
           {windows.length > 0 && (
             <span className="flex items-center gap-1.5">
               <span className="h-0.5 w-3 rounded-full bg-accent" /> test window or semester date
