@@ -9,6 +9,7 @@
 #   npm run db:reset    rebuild the database from the migrations
 #   npm run db:types    write src/lib/database.types.ts from the local database (CI checks it matches)
 #   npm run db:stop     stop Supabase, then Colima
+#   npm run search:eval search quality on the labelled queries (scripts/search-eval/run.mjs)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -43,7 +44,14 @@ case "${1:-}" in
     [ -n "$url" ] && [ -n "$key" ] || { echo "supabase status gave no API_URL or ANON_KEY"; exit 1; }
     REHEARSAL_API_URL="$url" REHEARSAL_ANON_KEY="$key" npx vitest run src/api/restore.rehearsal.test.ts
     ;;
+  eval)
+    docker_up
+    supabase status >/dev/null 2>&1 || supabase start -x "$EXCLUDE"
+    status_env() { supabase status -o env | sed -n "s/^$1=\"\(.*\)\"$/\1/p"; }
+    shift
+    SEARCH_EVAL_URL="$(status_env API_URL)" SEARCH_EVAL_KEY="$(status_env SERVICE_ROLE_KEY)" node scripts/search-eval/run.mjs "$@"
+    ;;
   reset) docker_up; supabase db reset --local ;;
   stop) docker_up; supabase stop; command -v colima >/dev/null && colima stop ;;
-  *) echo "usage: $0 start|test|rehearse|reset|types|stop"; exit 1 ;;
+  *) echo "usage: $0 start|test|rehearse|eval|reset|types|stop"; exit 1 ;;
 esac

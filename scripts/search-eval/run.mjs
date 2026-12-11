@@ -1,0 +1,102 @@
+/**
+ * How well search finds the answer, on the labelled queries in eval/search-queries.tsv.
+ *
+ *   npm run search:eval -- index           read, cut and embed STUDY_DIR into the local database
+ *   npm run search:eval                    score every query; EVAL.md records the numbers
+ *   npm run search:eval -- --save <file>   and write each query's result, one line each
+ *
+ * It runs against the local Supabase (scripts/local-db.sh passes its URL and service key), with
+ * the sync's own indexer and the app's own grouping, so it measures what the phone shows.
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createClient } from "@supabase/supabase-js";
+import { groupHits } from "../../src/lib/studyFiles.ts";
+import { embedTexts } from "../study-index/embed.mjs";
+import { indexStudyFolder } from "../study-index/index.mjs";
+import { readCorpus } from "./corpus.mjs";
+import { readQueries, scoreQuery, summarize } from "./metrics.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const QUERIES = path.join(here, "../../eval/search-queries.tsv");
+/** The evaluation's own PIN in the local database. */
+const PIN = "0000";
+/** As the app asks (searchStudyFiles). */
+const LIMIT = 24;
+
+const args = process.argv.slice(2);
+const flag = (name) => {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : null;
+};
+
+const dir = process.env.STUDY_DIR;
+if (!dir) throw new Error("Set STUDY_DIR to the folder the queries were labelled on.");
+const db = createClient(process.env.SEARCH_EVAL_URL, process.env.SEARCH_EVAL_KEY, { auth: { persistSession: false } });
+const files = await readCorpus(dir, PIN);
+
+if (args[0] === "index") {
+  await indexStudyFolder({ supabase: db, pin: PIN, files });
+  process.exit(0);
+}
+
+/** Each way of searching: a query (and its vector) in, passages out, best first. */
+const METHODS = {
+  vector: async (query, vector) => {
+    const { data, error } = await db.rpc("match_study_chunks", { p_device: PIN, query_embedding: vector, match_count: LIMIT });
+    if (error) throw new Error(error.message);
+    return data;
+  },
+};
+const method = flag("--method") ?? "vector";
+if (!METHODS[method]) throw new Error(`--method is one of ${Object.keys(METHODS).join(", ")}`);
+
+const queries = readQueries(readFileSync(QUERIES, "utf8"));
+const keyOf = new Map(files.map((f) => [f.path, f.key]));
+const missing = queries.flatMap((q) => q.relevant.filter((l) => !keyOf.has(l.path)).map((l) => `${q.id}: ${l.path}`));
+if (missing.length) throw new Error(`Labels name files that aren't in ${dir}:\n  ${missing.join("\n  ")}`);
+
+await embedTexts(["warm up"]);
+const results = [];
+for (const q of queries) {
+  const t0 = performance.now();
+  const [vector] = await embedTexts([q.query]);
+  const t1 = performance.now();
+  const hits = await METHODS[method](q.query, vector);
+  const t2 = performance.now();
+  const ranked = groupHits(hits, files).map((g) => ({ key: g.file.key, path: g.file.path, page: g.hits[0].page }));
+  const relevant = q.relevant.map((l) => ({ key: keyOf.get(l.path), pages: l.pages }));
+  results.push({
+    ...q,
+    ...scoreQuery(ranked, relevant),
+    top: hits[0]?.similarity ?? 0,
+    shown: ranked.length,
+    embedMs: t1 - t0,
+    searchMs: t2 - t1,
+    ms: t2 - t0,
+    firsts: ranked.slice(0, 3).map((r) => `${r.path}${r.page ? `#${r.page}` : ""}`),
+  });
+}
+
+const pct = (x) => (x == null ? "–" : `${Math.round(x * 100)}%`);
+const row = (name, s) =>
+  `| ${name} | ${s.queries} | ${pct(s.hit1)} | ${pct(s.hit3)} | ${pct(s.hit5)} | ${pct(s.page5)} | ${s.mrr?.toFixed(2) ?? "–"} | ${s.absent} | ${pct(s.absentShown)} | ${Math.round(s.p50)} / ${Math.round(s.p95)} ms |`;
+console.log(`\n${method}, ${files.length} files in ${path.basename(dir)}\n`);
+console.log("| Split | Queries | First | Top 3 | Top 5 | Page in top 5 | MRR | Absent | Absent shown | p50 / p95 |");
+console.log("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+for (const split of ["dev", "held-out"]) console.log(row(split, summarize(results.filter((r) => r.split === split))));
+const all = summarize(results);
+console.log(row("all", all));
+if (all.bar) console.log(`\nBest bar between answered and absent: ${all.bar.bar.toFixed(3)}, right for ${pct(all.bar.accuracy)} of queries.`);
+const ms = (key) => results.map((r) => r[key]).sort((a, b) => a - b)[Math.floor(results.length / 2)];
+console.log(`Median embed ${Math.round(ms("embedMs"))} ms, search ${Math.round(ms("searchMs"))} ms.`);
+
+const save = flag("--save");
+if (save) {
+  const lines = results.map((r) =>
+    [r.id, r.split, r.kind, r.rank ?? "", r.pageRank ?? "", r.top.toFixed(3), Math.round(r.ms), r.query, r.firsts.join(" | ")].join("\t")
+  );
+  writeFileSync(save, `${["id", "split", "kind", "rank", "page_rank", "top", "ms", "query", "first_three"].join("\t")}\n${lines.join("\n")}\n`);
+  console.log(`Wrote ${save}.`);
+}

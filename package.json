@@ -34,6 +34,7 @@
     "db:rehearse": "bash scripts/local-db.sh rehearse",
     "db:types": "bash scripts/local-db.sh types",
     "db:stop": "bash scripts/local-db.sh stop",
+    "search:eval": "bash scripts/local-db.sh eval",
     "errors": "node --env-file-if-exists=.env.local scripts/error-report.mjs",
     "stats": "node --env-file-if-exists=.env.local scripts/usage-stats.mjs",
     "test:watch": "vitest",

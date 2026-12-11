@@ -47,3 +47,40 @@ of each kind under an item), none of them among the 100 above, and judged the sa
 - The wrong ones are mostly a neighbouring idea in the same unit (the schedulers for the dispatcher, a weighted graph
   for a complete one) or another method of the same kind (the full Fourier transform for a sine transform, optimal page
   replacement for LRU). A few are pages with nothing of their own: a list of headings, a page of links.
+
+## Search: the labelled queries
+
+77 queries over my Sem 4 folder (`eval/search-queries.tsv`), labelled on 11 Dec 2026: 65 with an answer
+in the folder, across all eight courses, and 12 without one. A third are held out (`held-out`), so a change
+tuned on the rest can be checked on queries it never saw. Half are questions in my own words (`concept`),
+half the term or name I'd type (`exact`).
+
+- **Labels.** A label is a file that explains the answer, with its pages. Syllabi, prediction sheets,
+  question-only papers and contents pages don't count. Candidates came from the folder's text, then were
+  pooled: every result the baseline ranked above the first labelled file was read and judged, and 14 pages
+  were added. Claude, the assistant that built this, labelled and judged them; a spot check of my own is
+  still to do.
+- **Scoring.** `npm run search:eval` indexes the folder into the local database with the sync's own
+  indexer and ranks files with the app's own grouping (`scripts/search-eval/`). A query is answered at
+  rank k when a labelled file is the k-th file shown.
+
+### Baseline: search by meaning (11 Dec 2026)
+
+| | Queries | First file | Top 5 | Opens at the page, top 5 | MRR |
+| --- | --- | --- | --- | --- | --- |
+| Dev | 44 | 84% (71–92%) | 95% (85–99%) | 80% (65–89%) | 0.88 |
+| Held out | 21 | 90% (71–97%) | 100% (85–100%) | 90% (71–97%) | 0.95 |
+| All | 65 | 86% (76–93%) | 97% (89–99%) | 83% (72–90%) | 0.90 |
+
+- **Exact terms are the weak spot.** Questions in my words come first 33 times in 34; terms and names
+  23 in 31. "Dijkstra shortest path" ranks AI papers that mention Dijkstra in passing above the DAA notes,
+  and "SQL GROUP BY with HAVING" ranks pages about joins first.
+- **Thin courses miss.** COA has solved papers and no notes, and "Booth multiplication" and "DMA
+  transfer" bring no COA file into the top 5.
+- **An absent answer still shows results.** All 12 queries with no answer return files. Their best
+  passages score 0.79 to 0.87, against 0.82 and up for real answers, so no bar separates them cleanly:
+  the best one (0.851) is right for 95% of queries, measured on the queries that chose it.
+- **Latency** is 6 ms at the median and 14 ms at the 95th percentile on this Mac: embedding the query
+  with the Mac's copy of gte-small, then `match_study_chunks` in the local database. The phone's search
+  adds the edge function's own embedding and the network, which this doesn't measure.
+- Per-query results are in `eval/search-baseline.tsv`.
