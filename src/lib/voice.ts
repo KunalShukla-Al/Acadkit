@@ -35,33 +35,6 @@ export const VOICE = {
     },
   }),
 
-  /** The live class card's heading, while a class is running. */
-  inClassNow: pick({
-    plain: () => "In class now",
-    quiet: () => "Now",
-    brutal: () => "currently trapped",
-  }),
-
-  /** Heading while waiting for the next class of the day. */
-  upNext: pick({
-    plain: () => "Up next",
-    quiet: () => "Next",
-    brutal: () => "next sentence",
-  }),
-
-  /** Heading once every class has finished. */
-  dayDone: pick({
-    plain: () => "Day done",
-    quiet: () => "Done for today",
-    brutal: () => "released",
-  }),
-
-  /** Said under the heading when the last class has ended. */
-  dayDoneBody: pick({
-    plain: () => "No more classes today.",
-    brutal: () => "no more classes. you survived.",
-  }),
-
   /** `left` is a preformatted duration like "22 min". */
   minutesLeft: pick<[left: string]>({
     plain: (left) => `${left} left`,
@@ -71,7 +44,6 @@ export const VOICE = {
   /** `until` is a preformatted duration like "1h 20m". */
   startsIn: pick<[until: string]>({
     plain: (until) => `starts in ${until}`,
-    quiet: (until) => `Starts in ${until}`,
     brutal: (until) => `${until} of freedom`,
   }),
 
