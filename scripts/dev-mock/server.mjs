@@ -380,8 +380,10 @@ const studyFiles = (() => {
     }
   };
   walk("");
-  // Tagged the way the sync tags them (scripts/lib/tags.mjs), for the subject pages.
-  const subjects = subjectIndex([...new Set(out.filter((p) => p.includes("/")).map((p) => p.split("/")[0]))]);
+  // Tagged the way the sync tags them (scripts/lib/tags.mjs), for the subject pages: a folder
+  // named for a course's title ("Operating_Systems") gets that course's code, as the curriculum gives it.
+  const titles = new Map(SUBJECTS.map((s) => [s.code, s.name]));
+  const subjects = subjectIndex([...new Set(out.filter((p) => p.includes("/")).map((p) => p.split("/")[0]))], titles);
   return out.sort().map((p, i) => {
     const st = statSync(path.join(STUDY_DIR, p));
     const preview = previewFor(p, i);
