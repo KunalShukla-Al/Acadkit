@@ -59,6 +59,21 @@ Settings carries three looks, synced with the account:
 Each is a set of light-and-dark design tokens, and a unit test holds every theme to WCAG AA
 contrast.
 
+All three share one hierarchy, shown in the Type section of `/design`:
+
+| Tier | Size · weight |
+| --- | --- |
+| Card title | 18 · 800 |
+| Card header | 14 · 700 |
+| Body | 14 · 500 |
+| Detail | 12 · 500 |
+| Eyebrow (`eyebrow` utility) | 11 · 700, uppercase |
+
+- Nothing readable goes below 11px, Apple's floor. `e2e/type.spec.ts` checks it on every screen
+  in every theme, with one eyebrow size and one page-title size.
+- Card padding follows the card's role: stat tiles `p-3`, list items `p-4` or `px-4 py-3`,
+  content `p-5`, hero dials `p-6`, row lists `p-0`.
+
 ## What stays private
 
 The one model, gte-small for search and links, runs on my Mac, and nothing in AcadKit holds a key

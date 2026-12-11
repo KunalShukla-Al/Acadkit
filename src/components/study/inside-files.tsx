@@ -37,7 +37,7 @@ export default function InsideFiles({
   const { hits, grouped, close } = useStudySearch(query, files, scoped);
   return (
     <section className="card divide-y overflow-hidden p-0">
-      <p className="flex items-center gap-1.5 px-4 py-2.5 text-[11px] font-bold uppercase tracking-widest text-muted">
+      <p className="flex items-center gap-1.5 px-4 py-2.5 eyebrow text-muted">
         <Sparkles className="h-3 w-3" /> {label}
       </p>
       <ScopeChips files={files} scope={scope} onChange={onScope} courseName={courseName} />

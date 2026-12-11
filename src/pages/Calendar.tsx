@@ -193,7 +193,7 @@ export default function Calendar() {
 
         <div className="grid grid-cols-7 gap-1 text-center">
           {WEEKDAYS.map((d) => (
-            <span key={d} className="pb-2 text-[11px] font-bold uppercase tracking-wide text-muted">
+            <span key={d} className="pb-2 eyebrow text-muted">
               {d}
             </span>
           ))}
@@ -249,7 +249,7 @@ export default function Calendar() {
                 {info.dayOrder !== null && (
                   <span
                     className={cn(
-                      "text-[9px] font-extrabold leading-tight",
+                      "text-[11px] font-extrabold leading-none",
                       isToday ? "text-brand-ink/80" : "text-accent-deep"
                     )}
                   >
@@ -283,7 +283,7 @@ export default function Calendar() {
 
         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 border-t pt-3 text-[11px] font-medium text-muted">
           <span className="flex items-center gap-1.5">
-            <span className="flex h-4 w-4 items-center justify-center rounded-md bg-brand text-[8px] font-bold text-brand-ink">
+            <span className="flex h-5 w-5 items-center justify-center rounded-md bg-brand text-[11px] font-bold text-brand-ink">
               D
             </span>
             day order
@@ -353,7 +353,7 @@ export default function Calendar() {
           )}
           {selectedDeadlines.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-widest text-muted">Due this day</p>
+              <p className="eyebrow text-muted">Due this day</p>
               {selectedDeadlines.map((d) => {
                 const subject = subjects?.find((s) => s.id === d.subject_id);
                 return (

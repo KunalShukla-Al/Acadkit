@@ -247,7 +247,7 @@ export default function History() {
       {/* CGPA hero */}
       <section className="card flex items-center justify-around gap-3 p-6">
         <div className="text-center">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-muted">CGPA</p>
+          <p className="eyebrow text-muted">CGPA</p>
           <p className="mt-1 text-4xl font-extrabold accent-gradient-text">
             {cgpa === null ? "—" : <AnimatedNumber value={cgpa} decimals={2} />}
           </p>
@@ -259,7 +259,7 @@ export default function History() {
           <>
             <div className="h-12 w-px bg-line/10" />
             <div className="text-center">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-muted">
+              <p className="eyebrow text-muted">
                 Incl. this sem
               </p>
               <p className="mt-1 text-4xl font-extrabold text-good-deep">
@@ -277,7 +277,7 @@ export default function History() {
           8.5" - true, and worth nothing. */}
       {completed > 0 && ladder.length > 0 && (
         <section className="card p-5">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-muted">
+          <p className="eyebrow text-muted">
             To finish this semester at
           </p>
           <ul className="mt-3 space-y-2">

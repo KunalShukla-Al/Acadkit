@@ -275,7 +275,7 @@ function AttendanceInner() {
                   <span className="text-2xl">%</span>
                 </span>
               )}
-              <span className="mt-1 text-xs font-bold uppercase tracking-widest text-muted">
+              <span className="mt-1 eyebrow text-muted">
                 overall
               </span>
             </div>
@@ -331,7 +331,7 @@ function AttendanceInner() {
 
         {/* Heatmap */}
         <section className="card p-5 lg:col-span-3">
-          <p className="mb-4 text-xs font-bold uppercase tracking-widest text-muted">
+          <p className="mb-4 eyebrow text-muted">
             Semester heatmap
           </p>
           {overall.total === 0 ? (
@@ -392,7 +392,7 @@ function AttendanceInner() {
 
       {/* Per subject, then the wallet. */}
       <div className="space-y-3">
-        <p className="px-1 text-xs font-bold uppercase tracking-widest text-muted">By subject</p>
+        <p className="px-1 eyebrow text-muted">By subject</p>
         {overall.subjects.map((s) => (
           <SubjectRow
             key={s.subject.id}

@@ -43,7 +43,7 @@ export function FindButton({ find, disabled }: { find: FindState; disabled?: boo
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0, opacity: 0 }}
             transition={{ type: "spring", stiffness: 500, damping: 18 }}
-            className="absolute -right-0.5 -top-0.5 z-10 min-w-[18px] rounded-full bg-brand px-1 text-[10px] font-extrabold leading-[18px] text-brand-ink tabular"
+            className="absolute -right-0.5 -top-0.5 z-10 min-w-[18px] rounded-full bg-brand px-1 text-[11px] font-extrabold leading-[18px] text-brand-ink tabular"
           >
             {find.total > 99 ? "99+" : find.total}
           </motion.span>

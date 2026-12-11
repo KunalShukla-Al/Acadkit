@@ -80,6 +80,14 @@
   background: hsl(var(--bg));
 }
 
+/* A section's label: the one size every small uppercase heading uses. */
+@utility eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
 @utility tabular {
   font-variant-numeric: tabular-nums;
 }
@@ -124,7 +132,8 @@
   }
 
   /* Section labels: wide-tracked lowercase instead of tight uppercase. */
-  [data-theme="brutalist"] .uppercase {
+  [data-theme="brutalist"] .uppercase,
+  [data-theme="brutalist"] .eyebrow {
     text-transform: lowercase;
     letter-spacing: 0.22em;
   }

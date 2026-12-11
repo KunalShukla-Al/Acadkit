@@ -63,7 +63,7 @@ export function DegreePlan({
 
       {p.remaining > 0 && (
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-widest text-muted">To graduate with</p>
+          <p className="eyebrow text-muted">To graduate with</p>
           <ul className="mt-2 space-y-1.5">
             {ladder.map((r) => (
               <li key={r.target} className="flex items-baseline justify-between gap-3 text-sm">

@@ -41,7 +41,7 @@ export function GettingStartedCard() {
     <section aria-labelledby="getting-started" className="card p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-muted">getting started</p>
+          <p className="eyebrow text-muted">getting started</p>
           <h2 id="getting-started" className="mt-0.5 text-lg font-extrabold">
             {left === 1 ? "One thing left" : `${left} things left`}
           </h2>

@@ -61,7 +61,7 @@ export function DayStrip({
                 date === today && !active && "ring-2 ring-accent"
               )}
             >
-              <span className={cn("text-[10px] font-bold uppercase", active ? "text-bg/80" : "text-muted")}>
+              <span className={cn("text-[11px] font-bold uppercase", active ? "text-bg/80" : "text-muted")}>
                 {d.toLocaleDateString("en-IN", { weekday: "narrow" })}
               </span>
               <span className="text-base font-extrabold tabular leading-tight">{d.getDate()}</span>

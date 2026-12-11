@@ -150,7 +150,7 @@ function SubjectInner() {
             </p>
           </Link>
           <Link to="/deadlines" className="card p-3 transition-colors hover:bg-surface-2/60">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-muted">Next</p>
+            <p className="eyebrow text-muted">Next</p>
             {/* The test's own name: on its subject's page, the subject's name says nothing. */}
             <p className="mt-1 line-clamp-2 text-sm font-bold">{next ? deadlineName(next, semesterWindow(settings).end) : "Nothing due"}</p>
             {next && (
@@ -384,7 +384,7 @@ function FilesSection({ files, course, name }: { files: StudyFile[]; course: Cou
   return (
     <section className="space-y-2">
       <p className="flex items-baseline justify-between gap-3 px-1">
-        <span className="text-[11px] font-bold uppercase tracking-widest text-muted">Files</span>
+        <span className="eyebrow text-muted">Files</span>
         {files.length > 0 && <span className="text-[11px] font-medium text-muted">hold a file for its menu</span>}
       </p>
       {files.length > 0 && <SubjectSearch files={files} name={name} />}
@@ -442,7 +442,7 @@ function FilesSection({ files, course, name }: { files: StudyFile[]; course: Cou
                   : byUnit
                   ? byUnit.map((u) => (
                       <div key={u}>
-                        <p className="bg-surface-2/40 px-4 py-1.5 text-[11px] font-bold uppercase tracking-widest text-muted">
+                        <p className="bg-surface-2/40 px-4 py-1.5 eyebrow text-muted">
                           {u ? `Unit ${u}` : "Other notes"}
                         </p>
                         {g.files

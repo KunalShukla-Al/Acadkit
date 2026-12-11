@@ -88,7 +88,7 @@ export function SearchGaps({ files, empty }: { files: StudyFile[]; empty: boolea
           <div className="space-y-4">
             {groups.map(({ label, files: listed }) => (
               <section key={label} aria-label={label}>
-                <h3 className="px-1 pb-1 text-[11px] font-bold uppercase tracking-widest text-muted">
+                <h3 className="px-1 pb-1 eyebrow text-muted">
                   {label} · {listed.length}
                 </h3>
                 <ul className="divide-y rounded-2xl bg-surface-2/50">

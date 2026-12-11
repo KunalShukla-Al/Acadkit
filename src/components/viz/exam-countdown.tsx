@@ -67,7 +67,7 @@ export function ExamCountdown() {
     >
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
+          <p className="eyebrow text-muted">
             {say(VOICE.examLabel, tone)}
           </p>
           <p className="mt-1 flex items-start gap-2 text-lg font-extrabold">

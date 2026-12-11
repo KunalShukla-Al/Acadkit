@@ -99,7 +99,7 @@ export default function CommandJump({ onClose }: { onClose: () => void }) {
         <div id={listId} role="listbox" aria-label="Results" className="max-h-[60vh] overflow-y-auto p-2">
           {groups.map((g) => (
             <div key={g.name} role="group" aria-label={g.name} className="py-1">
-              <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-widest text-muted" aria-hidden>
+              <p className="px-2 pb-1 eyebrow text-muted" aria-hidden>
                 {g.name}
               </p>
               {g.items.map((item) => {

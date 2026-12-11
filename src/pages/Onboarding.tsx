@@ -154,7 +154,7 @@ export default function Onboarding() {
             Welcome to <span className="accent-gradient-text">AcadKit</span>
           </h1>
           <p className="mt-2 text-[15px] text-muted">{say(VOICE.onboardingBlurb, tone)}</p>
-          <p className="mt-4 text-xs font-bold uppercase tracking-widest text-muted">
+          <p className="mt-4 eyebrow text-muted">
             Step {step === "about" ? 1 : 2} of 2
           </p>
         </div>

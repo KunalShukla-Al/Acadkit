@@ -66,7 +66,7 @@ export function GradesProjection({ report }: { report: ReturnType<typeof buildPr
       {/* The semester if every subject below its target gets there. */}
       {realised.sgpa !== null && (
         <section className="card flex flex-col items-center gap-3 p-6">
-          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-muted">
+          <p className="flex items-center gap-1.5 eyebrow text-muted">
             <Target className="h-3 w-3" /> {say(VOICE.realisedTitle, tone)}
           </p>
           <p className="text-5xl font-extrabold tabular accent-gradient-text">

@@ -25,7 +25,7 @@ export function MarkHabitsCard() {
   const span = semesters(archives ?? []);
   return (
     <section className="card p-5" aria-label="How you score, by kind of assessment">
-      <p className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-muted">
+      <p className="mb-3 flex items-center gap-1.5 eyebrow text-muted">
         <Brain className="h-3.5 w-3.5" /> How you score, by kind
       </p>
       <ul className="space-y-2">

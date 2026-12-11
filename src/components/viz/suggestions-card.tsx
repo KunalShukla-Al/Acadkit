@@ -130,12 +130,12 @@ export function SuggestionsCard() {
     <section className="card p-5">
       <div className="mb-3 flex items-center gap-2">
         <FileSearch className="h-4 w-4 text-accent" />
-        <p className="text-xs font-bold uppercase tracking-widest text-muted">
+        <p className="eyebrow text-muted">
           Found in your files · {offers.length + plans.length}
         </p>
         {model && (
           <span
-            className="ml-auto flex items-center gap-1 text-[10px] font-semibold text-muted"
+            className="ml-auto flex items-center gap-1 text-[11px] font-semibold text-muted"
             title={`Learned from your last ${model.examples} decisions - right ${Math.round(model.accuracy * 100)}% of the time on ones it hadn't seen (always guessing would be ${Math.round(model.baseline * 100)}%).`}
           >
             <Sparkles className="h-3 w-3" /> sorted by what you add
@@ -209,7 +209,7 @@ export function SuggestionsCard() {
               </p>
               {o.moves ? (
                 <p className="mt-0.5 flex flex-wrap items-center gap-1 text-xs font-semibold text-ink">
-                  <span className="rounded-full bg-warn/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-warn-deep">Moved</span>
+                  <span className="rounded-full bg-warn/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-warn-deep">Moved</span>
                   <span className="text-muted line-through">{when(o.moves.due_date)}</span>
                   <ArrowRight className="h-3 w-3" />
                   <span>{when(o.deadline.due_date)}</span>

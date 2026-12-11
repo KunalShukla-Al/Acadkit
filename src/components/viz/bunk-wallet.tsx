@@ -95,7 +95,7 @@ export function BunkWallet({ stats }: { stats: SubjectAttendance[] }) {
 
       {wallet.debt.length > 0 && (
         <div className="border-t bg-bad/6">
-          <p className="px-5 pb-1 pt-3 text-[11px] font-bold uppercase tracking-[0.18em] text-bad-deep">
+          <p className="px-5 pb-1 pt-3 eyebrow text-bad-deep">
             {say(VOICE.walletDebt, tone)}
           </p>
           <ul className="divide-y divide-bad/10">
@@ -109,7 +109,7 @@ export function BunkWallet({ stats }: { stats: SubjectAttendance[] }) {
                     subject on ML looks like it is being let off, when it
                     is being measured against a different, real rule. */}
                 {subject.min !== MIN_ATTENDANCE && (
-                  <span className="shrink-0 rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] font-bold text-muted">
+                  <span className="shrink-0 rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-bold text-muted">
                     ML {subject.min}%
                   </span>
                 )}
@@ -129,7 +129,7 @@ function Header({ tone }: { tone: ReturnType<typeof useTone> }) {
   return (
     <p
       className={cn(
-        "text-[11px] font-bold uppercase tracking-[0.18em] text-muted"
+        "eyebrow text-muted"
       )}
     >
       {say(VOICE.walletTitle, tone)}

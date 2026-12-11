@@ -61,7 +61,7 @@ export function DeadlinesCard({ preview = false }: { preview?: boolean }) {
   return (
     <section className="card p-5">
       {preview ? (
-        <Link to="/deadlines" className="mb-3 flex items-center justify-between text-xs font-bold uppercase tracking-widest text-muted hover:text-ink">
+        <Link to="/deadlines" className="mb-3 flex items-center justify-between eyebrow text-muted hover:text-ink">
           Deadlines
           <span className="flex items-center gap-1 normal-case tracking-normal text-accent-deep">
             All <ArrowRight className="h-3.5 w-3.5" />
@@ -73,7 +73,7 @@ export function DeadlinesCard({ preview = false }: { preview?: boolean }) {
             type="button"
             onClick={() => setShowAll((v) => !v)}
             aria-expanded={showAll}
-            className="text-left text-xs font-bold uppercase tracking-widest text-muted"
+            className="text-left eyebrow text-muted"
           >
             Upcoming deadlines{allUpcoming.length > 5 ? ` · ${allUpcoming.length}` : ""}
           </button>

@@ -3,7 +3,7 @@ import { expect, serverRows, test } from "./fixtures";
 test("the design catalog shows every primitive and every theme's tokens", async ({ signedIn: page }) => {
   await page.goto("/design");
   await expect(page.getByRole("heading", { name: "Design", level: 1 })).toBeVisible();
-  for (const section of ["Figure", "Line", "Row", "Empty", "Sheet and switch", "Tokens"]) {
+  for (const section of ["Type", "Figure", "Line", "Row", "Empty", "Sheet and switch", "Tokens"]) {
     await expect(page.getByRole("heading", { name: section, level: 2 })).toBeVisible();
   }
   for (const theme of ["brutalist", "oled", "studio"]) await expect(page.getByText(theme, { exact: true })).toBeVisible();

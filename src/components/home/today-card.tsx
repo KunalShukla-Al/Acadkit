@@ -80,7 +80,7 @@ export function TodayCard() {
   return (
     <section className="card overflow-hidden">
       <div className="border-b px-5 py-4">
-        <p className="text-xs font-bold uppercase tracking-widest text-muted">
+        <p className="eyebrow text-muted">
           {isNextDay ? "Up next" : "Today"}
         </p>
         <h2 className="mt-0.5 text-lg font-extrabold">{formatDateLong(date)}</h2>

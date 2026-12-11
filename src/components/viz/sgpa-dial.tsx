@@ -62,7 +62,7 @@ export function SgpaDial({ sgpa, size = 200 }: SgpaDialProps) {
         ) : (
           <>
             <AnimatedNumber value={sgpa} decimals={2} className="text-5xl font-extrabold accent-gradient-text" />
-            <span className="mt-1 text-xs font-bold uppercase tracking-widest text-muted">
+            <span className="mt-1 eyebrow text-muted">
               predicted SGPA
             </span>
           </>
