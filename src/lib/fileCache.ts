@@ -109,22 +109,26 @@ export async function storeFile(key: string, blob: Blob, epoch = accountEpoch())
 /** The content hash a storage key names ("<pin>/blobs/<sha256>.<ext>"), or null for a key without one. */
 export const keyHash = (key: string) => /\/blobs\/([0-9a-f]{64})(?:\.|$)/.exec(key)?.[1] ?? null;
 
-async function sha256(blob: Blob): Promise<string> {
+/** The SHA-256 of `blob`'s bytes, in hex. */
+export async function sha256(blob: Blob): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /**
- * Whether the copy kept under `key` is whole: its SHA-256 is the hash the key names, or, for a key
- * without one, its size is `size`. Reads it without marking it opened.
+ * Whether the copy kept under `key` is whole: its SHA-256 is `sha` when given, else the hash the
+ * key names, or, for a key without one, its size is `size`. Reads it without marking it opened.
  */
-export async function verifyCached(key: string, size?: number): Promise<{ ok: true; size: number } | { ok: false; why: "missing" | "mismatch" }> {
+export async function verifyCached(
+  key: string,
+  { sha, size }: { sha?: string; size?: number } = {}
+): Promise<{ ok: true; size: number } | { ok: false; why: "missing" | "mismatch" }> {
   if (!available()) return { ok: false, why: "missing" };
   try {
     const hit = await (await caches.open(CACHE)).match(urlFor(key));
     if (!hit) return { ok: false, why: "missing" };
     const blob = await hit.blob();
-    const hash = keyHash(key);
+    const hash = sha ?? keyHash(key);
     const whole = hash ? (await sha256(blob)) === hash : size === undefined || blob.size === size;
     return whole ? { ok: true, size: blob.size } : { ok: false, why: "mismatch" };
   } catch {
