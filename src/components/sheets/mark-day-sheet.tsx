@@ -15,6 +15,7 @@ import { getDayInfo, semesterWindow } from "@acadkit/core/calendar";
 import { formatDateLong } from "@acadkit/core/dates";
 import { defaultEndTime, extraClassesFor } from "@/lib/extraClasses";
 import { haptic } from "@/lib/utils";
+import { confirmTap } from "@/lib/haptics";
 
 interface MarkDaySheetProps {
   date: string | null;
@@ -50,7 +51,7 @@ export function MarkDaySheet({ date, onClose }: MarkDaySheetProps) {
 
   function addExtra() {
     if (!date || !newSubject) return;
-    haptic(10);
+    confirmTap(10);
     mark.mutate({
       subject_id: newSubject,
       date,
@@ -119,7 +120,7 @@ export function MarkDaySheet({ date, onClose }: MarkDaySheetProps) {
 
   function markAll(status: "present" | "absent") {
     if (!date) return;
-    haptic(status === "present" ? [10, 30, 10] : [8, 30, 8, 30, 8]);
+    confirmTap(status === "present" ? [10, 30, 10] : [8, 30, 8, 30, 8]);
     for (const slot of slots) {
       mark.mutate({
         subject_id: slot.subject_id,

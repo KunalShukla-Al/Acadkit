@@ -27,6 +27,7 @@ import {
 } from "@/lib/desk";
 import { viewerHref } from "@/lib/viewer";
 import { cn } from "@/lib/utils";
+import { confirmTap } from "@/lib/haptics";
 
 const FILTER_KEYS = ["unit", "topic", "kind", "part", "status", "q"];
 
@@ -186,6 +187,7 @@ function QuestionCard({ course, item, progress }: { course: DeskCourse; item: De
   const now = () => new Date().toISOString();
 
   const choose = (letter: string) => {
+    confirmTap();
     const result = gradePick(item, letter);
     save.mutate({ item_key: item.key, pick: letter, result, attempted_at: now(), ...(result === "wrong" ? { flag: true } : {}) });
   };
