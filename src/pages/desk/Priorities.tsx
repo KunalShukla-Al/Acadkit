@@ -10,7 +10,7 @@ import { countdown, KIND_LABEL, testDay, type DeskCourse, type DeskTest, type De
 import { viewerHref } from "@/lib/viewer";
 import { cn } from "@/lib/utils";
 
-const caption = "text-[11px] font-bold uppercase tracking-widest text-muted";
+const caption = "eyebrow text-muted";
 const pct = (n: number | undefined | null) => (n == null ? "—" : `${Math.round(n * 100)}%`);
 
 /**
@@ -122,7 +122,7 @@ function TestHead({ test, today }: { test: DeskTest; today: string }) {
   return (
     <section className="card space-y-1 px-4 py-3">
       <div className="flex items-baseline gap-2">
-        <h2 className="min-w-0 flex-1 text-base font-extrabold">{test.name}</h2>
+        <h2 className="min-w-0 flex-1 text-lg font-extrabold">{test.name}</h2>
         {day && <span className="shrink-0 text-xs font-bold text-accent-deep tabular">{countdown(day, today)}</span>}
       </div>
       <p className="text-xs font-medium text-muted">
@@ -187,7 +187,7 @@ function Ranked({ course, test }: { course: DeskCourse; test: DeskTest }) {
               </span>
               <span className="shrink-0 text-right">
                 <span className="block text-sm font-extrabold tabular">{r.exp.toFixed(1)}</span>
-                <span className={cn("mt-0.5 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-bold", TIER_TONE[r.tier] ?? TIER_TONE.possible)}>{r.tier}</span>
+                <span className={cn("mt-0.5 inline-block rounded-full px-1.5 py-0.5 text-[11px] font-bold", TIER_TONE[r.tier] ?? TIER_TONE.possible)}>{r.tier}</span>
               </span>
             </Link>
           </li>
@@ -241,7 +241,7 @@ function UnitTopics({ course, unit }: { course: DeskCourse; unit: DeskUnit }) {
   return (
     <>
       <section className="card space-y-1 px-4 py-3">
-        <h2 className="text-base font-extrabold">
+        <h2 className="text-lg font-extrabold">
           Unit {unit.n}
           {unit.title ? <span className="font-semibold text-muted"> · {unit.title}</span> : null}
         </h2>

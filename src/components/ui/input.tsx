@@ -42,7 +42,7 @@ export function Field({
 }) {
   return (
     <label className={cn("block [&>:not([hidden])~:not([hidden])]:mt-1.5", className)}>
-      <span className="text-xs font-semibold uppercase tracking-wider text-muted">{label}</span>
+      <span className="eyebrow text-muted">{label}</span>
       {children}
     </label>
   );

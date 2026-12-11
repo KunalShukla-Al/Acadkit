@@ -93,7 +93,7 @@ export function UnitList({
               <div className="space-y-3 px-4 pb-4">
                 {u.refs.length > 0 ? (
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-muted">Read</p>
+                    <p className="eyebrow text-muted">Read</p>
                     <StudyRefs refs={u.refs} className="mt-1" />
                   </div>
                 ) : (
@@ -105,7 +105,7 @@ export function UnitList({
                   )
                 )}
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-muted">Topics · tick what you've studied</p>
+                  <p className="eyebrow text-muted">Topics · tick what you've studied</p>
                   <ul className="mt-1.5 space-y-1">
                     {u.topics.map((topic) => {
                       const done = tickedSet.has(`${u.n}|${topic}`);

@@ -121,13 +121,13 @@ test.describe("on a Mac", () => {
     await expect(targets).toHaveAttribute("aria-selected", "true");
   });
 
-  test("a file opens over Study and closes back onto it, the sidebar still saying Study", async ({ signedIn: page }) => {
+  test("a file opens beside Study's list and closes back onto it, the sidebar still saying Study", async ({ signedIn: page }) => {
     await page.goto(`/study?${new URLSearchParams({ dir: "Operating_Systems" })}`);
     await page.getByRole("link", { name: /Unit 2 scheduling notes/ }).first().click();
-    await expect(page).toHaveURL(/\/view\?path=/);
+    await expect(page).toHaveURL(/open=Operating_Systems%2FUnit\+2/);
     await expect(page.getByText("Process scheduling")).toBeVisible();
     await expect(lit(page)).toHaveText("Study");
-    await page.getByRole("button", { name: "Back" }).first().click();
+    await page.getByRole("button", { name: "Close preview" }).click();
     await expect(page).toHaveURL(`/study?${new URLSearchParams({ dir: "Operating_Systems" })}`);
   });
 

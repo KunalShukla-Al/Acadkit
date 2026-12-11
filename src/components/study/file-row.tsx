@@ -7,6 +7,7 @@ import { PinMark } from "@/components/study/pin-button";
 import { useLongPress } from "@/hooks/useLongPress";
 import { confirmTap } from "@/lib/haptics";
 import { usePrefetchFile } from "@/hooks/usePrefetchFile";
+import { useMorphLink } from "@/hooks/useMorphLink";
 import { useViewerLinkState } from "@/hooks/useViewerLink";
 import {
   File,
@@ -30,6 +31,7 @@ import {
   type StudyFile,
   type StudyHit,
 } from "@/lib/studyFiles";
+import { cn } from "@/lib/utils";
 
 const ICONS: Record<string, LucideIcon> = {
   pdf: FileText,
@@ -61,6 +63,8 @@ export function FileRow({
   title,
   note,
   swipeToDelete,
+  onOpen,
+  current,
 }: {
   file: StudyFile;
   showFolder: boolean;
@@ -76,9 +80,14 @@ export function FileRow({
   note?: string | null;
   /** Swipe the row right to delete it, instead of a trash button beside it. */
   swipeToDelete?: boolean;
+  /** Open the file somewhere other than the viewer (Study's preview beside the list); a ⌘-click still opens a tab. */
+  onOpen?: () => void;
+  /** The file open beside the list. */
+  current?: boolean;
 }) {
   const prefetch = usePrefetchFile();
   const viewerState = useViewerLinkState();
+  const morph = useMorphLink("file-title", viewerState);
   // The menu mounts on its first opening and stays, so it can close with its animation.
   const [menu, setMenu] = useState<boolean | null>(null);
   const openMenu = () => {
@@ -92,7 +101,9 @@ export function FileRow({
     <>
       <Icon className="h-5 w-5 shrink-0 text-muted" strokeWidth={1.8} />
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 block wrap-break-word text-sm font-semibold">{title || baseName(file.path)}</span>
+        <span data-morph-from className="line-clamp-2 block wrap-break-word text-sm font-semibold">
+          {title || baseName(file.path)}
+        </span>
         {note ? (
           <span className="block truncate text-xs font-medium text-muted">{note}</span>
         ) : (
@@ -117,6 +128,17 @@ export function FileRow({
       to={viewerHref(file.path)}
       state={viewerState}
       draggable={false}
+      data-path={file.path}
+      aria-current={current ? "true" : undefined}
+      onClick={
+        onOpen
+          ? (e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              onOpen();
+            }
+          : morph
+      }
       {...prefetch(file)}
       {...hold}
       // iOS's own preview and text selection would take the hold.
@@ -128,7 +150,12 @@ export function FileRow({
   const side = "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-muted hover:text-ink";
   const swipe = swipeToDelete && !!onDelete;
   const content = (
-    <div className="flex w-full items-center gap-1 bg-surface pr-2 hover:rounded-2xl hover:outline-solid hover:outline-1 hover:outline-white/80 hover:outline-offset-[-6px]">
+    <div
+      className={cn(
+        "flex w-full items-center gap-1 pr-2 hover:rounded-2xl hover:outline-solid hover:outline-1 hover:outline-white/80 hover:outline-offset-[-6px]",
+        current ? "bg-accent/10" : "bg-surface"
+      )}
+    >
       {main}
       {course && (
         <Link
@@ -225,6 +252,7 @@ export function Snippet({ content, query }: { content: string; query: string }) 
 export function SearchHitRow({ file, hits, query, course }: { file: StudyFile; hits: StudyHit[]; query: string; course?: string | null }) {
   const prefetch = usePrefetchFile();
   const viewerState = useViewerLinkState();
+  const morph = useMorphLink("file-title", viewerState);
   const Icon = ICONS[extOf(file.path)] ?? File;
   const folder = file.path.includes("/") ? file.path.slice(0, file.path.lastIndexOf("/")) : "";
   const best = hits[0];
@@ -235,7 +263,9 @@ export function SearchHitRow({ file, hits, query, course }: { file: StudyFile; h
     <>
       <Icon className="mt-0.5 h-5 w-5 shrink-0 text-muted" strokeWidth={1.8} />
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 block wrap-break-word text-sm font-semibold">{baseName(file.path)}</span>
+        <span data-morph-from className="line-clamp-2 block wrap-break-word text-sm font-semibold">
+          {baseName(file.path)}
+        </span>
         <span className="block truncate text-xs font-medium text-muted">
           {[...(source.length ? source : [folder && prettyName(folder)]), pages.length > 0 && `p. ${pages.slice(0, 4).join(", ")}${pages.length > 4 ? "…" : ""}`]
             .filter(Boolean)
@@ -251,6 +281,7 @@ export function SearchHitRow({ file, hits, query, course }: { file: StudyFile; h
     <Link
       to={viewerHref(file.path, extOf(file.path) === "pdf" ? best.page : null)}
       state={viewerState}
+      onClick={morph}
       {...prefetch(file)}
       className={`${row} hover:rounded-2xl hover:outline-solid hover:outline-1 hover:outline-white/80 hover:outline-offset-[-6px]`}
     >

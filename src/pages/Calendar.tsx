@@ -25,8 +25,7 @@ import { useDeadlines, useSettings, useSubjects, useUpdateSettings } from "@/hoo
 import { useDeskIndex } from "@/hooks/useDesk";
 import { useRunup } from "@/hooks/useRunup";
 import { inWindow } from "@/lib/desk";
-import { say, VOICE } from "@/lib/voice";
-import { useTone } from "@/hooks/useTone";
+import { COPY } from "@/lib/copy";
 import { deadlineLabel } from "@/lib/deadlines";
 import { getDayInfo, isClassDay, semesterWindow } from "@acadkit/core/calendar";
 import { formatDateLong, parseISODate, toISODate, todayISO } from "@acadkit/core/dates";
@@ -43,7 +42,6 @@ function monthLabel(year: number, month: number): string {
 }
 
 export default function Calendar() {
-  const tone = useTone();
   const { promptText } = useDialog();
   const { data: settings } = useSettings();
   // Depend on the two fields, not the settings object: React Query
@@ -126,7 +124,7 @@ export default function Calendar() {
   async function declareHoliday(cancels: boolean) {
     if (!selected) return;
     const name = await promptText({
-      title: say(VOICE.holidayPromptTitle, tone),
+      title: COPY.holidayPromptTitle(),
       body: cancels
         ? "Only this day order is skipped - the rest of the week keeps its orders."
         : "Remaining day orders shift forward from here.",
@@ -136,7 +134,7 @@ export default function Calendar() {
     if (name === null) return;
     const holiday = { date: selected, name: name || "Declared holiday", ...(cancels && { cancels: true }) };
     updateSettings.mutate({ declared_holidays: [...declared, holiday] });
-    toast.success(say(VOICE.holidayDeclared, tone));
+    toast.success(COPY.holidayDeclared());
     setSelected(null);
   }
 
@@ -149,7 +147,7 @@ export default function Calendar() {
         { date: selected, name: `Working ${weekday}`, day_order: dayOrder },
       ],
     });
-    toast.success(say(VOICE.classDayAdded, tone, dayOrder));
+    toast.success(COPY.classDayAdded(dayOrder));
     setSelected(null);
   }
 
@@ -158,7 +156,7 @@ export default function Calendar() {
     updateSettings.mutate({
       declared_holidays: declared.filter((h) => h.date !== selected),
     });
-    toast.success(say(classDay ? VOICE.classDayRemoved : VOICE.holidayRemoved, tone));
+    toast.success(classDay ? COPY.classDayRemoved() : COPY.holidayRemoved());
     setSelected(null);
   }
 
@@ -166,7 +164,7 @@ export default function Calendar() {
     <div className="space-y-4">
       <div className="px-1">
         <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">
-          {say(VOICE.titleCalendar, tone)}
+          {COPY.titleCalendar()}
         </h1>
       </div>
 
@@ -193,7 +191,7 @@ export default function Calendar() {
 
         <div className="grid grid-cols-7 gap-1 text-center">
           {WEEKDAYS.map((d) => (
-            <span key={d} className="pb-2 text-[11px] font-bold uppercase tracking-wide text-muted">
+            <span key={d} className="pb-2 eyebrow text-muted">
               {d}
             </span>
           ))}
@@ -249,7 +247,7 @@ export default function Calendar() {
                 {info.dayOrder !== null && (
                   <span
                     className={cn(
-                      "text-[9px] font-extrabold leading-tight",
+                      "text-[11px] font-extrabold leading-none",
                       isToday ? "text-brand-ink/80" : "text-accent-deep"
                     )}
                   >
@@ -283,7 +281,7 @@ export default function Calendar() {
 
         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 border-t pt-3 text-[11px] font-medium text-muted">
           <span className="flex items-center gap-1.5">
-            <span className="flex h-4 w-4 items-center justify-center rounded-md bg-brand text-[8px] font-bold text-brand-ink">
+            <span className="flex h-5 w-5 items-center justify-center rounded-md bg-brand text-[11px] font-bold text-brand-ink">
               D
             </span>
             day order
@@ -353,7 +351,7 @@ export default function Calendar() {
           )}
           {selectedDeadlines.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-widest text-muted">Due this day</p>
+              <p className="eyebrow text-muted">Due this day</p>
               {selectedDeadlines.map((d) => {
                 const subject = subjects?.find((s) => s.id === d.subject_id);
                 return (

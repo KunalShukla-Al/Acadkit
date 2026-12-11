@@ -26,6 +26,7 @@ import { DegreePlan } from "@/components/insights/degree-plan";
 import { buildEffectiveMap, semesterWindow } from "@acadkit/core/calendar";
 import { attendanceLine, attendancePattern, marksPattern } from "@/lib/archivePattern";
 import { useNavigate } from "react-router-dom";
+import { COPY } from "@/lib/copy";
 import { say, VOICE } from "@/lib/voice";
 import { useTone } from "@/hooks/useTone";
 import { computeOverallAttendance } from "@acadkit/core/attendance";
@@ -211,7 +212,7 @@ export default function History() {
         sem_end: settings?.sem_end ?? null,
       });
       await qc.invalidateQueries({ queryKey: ["archives", pin] });
-      toast.success(say(VOICE.semesterArchived, tone));
+      toast.success(COPY.semesterArchived());
       // The recap plays now, while the term it counts is still here;
       // clearing for the new semester is its last card (Wrapped.tsx).
       navigate("/wrapped", { state: { archived: label.trim() || defaultLabel } });
@@ -240,14 +241,14 @@ export default function History() {
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="px-1">
         <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">
-          {say(VOICE.titleHistory, tone)}
+          {COPY.titleHistory()}
         </h1>
       </div>
 
       {/* CGPA hero */}
       <section className="card flex items-center justify-around gap-3 p-6">
         <div className="text-center">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-muted">CGPA</p>
+          <p className="eyebrow text-muted">CGPA</p>
           <p className="mt-1 text-4xl font-extrabold accent-gradient-text">
             {cgpa === null ? "—" : <AnimatedNumber value={cgpa} decimals={2} />}
           </p>
@@ -259,7 +260,7 @@ export default function History() {
           <>
             <div className="h-12 w-px bg-line/10" />
             <div className="text-center">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-muted">
+              <p className="eyebrow text-muted">
                 Incl. this sem
               </p>
               <p className="mt-1 text-4xl font-extrabold text-good-deep">
@@ -277,7 +278,7 @@ export default function History() {
           8.5" - true, and worth nothing. */}
       {completed > 0 && ladder.length > 0 && (
         <section className="card p-5">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-muted">
+          <p className="eyebrow text-muted">
             To finish this semester at
           </p>
           <ul className="mt-3 space-y-2">
@@ -353,7 +354,7 @@ export default function History() {
           <EmptyState
             icon={GraduationCap}
             title={say(VOICE.historyEmptyTitle, tone)}
-            description={say(VOICE.historyEmptyBody, tone)}
+            description={COPY.historyEmptyBody()}
             className="py-8"
           />
         </section>

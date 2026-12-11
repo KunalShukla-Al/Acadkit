@@ -1,12 +1,13 @@
 import { lazy, Suspense } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { motion } from "motion/react";
-import { Sparkles } from "lucide-react";
+import { Search, Sparkles } from "lucide-react";
 import { NAV_ITEMS, type NavItem } from "@/components/layout/nav-items";
 import { DayOrderChip } from "@/components/layout/day-order-chip";
 import { CalendarButton } from "@/components/layout/calendar-button";
 import { MoreButton } from "@/components/layout/corner";
 import { screenOf } from "@/lib/screens";
+import { OPEN_JUMP } from "@/hooks/useCommandJump";
 import { cn } from "@/lib/utils";
 
 const row = (active: boolean) =>
@@ -59,6 +60,16 @@ export function Sidebar() {
         </Suspense>
         <CalendarButton wide />
         <MoreButton />
+        <button
+          type="button"
+          aria-keyshortcuts="Meta+K Control+K"
+          onClick={() => window.dispatchEvent(new Event(OPEN_JUMP))}
+          className="flex w-full items-center gap-2 rounded-2xl px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:bg-surface-2/70 hover:text-ink"
+        >
+          <Search className="h-4 w-4 shrink-0" strokeWidth={2.2} />
+          <span className="flex-1 text-left">Jump to…</span>
+          <kbd className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-bold">⌘K</kbd>
+        </button>
       </div>
 
       <nav className="mt-6 flex flex-1 flex-col gap-1" aria-label="Primary">

@@ -16,8 +16,7 @@ import {
   useSettings,
   useSubjects,
 } from "@/hooks/useData";
-import { say, VOICE } from "@/lib/voice";
-import { useTone } from "@/hooks/useTone";
+import { COPY } from "@/lib/copy";
 import { countsInSgpa, groupMarksBySubject } from "@acadkit/core/grades";
 import { announcedPending, computeSgpa, floorMarks, floorTotal, canAddMarks, type SubjectOutlook } from "@acadkit/core/plan";
 import { buildShareData, renderShareCard } from "@/lib/shareCard";
@@ -92,7 +91,6 @@ function SubjectMarksCard({
   onAdd: (subject: Subject, announced?: PlannedComponent) => void;
   onEdit: (subject: Subject, mark: Mark) => void;
 }) {
-  const tone = useTone();
   const audit = !countsInSgpa(subject);
   // Announced in the plan, not marked yet. Shown so an announcement
   // made from here doesn't disappear into Settings.
@@ -138,7 +136,7 @@ function SubjectMarksCard({
               <span className="text-muted">/ 100</span>
             </span>
           ) : (
-            <span className="text-muted">{say(VOICE.noInternals, tone)}</span>
+            <span className="text-muted">{COPY.noInternals()}</span>
           )}
         </div>
         <Bar value={marks.internalObtained} max={marks.internalMax} color={subject.color_hex} />
@@ -204,7 +202,6 @@ export default function Marks() {
 }
 
 function MarksInner() {
-  const tone = useTone();
   const { data: subjects, isLoading: sLoading } = useSubjects();
   const { data: marks, isLoading: mLoading } = useMarks();
 
@@ -256,7 +253,7 @@ function MarksInner() {
   return (
     <div className="relative space-y-4">
       <div className="flex items-center justify-between gap-3 px-1">
-        <h1 className="min-w-0 text-2xl font-extrabold tracking-tight lg:text-3xl">{say(VOICE.titleMarks, tone)}</h1>
+        <h1 className="min-w-0 text-2xl font-extrabold tracking-tight lg:text-3xl">{COPY.titleMarks()}</h1>
         <ShareButton rows={result.rows} sgpa={result.sgpa} />
       </div>
 

@@ -33,6 +33,7 @@ import { attendanceTrend, type SubjectProjection } from "@acadkit/core/projectio
 import { useSyncHealth } from "@/hooks/useSyncHealth";
 import { ShareImageButton } from "@/components/share-image-button";
 import { buildAttendanceShare, renderAttendanceCard } from "@/lib/shareCard";
+import { COPY } from "@/lib/copy";
 import { say, VOICE } from "@/lib/voice";
 import { useTone } from "@/hooks/useTone";
 import { cn } from "@/lib/utils";
@@ -88,7 +89,7 @@ function SubjectRow({
           <p className="mt-0.5 text-xs font-medium text-muted">
             {stats.total === 0
               ? say(VOICE.noClassesMarked, tone)
-              : say(VOICE.hoursWasted, tone, stats.attended, stats.total)}
+              : COPY.attendedOf(stats.attended, stats.total)}
           </p>
           {/* Under its bar (65 on medical leave, else 75), the day it gets back over by attending every class. */}
           {below && (
@@ -211,7 +212,7 @@ function AttendanceInner() {
         <div className="min-w-0">
           <div>
             <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">
-              {say(VOICE.titleAttendance, tone)}
+              {COPY.titleAttendance()}
             </h1>
           </div>
           {overall.portalAsOf && health.state !== "stale" && (
@@ -225,12 +226,12 @@ function AttendanceInner() {
           {health.state === "stale" && health.days !== null && (
             <p className="mt-1 flex items-center gap-1.5 text-xs font-bold text-warn-deep">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-              {say(VOICE.syncStale, tone, health.days)}
+              {COPY.syncStale(health.days)}
             </p>
           )}
           {health.state === "never" && (
             <p className="mt-1 text-xs font-semibold text-muted">
-              {say(VOICE.syncNever, tone)}
+              {COPY.syncNever()}
             </p>
           )}
         </div>
@@ -275,7 +276,7 @@ function AttendanceInner() {
                   <span className="text-2xl">%</span>
                 </span>
               )}
-              <span className="mt-1 text-xs font-bold uppercase tracking-widest text-muted">
+              <span className="mt-1 eyebrow text-muted">
                 overall
               </span>
             </div>
@@ -331,14 +332,14 @@ function AttendanceInner() {
 
         {/* Heatmap */}
         <section className="card p-5 lg:col-span-3">
-          <p className="mb-4 text-xs font-bold uppercase tracking-widest text-muted">
+          <p className="mb-4 eyebrow text-muted">
             Semester heatmap
           </p>
           {overall.total === 0 ? (
             <EmptyState
               icon={GraduationCap}
               title={say(VOICE.heatmapEmptyTitle, tone)}
-              description={say(VOICE.heatmapEmptyBody, tone)}
+              description={COPY.heatmapEmptyBody()}
               className="py-6"
             />
           ) : (
@@ -357,7 +358,7 @@ function AttendanceInner() {
                   <div className="flex items-end justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-muted">
-                        {say(VOICE.forecastSelected, tone, skipped.size, plan.classesSkipped)}
+                        {COPY.forecastSelected(skipped.size, plan.classesSkipped)}
                       </p>
                       <p
                         className={cn(
@@ -372,7 +373,7 @@ function AttendanceInner() {
                       </p>
                       {plan.belowMinimum && (
                         <p className="mt-0.5 text-xs font-bold text-bad-deep">
-                          {say(VOICE.forecastBelow, tone)}
+                          {COPY.forecastBelow()}
                         </p>
                       )}
                     </div>
@@ -392,7 +393,7 @@ function AttendanceInner() {
 
       {/* Per subject, then the wallet. */}
       <div className="space-y-3">
-        <p className="px-1 text-xs font-bold uppercase tracking-widest text-muted">By subject</p>
+        <p className="px-1 eyebrow text-muted">By subject</p>
         {overall.subjects.map((s) => (
           <SubjectRow
             key={s.subject.id}

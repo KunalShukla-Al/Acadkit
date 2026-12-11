@@ -107,10 +107,10 @@ function ComponentRow({
       )}
       <span className={cn("truncate font-semibold", !graded && "text-ink")}>{c.label}</span>
       {c.kind === "unannounced" && (
-        <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-muted">tbd</span>
+        <span className="shrink-0 eyebrow text-muted">tbd</span>
       )}
       {c.date && (
-        <span className={cn("shrink-0 text-[10px] font-semibold", c.overdue ? "text-warn-deep" : "text-muted")}>
+        <span className={cn("shrink-0 text-[11px] font-semibold", c.overdue ? "text-warn-deep" : "text-muted")}>
           {formatDate(c.date, { day: "numeric", month: "short" })}
         </span>
       )}
@@ -224,7 +224,7 @@ export function EndSemRow({ p, c }: { p: SubjectGradeProjection; c: SolvedCompon
         />
         <span className="truncate font-semibold text-ink">{c.label}</span>
         {c.date && (
-          <span className="shrink-0 text-[10px] font-semibold text-muted">
+          <span className="shrink-0 text-[11px] font-semibold text-muted">
             {formatDate(c.date, { day: "numeric", month: "short" })}
           </span>
         )}
@@ -234,7 +234,7 @@ export function EndSemRow({ p, c }: { p: SubjectGradeProjection; c: SolvedCompon
         {/* Say the word. The field alone shows a number and not what
             kind of number it is. */}
         {c.assumed !== null && (
-          <span className="text-[10px] font-bold uppercase tracking-wider text-muted">
+          <span className="eyebrow text-muted">
             assumed
           </span>
         )}
@@ -302,7 +302,7 @@ function ExpectInput({
 
   return (
     <span className="flex shrink-0 items-baseline gap-1 font-bold tabular">
-      <span className="text-[10px] font-bold uppercase tracking-wider text-muted">{stored || draft ? "expect" : word}</span>
+      <span className="eyebrow text-muted">{stored || draft ? "expect" : word}</span>
       <input
         type="number"
         inputMode="decimal"
@@ -345,7 +345,7 @@ function ExpectField({ p, row, date }: { p: SubjectGradeProjection; row: Expecte
       <span className="flex min-w-0 items-baseline gap-2">
         <Hourglass className={cn("h-3.5 w-3.5 shrink-0 translate-y-0.5", expecting ? "text-accent/70" : "text-warn-deep")} />
         <span className="truncate font-semibold text-ink">{c.label}</span>
-        <span className={cn("shrink-0 text-[10px] font-semibold", expecting ? "text-muted" : "text-warn-deep")}>
+        <span className={cn("shrink-0 text-[11px] font-semibold", expecting ? "text-muted" : "text-warn-deep")}>
           {date && `${formatDate(date, { day: "numeric", month: "short" })} · `}
           {!expecting ? "sat - how did it go?" : sat ? "awaiting result" : "expected"}
         </span>
@@ -366,7 +366,7 @@ function GradedRow({ row }: { row: ExpectedRow }) {
         <Check className="h-3.5 w-3.5 shrink-0 translate-y-0.5 text-muted" />
         <span className="truncate font-semibold">{c.label}</span>
         {off !== null && Math.abs(off) >= 0.25 && (
-          <span className={cn("shrink-0 text-[10px] font-semibold", off > 0 ? "text-good-deep" : "text-warn-deep")}>
+          <span className={cn("shrink-0 text-[11px] font-semibold", off > 0 ? "text-good-deep" : "text-warn-deep")}>
             expected {have(guess!)} · {off > 0 ? "+" : "−"}
             {fmt(Math.abs(Math.round(off * 2) / 2))}
           </span>
@@ -422,7 +422,7 @@ export function SubjectBudgetCard({
 
       {o.rows.length > 0 && (
         <div className="mt-4 space-y-1.5">
-          <div className="flex items-center justify-between px-1 text-[10px] font-bold uppercase tracking-widest text-muted">
+          <div className="flex items-center justify-between px-1 eyebrow text-muted">
             <span>Component</span>
             <span className="flex items-center gap-1">
               {o.plan.status === "locked" && <Lock className="h-2.5 w-2.5" />}

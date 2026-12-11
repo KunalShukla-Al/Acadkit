@@ -49,14 +49,46 @@ and settings. Today leads with the next thing that carries marks.
 
 ## Themes
 
-Settings carries two looks, synced with the account:
+Settings carries three looks, synced with the account:
 
 - **Brutalist** (the default) — lime on near-black or near-white, oversized lowercase titles in
   Chakra Petch, bordered squircle cards.
 - **OLED** — true black with no colour, for an always-on screen.
+- **Studio** — warm paper by day, soft charcoal by night, one teal accent and gentle shadows.
 
 Each is a set of light-and-dark design tokens, and a unit test holds every theme to WCAG AA
 contrast.
+
+All three share one hierarchy, shown in the Type section of `/design`:
+
+| Tier | Size · weight |
+| --- | --- |
+| Card title | 18 · 800 |
+| Card header | 14 · 700 |
+| Body | 14 · 500 |
+| Detail | 12 · 500 |
+| Eyebrow (`eyebrow` utility) | 11 · 700, uppercase |
+
+- Nothing readable goes below 11px, Apple's floor. `e2e/type.spec.ts` checks it on every screen
+  in every theme, with one eyebrow size and one page-title size.
+- Card padding follows the card's role: stat tiles `p-3`, list items `p-4` or `px-4 py-3`,
+  content `p-5`, hero dials `p-6`, row lists `p-0`.
+
+Motion is brief, and only connects one place to the next (`src/lib/morph.ts`, the browser's view
+transitions):
+
+- A subject's name on Today or the Timetable travels into the subject page's title.
+- A file's name, in Study or in search results, travels into the viewer's title.
+- Each takes about 220ms, and the rest of the page crossfades in 160ms.
+- Nothing plays under reduced motion or where the browser lacks view transitions, and cards never
+  animate in.
+
+Copy comes in two kinds:
+
+| Kind | Where | Varies by theme |
+| --- | --- | --- |
+| Functional: states, instructions, confirmations, titles | `src/lib/copy.ts` | No. One precise English line, the catalog a translation would copy |
+| Personality: greetings, headings, Wrapped, trends | `src/lib/voice.ts` | Yes. Brutalist talks back, OLED and Studio keep quiet (`useTone`) |
 
 ## What stays private
 

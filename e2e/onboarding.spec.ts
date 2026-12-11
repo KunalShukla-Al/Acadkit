@@ -10,7 +10,7 @@ const ATTENDANCE_PAGE = `<table><thead><tr>
   <tr><td>21XYZ101T</td><td>Something New</td><td>Theory</td><td>Dr. B (100002)</td><td>30</td><td>6</td><td>80.00</td></tr>
 </tbody></table>`;
 
-const FINISH = /set up my semester|see the damage/i;
+const FINISH = /set up my semester/i;
 
 async function signInAsNewStudent(page: Page) {
   await openSignIn(page);

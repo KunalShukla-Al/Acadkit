@@ -55,7 +55,7 @@ function Month({
       <p className="mb-2 px-1 text-sm font-bold">{name}</p>
       <div className="grid grid-cols-7 gap-1 text-center">
         {WEEKDAYS.map((d, i) => (
-          <span key={i} className="pb-1 text-[10px] font-bold text-muted" aria-hidden>
+          <span key={i} className="pb-1 text-[11px] font-bold text-muted" aria-hidden>
             {d}
           </span>
         ))}

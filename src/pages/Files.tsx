@@ -1,15 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { warmViewer } from "@/components/viewer/loaders";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { BookOpen, Check, ChevronLeft, ChevronRight, CircleAlert, CloudOff, FileX, Folder, FolderSync, Info, Loader2, RotateCcw, Search, Sparkles, Upload, X } from "lucide-react";
-import { FileRow, SearchHitRow, SwipeToDelete } from "@/components/study/file-row";
-import { NotClose, SearchGaps } from "@/components/study/search-gaps";
-import { ScopeChips } from "@/components/study/search-scope";
-import { searchError, useStudySearch } from "@/hooks/useStudySearch";
-import { inScope, type SearchScope } from "@/lib/searchScope";
+import { FileRow, SwipeToDelete } from "@/components/study/file-row";
+import type { SearchScope } from "@/lib/searchScope";
 import { StorageMeter } from "@/components/study/storage-meter";
+import { useMediaQuery, WIDE } from "@/hooks/useMediaQuery";
 import { OfflineMeter } from "@/components/study/offline-meter";
 import { MacLine } from "@/components/mac-line";
 import { PullToSync } from "@/components/study/pull-to-sync";
@@ -65,6 +63,11 @@ function subjectOfFolder(top: string, files: StudyFile[]): string | null {
 const MIN_DEEP = 3;
 
 /** What to say when a search inside files fails, by why it failed. */
+/** Loaded once a search inside files is sent. */
+const InsideFiles = lazy(() => import("@/components/study/inside-files"));
+/** The list beside the open file, on a wide window only. */
+const StudySplit = lazy(() => import("@/components/study/study-split"));
+
 function synced(at: number): string {
   return new Date(at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 }
@@ -81,11 +84,28 @@ function FilesInner() {
   // straight to its folder and the back button steps back out of folders.
   const [params, setParams] = useSearchParams();
   const dir = params.get("dir") ?? "";
-  const setDir = (d: string) => setParams(d ? { dir: d } : {});
+  // On a wide window a file opens beside the list (?open=…), and stays open across folders.
+  const wide = useMediaQuery(WIDE);
+  const open = params.get("open");
+  const setParam = (key: "dir" | "open", value: string | null) =>
+    setParams(
+      (prev) => {
+        const out = new URLSearchParams(prev);
+        if (value) out.set(key, value);
+        else out.delete(key);
+        return out;
+      },
+      { replace: key === "open" }
+    );
+  const setDir = (d: string) => setParam("dir", d);
+  const setOpen = (path: string | null) => setParam("open", path);
+  // The row the list shares with an open file (StudySplit).
+  const row = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
-  const [query, setQuery] = useState("");
+  // ?q= (⌘K's "Search inside files") starts a search inside files at once.
+  const [query, setQuery] = useState(() => params.get("q") ?? "");
   // The query last sent for a search inside files; results show while the box still says it.
-  const [deep, setDeep] = useState<string | null>(null);
+  const [deep, setDeep] = useState<string | null>(() => params.get("q"));
 
   const { manifest, files } = useStudyManifest();
   // Written by each sync, beside the manifest (scripts/lib/storage.mjs).
@@ -241,8 +261,6 @@ function FilesInner() {
   };
   // Search by meaning: sent on Enter, not per keystroke, among every file or the scope's.
   const [scope, setScope] = useState<SearchScope>({});
-  const scoped = useMemo(() => (Object.values(scope).some((v) => v != null) ? files.filter((f) => inScope(f, scope)) : null), [files, scope]);
-  const { hits, grouped, close } = useStudySearch(deepActive ? deep : null, files, scoped);
   const courseOf = (code: string) => names.get(code) ?? code;
 
 
@@ -314,8 +332,10 @@ function FilesInner() {
   };
 
 
-  return (
-    <div className="mx-auto max-w-2xl space-y-4">
+  const openFile = wide && open ? (files.find((f) => f.path === open) ?? null) : null;
+
+  const page = (
+    <>
       <PullToSync mac={mac} />
       <div className="-mt-2 flex items-center gap-3 px-1 pb-2">
         <div className="min-w-0 flex-1">
@@ -417,25 +437,9 @@ function FilesInner() {
       )}
 
       {deepActive && (
-        <section className="card divide-y overflow-hidden p-0">
-          <p className="flex items-center gap-1.5 px-4 py-2.5 text-[11px] font-bold uppercase tracking-widest text-muted">
-            <Sparkles className="h-3 w-3" /> Inside your files
-          </p>
-          <ScopeChips files={files} scope={scope} onChange={setScope} courseName={courseOf} />
-          {hits.isLoading && <p className="px-4 py-6 text-center text-sm font-medium text-muted">Searching…</p>}
-          {hits.isError && <p className="px-4 py-6 text-center text-sm font-medium text-muted">{searchError(hits.error)}</p>}
-          {grouped.length > 0 && !close && <NotClose />}
-          {grouped.map((g) => (
-            <SearchHitRow
-              key={g.file.key}
-              file={g.file}
-              hits={g.hits}
-              query={deep!}
-              course={!scope.subject && g.file.subject_code ? courseOf(g.file.subject_code) : null}
-            />
-          ))}
-          {hits.data && <SearchGaps files={scoped ?? files} empty={grouped.length === 0} />}
-        </section>
+        <Suspense fallback={<p className="card px-4 py-6 text-center text-sm font-medium text-muted">Searching…</p>}>
+          <InsideFiles query={deep!} files={files} label="Inside your files" scope={scope} onScope={setScope} everyFile courseName={courseOf} />
+        </Suspense>
       )}
 
       {!searching && crumbs.length > 0 && (
@@ -536,6 +540,8 @@ function FilesInner() {
             onDelete={canDelete ? () => askDelete(f) : undefined}
             onDeleteNow={canDelete ? () => deleteWithUndo(f) : undefined}
             swipeToDelete
+            onOpen={wide ? () => setOpen(f.path) : undefined}
+            current={openFile?.path === f.path}
           />
         ))}
 
@@ -563,6 +569,20 @@ function FilesInner() {
 
       {/* Below the folders: how the Mac's jobs went. */}
       {!dir && !searching && <MacLine />}
+    </>
+  );
+
+  // One tree with a file open beside the list or not, so the list never remounts and keeps its focus.
+  return (
+    <div ref={row} className={openFile ? "flex items-start" : "mx-auto max-w-2xl"}>
+      <div className="min-w-0 shrink-0 space-y-4" style={openFile ? { width: "var(--list, 40%)" } : undefined}>
+        {page}
+      </div>
+      {openFile && (
+        <Suspense fallback={null}>
+          <StudySplit box={row} open={openFile} onOpen={setOpen} />
+        </Suspense>
+      )}
     </div>
   );
 }

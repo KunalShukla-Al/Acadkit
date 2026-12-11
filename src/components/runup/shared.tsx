@@ -7,7 +7,7 @@ import { subjectShort } from "@acadkit/core/subjectShort";
 import { cn } from "@/lib/utils";
 import type { Subject } from "@acadkit/core/types";
 
-export const caption = "text-[11px] font-bold uppercase tracking-widest text-muted";
+export const caption = "eyebrow text-muted";
 
 /** "FDS" with its colour dot, or nothing when the code isn't one of your subjects. */
 export function SubjectTag({ subject, className }: { subject: Subject | null; className?: string }) {

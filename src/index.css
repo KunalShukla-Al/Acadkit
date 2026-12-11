@@ -80,6 +80,14 @@
   background: hsl(var(--bg));
 }
 
+/* A section's label: the one size every small uppercase heading uses. */
+@utility eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
 @utility tabular {
   font-variant-numeric: tabular-nums;
 }
@@ -124,7 +132,8 @@
   }
 
   /* Section labels: wide-tracked lowercase instead of tight uppercase. */
-  [data-theme="brutalist"] .uppercase {
+  [data-theme="brutalist"] .uppercase,
+  [data-theme="brutalist"] .eyebrow {
     text-transform: lowercase;
     letter-spacing: 0.22em;
   }
@@ -152,6 +161,37 @@
 
   /* OLED x-factor: there isn't one, deliberately: zero saturation everywhere
      and true #000 in dark mode. The restraint itself is the theme. */
+}
+
+/* Connected navigation (src/lib/morph.ts). The name keeps its own size and slides from the row to
+   the title while the two crossfade; the rest of the page crossfades quickly. */
+[data-morph="subject-title"] {
+  view-transition-name: subject-title;
+}
+[data-morph="file-title"] {
+  view-transition-name: file-title;
+}
+::view-transition-group(*) {
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+::view-transition-group(root) {
+  animation-duration: 160ms;
+}
+::view-transition-old(subject-title),
+::view-transition-new(subject-title),
+::view-transition-old(file-title),
+::view-transition-new(file-title) {
+  inline-size: auto;
+  block-size: auto;
+  object-fit: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }
 
 @layer base {

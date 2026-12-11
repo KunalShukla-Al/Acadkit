@@ -15,10 +15,19 @@ import tokens from "@/design/tokens.json";
 const TEXT = new Set(["ink", "muted", "accent-deep", "good-deep", "warn-deep", "bad-deep"]);
 const isColour = (v: string) => /^[\d.]+ [\d.]+% [\d.]+%$/.test(v);
 
+/** The tiers under a page's title, the same in every theme. Nothing readable goes below 11px. */
+const TYPE = [
+  { role: "Card title", spec: "18 · 800", className: "text-lg font-extrabold", sample: "Wednesday, 7 October" },
+  { role: "Card header", spec: "14 · 700", className: "text-sm font-bold", sample: "Targets for the day" },
+  { role: "Body", spec: "14 · 500", className: "text-sm font-medium", sample: "Two Gantt charts: FCFS and Round Robin" },
+  { role: "Detail", spec: "12 · 500", className: "text-xs font-medium text-muted", sample: "8:00 AM – 8:50 AM · TP300" },
+  { role: "Eyebrow", spec: "11 · 700", className: "eyebrow text-muted", sample: "Coming up" },
+];
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-3">
-      <h2 className="text-xs font-semibold uppercase tracking-widest text-muted">{title}</h2>
+      <h2 className="eyebrow text-muted">{title}</h2>
       {children}
     </section>
   );
@@ -79,13 +88,26 @@ export default function Design() {
     <main className="mx-auto max-w-3xl space-y-8 px-5 pb-16 pt-[max(1.5rem,env(safe-area-inset-top))]">
       <header className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Design</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight">Design</h1>
           <p className="text-sm text-muted">The tokens, and the primitives, in the current theme.</p>
         </div>
         <Link to="/settings" className="text-sm text-accent-deep">
           Settings
         </Link>
       </header>
+
+      <Section title="Type">
+        <div className="card divide-y p-0">
+          {TYPE.map((t) => (
+            <div key={t.role} className="flex items-baseline gap-3 px-5 py-3">
+              <p className={`min-w-0 flex-1 truncate ${t.className}`}>{t.sample}</p>
+              <p className="shrink-0 text-xs font-medium text-muted tabular">
+                {t.role} · {t.spec}
+              </p>
+            </div>
+          ))}
+        </div>
+      </Section>
 
       <Section title="Figure">
         <div className="card flex flex-wrap items-end gap-8 p-5">

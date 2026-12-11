@@ -20,6 +20,7 @@ import { groupMarksBySubject } from "@acadkit/core/grades";
 import { computeSgpa } from "@acadkit/core/plan";
 import { buildWrapped, type Wrapped as WrappedData } from "@/lib/wrapped";
 import { renderWrappedCard, shareCard } from "@/lib/shareCard";
+import { COPY } from "@/lib/copy";
 import { say, VOICE } from "@/lib/voice";
 import { useTone } from "@/hooks/useTone";
 import { useSwipe } from "@/hooks/useSwipe";
@@ -248,7 +249,6 @@ export default function Wrapped() {
  * cards above were counted from, so it waits until they've been seen.
  */
 function StartFresh({ label }: { label: string }) {
-  const tone = useTone();
   const { confirm } = useDialog();
   const pin = useAppStore((s) => s.pin)!;
   const { data: settings } = useSettings();
@@ -285,7 +285,7 @@ function StartFresh({ label }: { label: string }) {
       }
       // Leave before the refetch, so the recap isn't seen emptying out.
       navigate("/", { replace: true });
-      toast.success(say(VOICE.semesterCleared, tone));
+      toast.success(COPY.semesterCleared());
       await qc.invalidateQueries();
     } catch (err) {
       toast.error("Couldn't clear the semester", {

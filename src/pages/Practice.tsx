@@ -89,7 +89,7 @@ export default function Practice() {
             </div>
             {drill && (
               <div className="space-y-2 border-t pt-3">
-                <p className="text-xs font-bold uppercase tracking-wide text-muted">
+                <p className="eyebrow text-muted">
                   {drill.topic.label}
                   {drill.topic.unit != null ? ` · unit ${drill.topic.unit}` : ""}
                 </p>

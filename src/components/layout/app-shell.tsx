@@ -16,6 +16,12 @@ import { usePushKeyMove } from "@/hooks/usePush";
 import { useTomorrowOffline } from "@/hooks/useTomorrowOffline";
 import { usePinKeeper } from "@/hooks/useOfflinePins";
 import { movedTo } from "@/lib/screens";
+import { useCommandJump } from "@/hooks/useCommandJump";
+
+/** ⌘K: loaded ahead on a Mac (useCommandJump), else when it first opens. */
+const loadJump = () => import("@/components/layout/command-jump");
+const CommandJump = lazy(loadJump);
+import { cn } from "@/lib/utils";
 
 // The chip reads the whole run-up plan, so it loads on its own, just after the page.
 const DeskChip = lazy(() => import("@/components/layout/desk-chip").then((m) => ({ default: m.DeskChip })));
@@ -49,6 +55,9 @@ export function AppShell() {
   usePinKeeper();
   const location = useLocation();
   const outlet = useOutlet();
+  const [jump, setJump] = useCommandJump(loadJump);
+  // Study with a file open beside its list takes the window's whole width (Files.tsx shows it only on a wide window).
+  const splitStudy = location.pathname === "/study" && new URLSearchParams(location.search).has("open");
 
   // A link to a page that moved into a screen (a notification, a bookmark) lands on its screen and tab.
   const moved = movedTo(location.pathname, location.search, location.hash);
@@ -78,7 +87,7 @@ export function AppShell() {
 
         <OfflineBanner />
 
-        <main className="relative mx-auto w-full max-w-5xl flex-1 px-4 pb-32 pt-4 lg:px-10 lg:pb-16 lg:pt-8">
+        <main className={cn("relative mx-auto w-full flex-1 px-4 pb-32 pt-4 lg:px-10 lg:pb-16 lg:pt-8", splitStudy ? "max-w-none" : "max-w-5xl")}>
           <Suspense fallback={<PageFallback />}>{outlet}</Suspense>
         </main>
 
@@ -86,6 +95,11 @@ export function AppShell() {
       </div>
 
       <Corner />
+      {jump && (
+        <Suspense fallback={null}>
+          <CommandJump onClose={() => setJump(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

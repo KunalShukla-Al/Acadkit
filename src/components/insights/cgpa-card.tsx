@@ -73,7 +73,7 @@ export function CgpaCard() {
       </div>
 
       <div className="space-y-1.5">
-        <div className="grid grid-cols-[2.5rem_1fr_1fr] gap-2 px-1 text-[10px] font-bold uppercase tracking-widest text-muted">
+        <div className="grid grid-cols-[2.5rem_1fr_1fr] gap-2 px-1 eyebrow text-muted">
           <span>Sem</span>
           <span>SGPA</span>
           <span>Credits</span>

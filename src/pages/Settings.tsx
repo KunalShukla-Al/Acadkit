@@ -42,7 +42,7 @@ import { useAppStore, type ColorMode } from "@/store/app";
 import type { Subject } from "@acadkit/core/types";
 
 function SectionTitle({ children }: { children: ReactNode }) {
-  return <h2 className="px-1 text-xs font-bold uppercase tracking-widest text-muted">{children}</h2>;
+  return <h2 className="px-1 eyebrow text-muted">{children}</h2>;
 }
 
 /** A section's settings, one row each, in one card. */
@@ -413,6 +413,12 @@ function SubjectsCard() {
   );
 }
 
+const THEME_HINTS: Record<ThemeName, string> = {
+  brutalist: "Lime, loud, oversized",
+  oled: "True black, no colour",
+  studio: "Warm paper, one calm teal",
+};
+
 function LookGroup() {
   const themeName = useAppStore((s) => s.themeName);
   const setThemeName = useAppStore((s) => s.setThemeName);
@@ -420,23 +426,22 @@ function LookGroup() {
   const setThemeMode = useAppStore((s) => s.setThemeMode);
   return (
     <Group>
-      <Row
-        label="Theme"
-        hint={
-          themeName === "oled" ? "True black, no colour" : "Lime, loud, oversized"
-        }
-      >
+      <div className="space-y-3 px-5 py-3.5">
+        <div>
+          <p className="text-sm font-bold">Theme</p>
+          <p className="mt-0.5 text-xs text-muted">{THEME_HINTS[themeName]}</p>
+        </div>
         <Segmented<ThemeName>
           layoutId="theme-name"
           options={[
             { value: "brutalist", label: "Brutalist" },
             { value: "oled", label: "OLED" },
+            { value: "studio", label: "Studio" },
           ]}
           value={themeName}
           onChange={setThemeName}
-          className="w-64"
         />
-      </Row>
+      </div>
       <div className="px-5 py-3.5">
         <Segmented<ColorMode>
           layoutId="theme-mode"
@@ -521,7 +526,7 @@ function CollapsibleSection({ title, children }: { title: string; children: Reac
         }}
         className="flex w-full items-center justify-between px-1 py-1 text-left"
       >
-        <span className="text-xs font-bold uppercase tracking-widest text-muted">{title}</span>
+        <span className="eyebrow text-muted">{title}</span>
         <ChevronDown className={cn("h-4 w-4 text-muted transition-transform", open && "rotate-180")} />
       </button>
       <AnimatePresence initial={false}>

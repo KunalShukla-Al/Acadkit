@@ -194,7 +194,7 @@ function QuestionCard({ course, item, progress }: { course: DeskCourse; item: De
 
   return (
     <article className="card space-y-3 px-4 py-4">
-      <p className="text-[11px] font-bold uppercase tracking-widest text-muted">
+      <p className="eyebrow text-muted">
         {item.paper} · {item.slot}
         {item.marks ? ` · ${item.marks} mark${item.marks === 1 ? "" : "s"}` : ""} · {KIND_LABEL[item.kind]}
       </p>

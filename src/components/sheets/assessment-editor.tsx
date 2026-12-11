@@ -86,7 +86,7 @@ export function AssessmentEditor({
 
       {value.internal > 0 && (
         <div className="space-y-2 rounded-2xl bg-surface-2/40 p-3">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-muted">
+          <p className="eyebrow text-muted">
             Components - add them as they're announced
           </p>
 

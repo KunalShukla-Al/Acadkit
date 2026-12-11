@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, MOCK_API, openSignIn, test, waitForLaunch } from "./fixtures";
+import { expect, MOCK_API, openSignIn, serverRows, test, waitForLaunch } from "./fixtures";
 
 /**
  * axe on every screen, in light and dark: WCAG 2.1 A and AA. A serious or
@@ -67,6 +67,20 @@ for (const scheme of ["light", "dark"] as const) {
         expect(await audit(page)).toEqual([]);
       });
     }
+
+    test("every screen in Studio, the candidate theme", async ({ signedIn: page }) => {
+      test.setTimeout(120_000);
+      const [settings] = await serverRows<{ id: string }>(page.request, "settings");
+      await page.request.patch(`${MOCK_API}/settings?id=eq.${settings.id}`, { data: { theme: "studio" } });
+      for (const path of PAGES) {
+        await page.goto(path);
+        await waitForLaunch(page);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", "studio");
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await page.waitForTimeout(300);
+        expect(await audit(page), path).toEqual([]);
+      }
+    });
 
     test("a day half over: classes already had, on Today and the Timetable", async ({ signedIn: page }) => {
       await page.clock.setFixedTime(new Date("2026-10-07T12:20:00+05:30"));

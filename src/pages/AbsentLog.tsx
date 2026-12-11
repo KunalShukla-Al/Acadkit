@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dot, EmptyState, Skeleton } from "@/components/ui/misc";
 import { MarkDaySheet } from "@/components/sheets/mark-day-sheet";
 import { useAttendance, useSubjects } from "@/hooks/useData";
+import { COPY } from "@/lib/copy";
 import { say, VOICE } from "@/lib/voice";
 import { useTone } from "@/hooks/useTone";
 import { formatTime, parseISODate } from "@acadkit/core/dates";
@@ -49,7 +50,7 @@ export default function AbsentLog() {
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="px-1">
-        <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">{say(VOICE.titleAbsences, tone)}</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">{COPY.titleAbsences()}</h1>
         <p className="mt-1 text-sm font-medium text-muted">
           {totalMissed === 0
             ? say(VOICE.absentLogBlurb, tone)
@@ -62,7 +63,7 @@ export default function AbsentLog() {
           <EmptyState
             icon={PartyPopper}
             title={say(VOICE.absentEmptyTitle, tone)}
-            description={say(VOICE.absentEmptyBody, tone)}
+            description={COPY.absentEmptyBody()}
             className="py-10"
           />
         </section>

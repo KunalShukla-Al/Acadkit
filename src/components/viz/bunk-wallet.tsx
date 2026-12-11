@@ -4,6 +4,7 @@ import { AnimatedNumber } from "@/components/viz/animated-number";
 import { buildWallet } from "@/lib/bunkWallet";
 import { useSurvivalPlan } from "@/hooks/useSurvivalPlan";
 import { formatDate } from "@acadkit/core/dates";
+import { COPY } from "@/lib/copy";
 import { say, VOICE } from "@/lib/voice";
 import { useTone } from "@/hooks/useTone";
 import { cn } from "@/lib/utils";
@@ -70,11 +71,11 @@ export function BunkWallet({ stats }: { stats: SubjectAttendance[] }) {
                   <span className="line-clamp-1 text-sm font-bold">{subject.subject.name}</span>
                   {onEdge ? (
                     <span className="mt-0.5 block text-[11px] font-bold text-warn-deep">
-                      {say(VOICE.onTheEdge, tone)}
+                      {COPY.onTheEdge()}
                     </span>
                   ) : last ? (
                     <span className="mt-0.5 block text-[11px] font-medium text-muted">
-                      {say(VOICE.skipBy, tone, formatDate(last, { day: "numeric", month: "short" }))}
+                      {COPY.skipBy(formatDate(last, { day: "numeric", month: "short" }))}
                     </span>
                   ) : null}
                 </span>
@@ -95,7 +96,7 @@ export function BunkWallet({ stats }: { stats: SubjectAttendance[] }) {
 
       {wallet.debt.length > 0 && (
         <div className="border-t bg-bad/6">
-          <p className="px-5 pb-1 pt-3 text-[11px] font-bold uppercase tracking-[0.18em] text-bad-deep">
+          <p className="px-5 pb-1 pt-3 eyebrow text-bad-deep">
             {say(VOICE.walletDebt, tone)}
           </p>
           <ul className="divide-y divide-bad/10">
@@ -109,12 +110,12 @@ export function BunkWallet({ stats }: { stats: SubjectAttendance[] }) {
                     subject on ML looks like it is being let off, when it
                     is being measured against a different, real rule. */}
                 {subject.min !== MIN_ATTENDANCE && (
-                  <span className="shrink-0 rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] font-bold text-muted">
+                  <span className="shrink-0 rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-bold text-muted">
                     ML {subject.min}%
                   </span>
                 )}
                 <span className="shrink-0 text-xs font-bold text-bad-deep">
-                  {say(VOICE.walletOwed, tone, owed)}
+                  {COPY.walletOwed(owed)}
                 </span>
               </li>
             ))}
@@ -129,7 +130,7 @@ function Header({ tone }: { tone: ReturnType<typeof useTone> }) {
   return (
     <p
       className={cn(
-        "text-[11px] font-bold uppercase tracking-[0.18em] text-muted"
+        "eyebrow text-muted"
       )}
     >
       {say(VOICE.walletTitle, tone)}

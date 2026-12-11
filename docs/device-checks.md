@@ -71,6 +71,21 @@ On the Mac:
 Passing: every step as written, with Sem 4's courses (not Sem 3's) throughout. A step that needs
 the Mac awake is retried once after waking it.
 
+## Study beside the preview, on the Mac (23 Dec)
+
+This decides whether the split view stays (docs/mac.md). Find each of these three in Study by
+browsing folders, not by search, and note the time for each:
+
+1. Banker's algorithm worked through with numbers, in OS.
+2. A Booth multiplication example, in COA.
+3. The third normal form defined, in DBMS.
+
+Do the three once in a window narrower than 1,024 px, where files open full screen, and once in a
+full-width window with the split.
+
+Passing: the split is faster on at least two of the three, and nothing about it gets in the way. If
+not, the split is removed before the 28 Dec freeze.
+
 ## Search on the phone (22 Dec)
 
 The phone embeds queries with the edge function's gte-small; the eval used the Mac's copy. This
@@ -86,6 +101,46 @@ Passing: (1) puts an AI Unit 2 file first, with no "Nothing here matches closely
 that line above its results; (3) puts a COA file first; (4) narrows the results, and each says its
 unit.
 
+## ⌘K on the Mac (24 Dec)
+
+This decides whether ⌘K stays (docs/mac.md). Use Safari's installed app, then repeat 1–3 with
+VoiceOver on (⌘F5).
+
+1. On Today, press ⌘K and type "os", then Enter.
+2. Press ⌘K, type "deadlo", then Enter.
+3. Press ⌘K, type "banker", choose Search inside files, then press Enter.
+4. Press ⌘K, then Esc.
+
+Passing: (1) opens Operating Systems' subject page; (2) opens the deadlocks file beside Study's
+list; (3) lands on Study's results for "banker"; (4) puts focus back where it was. VoiceOver reads
+each option's name and its course as the arrows move. If ⌘K is slower than the sidebar for
+(1) and (2), it is removed before the 28 Dec freeze.
+
+## Studio on the iPhone (25 Dec)
+
+This decides whether Studio stays. In Settings → Theme, choose Studio.
+
+1. Outdoors in daylight at half brightness, read Today's next class, Attendance's overall figure
+   and a subject's marks.
+2. Indoors at night with the system in dark mode, read the same three.
+3. Switch back to Brutalist, then to Studio again, and close and reopen the app.
+
+Passing: every line reads without squinting in (1) and (2), the tab bar's lit tab is clear in
+both, and (3) reopens in Studio. If any fails, Studio is removed before the 28 Dec freeze and the
+two existing themes stay.
+
+## Connected navigation on the iPhone (27 Dec)
+
+View transitions need Safari 18 or later. With Reduce Motion off:
+
+1. On Today, tap a class's subject name.
+2. In Study, search "deadlocks" and tap the first result.
+3. Turn on Settings → Accessibility → Motion → Reduce Motion, and repeat (1).
+
+Passing: in (1) and (2) the name moves into the next page's title in a blink, with no flash of
+the old page and no stutter; (3) just opens the page. If (1) or (2) stutters, the morph is
+removed before the 28 Dec freeze.
+
 ## Results
 
 | Check | Date | Device and iOS | Result |
@@ -96,6 +151,10 @@ unit.
 | Tab bar at the bottom | | | not yet run |
 | Study Desk gate | | | not yet run |
 | Search on the phone | | | not yet run |
+| Study beside the preview | | | not yet run |
+| ⌘K on the Mac | | | not yet run |
+| Studio on the iPhone | | | not yet run |
+| Connected navigation | | | not yet run |
 
 ## Failures
 
