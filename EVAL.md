@@ -124,3 +124,47 @@ held-out ones. It would ship only if held-out MRR beat search by meaning with th
   questions. Only passages with every word are safe to fuse, and even they only moved the dev queries.
 - `search_study_chunks` stays in the database. It finds what meaning misses on terms (Booth, DMA), so
   a scope that asks for exact terms is the better use of it than a blend.
+
+### Final: what ships (22 Dec 2026)
+
+Search by meaning, as the app ranks it, with the scope and the close-match line added since the
+baseline. Per-query results are in `eval/search-final.tsv`.
+
+| | Queries | First file | Top 5 | Opens at the page, top 5 | MRR | Latency, p50 / p95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Dev | 44 | 84% | 95% | 80% | 0.88 | 7 / 12 ms |
+| Held out | 21 | 90% | 100% | 90% | 0.95 | 7 / 13 ms |
+| All | 65 | 86% | 97% | 83% | 0.90 | 7 / 13 ms |
+
+**No close match.** The line under 0.847 was set on the dev queries, then checked once on the
+held-out ones.
+
+| | Absent answers marked | Real answers marked |
+| --- | --- | --- |
+| Dev (8 absent, 44 real) | 5 of 8 | 1 of 44 |
+| Held out (4 absent, 21 real) | 4 of 4 | 0 of 21 |
+
+- Results still show under the line, so a real answer marked by mistake is still on screen. The one
+  real query it marks ("properties every transaction must guarantee", best passage 0.831) has no
+  labelled file among its results either, so the line is right that nothing shown matches.
+- Four held-out absent answers is a small check: its 95% interval runs from 51% to 100%.
+- The phone embeds queries with the edge function's gte-small, not the Mac's copy. Whether the line
+  sits the same there is a device check (docs/device-checks.md).
+
+**Within a course** (`--method course`): every answerable query, searched within the course of its
+first label, as a subject page searches.
+
+| | First file | Top 5 | MRR | Nothing shown |
+| --- | --- | --- | --- | --- |
+| The global 24, kept to the course (before 21 Dec) | 88% | 97% | 0.91 | 2 of 65 |
+| Ranked within the course (073) | 91% | 100% | 0.94 | 0 of 65 |
+
+- The two the old way showed nothing for ("Booth multiplication", "properties every transaction
+  must guarantee") had no passage of their course in the global 24. Ranked within the course, both
+  come first.
+- Ranking the course exactly, without the index, costs about 2 ms at the median.
+
+**Abuse cases**, tested rather than measured: a signed-out search, another account's PIN and a body
+over 64 KB are refused before any embedding (`handler.test.ts`); every search function returns
+nothing for another account's PIN (pgTAP); passages of a file no longer in the folder never show
+(`groupHits`); a file added since the last index run is named as not read yet (`searchCoverage`).

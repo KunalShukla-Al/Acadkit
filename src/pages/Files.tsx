@@ -5,9 +5,9 @@ import { toast } from "sonner";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { BookOpen, Check, ChevronLeft, ChevronRight, CircleAlert, CloudOff, FileX, Folder, FolderSync, Info, Loader2, RotateCcw, Search, Sparkles, Upload, X } from "lucide-react";
 import { FileRow, SearchHitRow, SwipeToDelete } from "@/components/study/file-row";
-import { SearchGaps } from "@/components/study/search-gaps";
+import { NotClose, SearchGaps } from "@/components/study/search-gaps";
 import { ScopeChips } from "@/components/study/search-scope";
-import { useStudySearch } from "@/hooks/useStudySearch";
+import { searchError, useStudySearch } from "@/hooks/useStudySearch";
 import { inScope, type SearchScope } from "@/lib/searchScope";
 import { StorageMeter } from "@/components/study/storage-meter";
 import { OfflineMeter } from "@/components/study/offline-meter";
@@ -65,12 +65,6 @@ function subjectOfFolder(top: string, files: StudyFile[]): string | null {
 const MIN_DEEP = 3;
 
 /** What to say when a search inside files fails, by why it failed. */
-function deepError(err: unknown): string {
-  const status = (err as { context?: { status?: number } } | null)?.context?.status;
-  if (status === 404) return "Search inside files isn't set up yet - on your Mac, run npm run sync:files to build the index.";
-  return "Couldn't search inside your files. Check your connection and try again.";
-}
-
 function synced(at: number): string {
   return new Date(at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 }
@@ -248,7 +242,7 @@ function FilesInner() {
   // Search by meaning: sent on Enter, not per keystroke, among every file or the scope's.
   const [scope, setScope] = useState<SearchScope>({});
   const scoped = useMemo(() => (Object.values(scope).some((v) => v != null) ? files.filter((f) => inScope(f, scope)) : null), [files, scope]);
-  const { hits, grouped } = useStudySearch(deepActive ? deep : null, files, scoped);
+  const { hits, grouped, close } = useStudySearch(deepActive ? deep : null, files, scoped);
   const courseOf = (code: string) => names.get(code) ?? code;
 
 
@@ -429,7 +423,8 @@ function FilesInner() {
           </p>
           <ScopeChips files={files} scope={scope} onChange={setScope} courseName={courseOf} />
           {hits.isLoading && <p className="px-4 py-6 text-center text-sm font-medium text-muted">Searching…</p>}
-          {hits.isError && <p className="px-4 py-6 text-center text-sm font-medium text-muted">{deepError(hits.error)}</p>}
+          {hits.isError && <p className="px-4 py-6 text-center text-sm font-medium text-muted">{searchError(hits.error)}</p>}
+          {grouped.length > 0 && !close && <NotClose />}
           {grouped.map((g) => (
             <SearchHitRow
               key={g.file.key}

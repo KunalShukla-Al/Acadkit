@@ -41,6 +41,21 @@ bounce doesn't fight the pull.
 
 Passing: on the iPhone, the tab bar sits on the bottom edge with no gap under it, on every tab.
 
+## Search on the phone (22 Dec)
+
+The phone embeds queries with the edge function's gte-small; the eval used the Mac's copy. This
+checks that the close-match line (0.847) and the scope behave the same once Deploy has applied 072
+and 073 and redeployed `study-search`.
+
+1. Study → search "when is the A* heuristic admissible", press Enter.
+2. Search "light reactions of photosynthesis", press Enter.
+3. Open Computer Organization's subject page, search "Booth multiplication" there.
+4. In Study's search, tap a course chip, then Unit 2.
+
+Passing: (1) puts an AI Unit 2 file first, with no "Nothing here matches closely" line; (2) shows
+that line above its results; (3) puts a COA file first; (4) narrows the results, and each says its
+unit.
+
 ## Results
 
 | Check | Date | Device and iOS | Result |
@@ -49,6 +64,7 @@ Passing: on the iPhone, the tab bar sits on the bottom edge with no gap under it
 | Haptics | | | not yet run |
 | Pull to sync | | | not yet run |
 | Tab bar at the bottom | | | not yet run |
+| Search on the phone | | | not yet run |
 
 ## Failures
 

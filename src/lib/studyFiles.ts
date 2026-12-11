@@ -235,6 +235,17 @@ export function groupHits(hits: StudyHit[], files: StudyFile[], limit = 12): Fil
 }
 
 /**
+ * The best passage's similarity at which an answer is likely in the files. A search whose best
+ * passage falls short still shows its results, marked as not close. Chosen on the dev queries;
+ * on the held-out ones it marks 4 of 4 absent answers and none of 21 real ones (EVAL.md).
+ */
+export const CLOSE_MATCH = 0.847;
+
+export function closeMatch(hits: StudyHit[]): boolean {
+  return hits.some((h) => h.similarity >= CLOSE_MATCH);
+}
+
+/**
  * A passage cut to the part worth reading, with the query's words
  * marked: `[{ text, hit }]`. Matching is on whole-ish words of three or
  * more letters, case-insensitive; the window centres on the first hit.

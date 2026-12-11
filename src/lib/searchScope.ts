@@ -20,6 +20,15 @@ export function scopeKeys(files: StudyFile[]): string[] {
 }
 
 /**
+ * The keys to send for a scope: none for every file, and none for a scope past MAX_SCOPE_KEYS,
+ * which then searches every file and keeps the scope's.
+ */
+export function requestKeys(scope: StudyFile[] | null): string[] | undefined {
+  const keys = scope ? scopeKeys(scope) : null;
+  return keys && keys.length <= MAX_SCOPE_KEYS ? keys : undefined;
+}
+
+/**
  * The choices worth offering within `files`, each with how many files it holds: courses, units
  * (a course's own: one course must be in view), and kinds, in the subject page's order. Each
  * list leaves out what the other choices in `s` already rule out, and is empty unless there are

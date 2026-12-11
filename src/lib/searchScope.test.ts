@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inScope, scopeChoices, scopeKeys } from "@/lib/searchScope";
+import { inScope, MAX_SCOPE_KEYS, requestKeys, scopeChoices, scopeKeys } from "@/lib/searchScope";
 import type { StudyFile } from "@/lib/studyFiles";
 
 const file = (path: string, subject_code: string | null, unit: number | null, kind: StudyFile["kind"], key = path) =>
@@ -39,5 +39,15 @@ describe("scopeChoices", () => {
     expect(ai.units).toEqual([]);
     expect(ai.kinds.map((k) => k.label)).toEqual(["Notes", "Past papers"]);
     expect(scopeChoices(files, { subject: "DAA" }).subjects).toEqual([["AI", 3], ["DAA", 2]]);
+  });
+});
+
+describe("requestKeys", () => {
+  it("sends no keys for every file, and none for a scope too big to name", () => {
+    expect(requestKeys(null)).toBeUndefined();
+    expect(requestKeys(files.slice(0, 2))).toEqual(["ai/u1.pdf", "ai/u2.pdf"]);
+    const many = Array.from({ length: MAX_SCOPE_KEYS + 1 }, (_, i) => file(`f${i}.pdf`, "AI", 1, "notes"));
+    expect(requestKeys(many)).toBeUndefined();
+    expect(requestKeys(many.slice(1))).toHaveLength(MAX_SCOPE_KEYS);
   });
 });

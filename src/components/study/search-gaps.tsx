@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, EyeOff } from "lucide-react";
+import { ChevronRight, EyeOff, SearchX } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchSearchIndex } from "@/api/studyFiles";
@@ -26,6 +26,16 @@ function useSearchIndex() {
     staleTime: 5 * 60_000,
     retry: 1,
   });
+}
+
+/** Above results whose best passage is far from the query (CLOSE_MATCH): likely no answer here. */
+export function NotClose() {
+  return (
+    <p className="flex items-start gap-2 px-4 py-2.5 text-xs font-medium text-muted">
+      <SearchX className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+      <span>Nothing here matches closely. These are the nearest passages, so check them before you rely on one.</span>
+    </p>
+  );
 }
 
 /**

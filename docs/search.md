@@ -7,7 +7,7 @@ query is embedded with gte-small, and the nearest passages come back grouped by 
 |---|---|
 | Reading, cutting and embedding the folder | The Mac's sync (`scripts/study-index/index.mjs`) |
 | Passages and their vectors | `study_chunks` (migration 030), one row per passage, RLS by PIN |
-| Embedding a query, finding passages | The `study-search` edge function → `match_study_chunks` |
+| Embedding a query, finding passages | The `study-search` edge function (`handler.ts`) → `match_study_chunks`, or `match_study_chunks_in` (073) within a scope |
 | Grouping passages by file | `groupHits` (`src/lib/studyFiles.ts`) |
 | Exact terms: codes, names, words | `search_study_chunks` (migration 072), Postgres full-text search, RLS by PIN |
 
@@ -44,6 +44,38 @@ Every file's work is bounded, and the same file always gives the same passages.
 A long PDF indexed when only its first 400 passages were kept is re-cut once on the next sync, so its
 later chapters join the index without a full reindex.
 
+## Scope
+
+A search looks through every file, or a scope: a course, a unit, a kind of file. The chips under
+"Inside your files" set it; a subject's own search is always scoped to that subject. The app sends
+the scope's file keys, and `match_study_chunks_in` ranks only their passages, so a course's answer
+can't be crowded out by other courses. Each result names its course (when the search spans
+courses), unit, kind and matching pages.
+
+| Limit | Value | Past it |
+|---|---|---|
+| Files in one scope | 500 | The app searches every file and keeps the scope's (`requestKeys`) |
+| Query length | 500 characters | Cut to 500 |
+| Request body | 64 KB | Refused, 413 |
+
+## No close match
+
+Search always shows the nearest passages, even when the answer isn't in the files. When the best
+passage scores under `CLOSE_MATCH` (0.847, `src/lib/studyFiles.ts`), the results carry a line saying
+nothing matches closely. The bar was chosen on the dev queries; EVAL.md has how it holds on the
+held-out ones.
+
+## Refusals
+
+`handleSearch` refuses before it embeds anything, so a stranger costs no model time.
+
+| Request | Answer | The app says |
+|---|---|---|
+| No sign-in | 401 | Search reads only your own files. Sign in to the account that owns this PIN. |
+| A PIN the account doesn't own | 403 | The same |
+| Too big, or a bad scope | 413, 400 | That search is too long. Shorten it and try again. |
+| The database fails | 500, no detail | Couldn't search inside your files. Check your connection and try again. |
+
 ## Measuring it
 
 `npm run search:eval` scores search on labelled queries (`eval/search-queries.tsv`) against a local
@@ -53,4 +85,5 @@ what the phone shows. EVAL.md records them.
 ```
 STUDY_DIR=~/Downloads/SRM_Sem4 npm run search:eval -- index   # once, and after the folder changes
 STUDY_DIR=~/Downloads/SRM_Sem4 npm run search:eval            # score
+STUDY_DIR=~/Downloads/SRM_Sem4 npm run search:eval -- --method course   # within each query's course
 ```

@@ -3,6 +3,8 @@ import {
   extOf,
   formatSize,
   groupHits,
+  closeMatch,
+  CLOSE_MATCH,
   pastPaperGroups,
   baseName,
   pyqLabel,
@@ -148,6 +150,16 @@ describe("groupHits", () => {
 
   it("drops passages from files no longer in the folder", () => {
     expect(groupHits([hit("p/blobs/gone.pdf", 0.99)], files)).toEqual([]);
+  });
+});
+
+describe("closeMatch", () => {
+  const hit = (similarity: number) => ({ file_key: "p/blobs/a.pdf", chunk_index: 0, page: 1, content: "text", similarity });
+
+  it("is true when any passage reaches the bar, and false for none at all", () => {
+    expect(closeMatch([hit(CLOSE_MATCH - 0.05), hit(CLOSE_MATCH)])).toBe(true);
+    expect(closeMatch([hit(CLOSE_MATCH - 0.001)])).toBe(false);
+    expect(closeMatch([])).toBe(false);
   });
 });
 

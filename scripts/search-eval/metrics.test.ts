@@ -50,14 +50,15 @@ describe("bestBar", () => {
 });
 
 describe("summarize", () => {
-  it("reports hits within 1, 3 and 5, reciprocal rank, absent answers shown, and latency", () => {
+  it("reports hits within 1, 3 and 5, reciprocal rank, absent answers shown and marked, and latency", () => {
     const s = summarize([
-      { kind: "concept", rank: 1, pageRank: 1, top: 0.9, shown: 5, ms: 100 },
-      { kind: "exact", rank: 4, pageRank: null, top: 0.85, shown: 5, ms: 200 },
-      { kind: "concept", rank: null, pageRank: null, top: 0.8, shown: 5, ms: 300 },
-      { kind: "absent", rank: null, pageRank: null, top: 0.7, shown: 5, ms: 400 },
+      { kind: "concept", rank: 1, pageRank: 1, top: 0.9, close: true, shown: 5, ms: 100 },
+      { kind: "exact", rank: 4, pageRank: null, top: 0.85, close: true, shown: 5, ms: 200 },
+      { kind: "concept", rank: null, pageRank: null, top: 0.8, close: false, shown: 5, ms: 300 },
+      { kind: "absent", rank: null, pageRank: null, top: 0.7, close: false, shown: 5, ms: 400 },
     ]);
     expect(s).toMatchObject({ queries: 3, absent: 1, hit1: 1 / 3, hit3: 1 / 3, hit5: 2 / 3, page5: 1 / 3, absentShown: 1 });
+    expect(s).toMatchObject({ absentMarked: 1, answeredMarked: 1 / 3 });
     expect(s.mrr).toBeCloseTo((1 + 1 / 4) / 3);
     expect(s.p50).toBe(300);
     expect(s.p95).toBe(400);

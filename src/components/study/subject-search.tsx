@@ -2,10 +2,10 @@ import { useMemo, useState } from "react";
 import { ChevronRight, Search, Sparkles, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { FileRow, SearchHitRow } from "@/components/study/file-row";
-import { SearchGaps } from "@/components/study/search-gaps";
+import { NotClose, SearchGaps } from "@/components/study/search-gaps";
 import { ScopeChips } from "@/components/study/search-scope";
 import { useStudyDeletions } from "@/hooks/useStudyDeletions";
-import { useStudySearch } from "@/hooks/useStudySearch";
+import { searchError, useStudySearch } from "@/hooks/useStudySearch";
 import { inScope, type SearchScope } from "@/lib/searchScope";
 import { searchFiles, type StudyFile } from "@/lib/studyFiles";
 
@@ -27,7 +27,7 @@ export function SubjectSearch({ files, name }: { files: StudyFile[]; name: strin
 
   const byName = useMemo(() => (searching ? searchFiles(files, trimmed, 20) : []), [files, trimmed, searching]);
   const scoped = useMemo(() => files.filter((f) => inScope(f, scope)), [files, scope]);
-  const { hits, grouped } = useStudySearch(deepActive ? deep : null, files, scoped);
+  const { hits, grouped, close } = useStudySearch(deepActive ? deep : null, files, scoped);
 
   return (
     <section className="space-y-2">
@@ -81,9 +81,8 @@ export function SubjectSearch({ files, name }: { files: StudyFile[]; name: strin
           </p>
           <ScopeChips files={files} scope={scope} onChange={setScope} />
           {hits.isLoading && <p className="px-4 py-6 text-center text-sm font-medium text-muted">Searching…</p>}
-          {hits.isError && (
-            <p className="px-4 py-6 text-center text-sm font-medium text-muted">Couldn't search inside right now. Try again.</p>
-          )}
+          {hits.isError && <p className="px-4 py-6 text-center text-sm font-medium text-muted">{searchError(hits.error)}</p>}
+          {grouped.length > 0 && !close && <NotClose />}
           {grouped.map((g) => (
             <SearchHitRow key={g.file.key} file={g.file} hits={g.hits} query={deep!} />
           ))}

@@ -622,7 +622,12 @@ function mockStudySearch(req, res, state) {
     state.searches.push({ query: body.query, ...(scope ? { keys: body.keys } : {}) });
     const results = studyFiles
       .filter((f) => indexed.has(f.key) && (!scope || scope.has(f.key)) && words.some((w) => f.path.toLowerCase().includes(w)))
-      .map((f) => ({ file_key: f.key, chunk_index: 0, page: 1, content: `From ${path.basename(f.path)}: ${words.join(" ")}.`, similarity: 0.8 }));
+      // Closer the more of the query's words the name holds: every word, 0.9; one of three, below CLOSE_MATCH.
+      .map((f) => {
+        const held = words.filter((w) => f.path.toLowerCase().includes(w)).length;
+        return { file_key: f.key, chunk_index: 0, page: 1, content: `From ${path.basename(f.path)}: ${words.join(" ")}.`, similarity: 0.8 + (0.1 * held) / words.length };
+      })
+      .sort((a, b) => b.similarity - a.similarity);
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ results }));
   });

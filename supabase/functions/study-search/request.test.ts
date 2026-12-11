@@ -13,6 +13,12 @@ describe("readSearchRequest", () => {
     });
   });
 
+  it("cuts a long query to 500 characters", async () => {
+    const r = await readSearchRequest(post(JSON.stringify({ query: "deadlock ".repeat(200), device_id: "1111" })));
+    expect(r).toMatchObject({ query: expect.any(String) });
+    expect((r as { query: string }).query).toHaveLength(500);
+  });
+
   it("clamps the result count", async () => {
     const r = await readSearchRequest(post(JSON.stringify({ query: "x", device_id: "1111", limit: 999 })));
     expect(r).toMatchObject({ limit: 30 });

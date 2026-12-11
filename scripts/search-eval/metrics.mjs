@@ -80,7 +80,8 @@ export function bestBar(answered, absent) {
 /**
  * The numbers EVAL.md records for one split: for answerable queries, the share answered by the
  * first file, the first 3 and the first 5, the share opening at a labelled page within 5, and the
- * mean reciprocal rank; for absent ones, how often anything is shown; latency at the median and
+ * mean reciprocal rank; for absent ones, how often anything is shown; how often each kind is
+ * marked as not close (`close`: the best passage reaches CLOSE_MATCH); latency at the median and
  * 95th percentile.
  */
 export function summarize(results) {
@@ -97,6 +98,9 @@ export function summarize(results) {
     page5: within(5, "pageRank"),
     mrr: share(answerable.reduce((sum, r) => sum + (r.rank ? 1 / r.rank : 0), 0), answerable.length),
     absentShown: share(absent.filter((r) => r.shown > 0).length, absent.length),
+    // The app marks results whose best passage is under CLOSE_MATCH as not close.
+    absentMarked: share(absent.filter((r) => r.shown === 0 || !r.close).length, absent.length),
+    answeredMarked: share(answerable.filter((r) => !r.close).length, answerable.length),
     bar: bestBar(answerable.map((r) => r.top), absent.map((r) => r.top)),
     p50: quantile(ms, 0.5),
     p95: quantile(ms, 0.95),
