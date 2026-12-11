@@ -8,8 +8,13 @@ test.describe("on a Mac", () => {
   test("an icon button names itself with its shortcut, and the tip glides to the next one", async ({ signedIn: page }) => {
     await page.goto("/desk");
     const tip = page.locator(".glide-tip");
-    await page.getByRole("link", { name: "Next day" }).hover();
-    await expect(tip).toHaveAttribute("data-open", "true");
+    // Under load the Desk can still scroll its day strip or re-render after the first hover,
+    // which closes the tip under a pointer that never moves again. A person's next move reopens it.
+    await expect(async () => {
+      await page.mouse.move(5, 5);
+      await page.getByRole("link", { name: "Next day" }).hover();
+      await expect(tip).toHaveAttribute("data-open", "true", { timeout: 1000 });
+    }).toPass();
     await expect(tip).toHaveText("Next day→");
     await expect(tip.locator("kbd")).toHaveText("→");
     await expect(tip).toHaveAttribute("data-glide", "false");
