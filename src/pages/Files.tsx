@@ -115,7 +115,7 @@ function FilesInner() {
 
   // Deleting (migration 032): shared with a subject's overview.
   const qc = useQueryClient();
-  const { deletions, pendingByPath, available: canDelete, askDelete, askDeleteFolder } = useStudyDeletions();
+  const { deletions, pendingByPath, available: canDelete, askDelete, askDeleteFolder, deleteWithUndo } = useStudyDeletions();
   const kept = useMemo(
     () => (deletions.data ?? []).filter((d) => d.status === "skipped" && files.some((f) => f.path === d.path)),
     [deletions.data, files]
@@ -538,6 +538,7 @@ function FilesInner() {
             {...syllabusLabel(f)}
             note={syllabusLabel(f).note ?? notes.get(f.path)}
             onDelete={canDelete ? () => askDelete(f) : undefined}
+            onDeleteNow={canDelete ? () => deleteWithUndo(f) : undefined}
             swipeToDelete
           />
         ))}

@@ -376,9 +376,10 @@ function PastTopics({ topics, showUnit, code }: { topics: SubjectTopics; showUni
  */
 function FilesSection({ files, course, name }: { files: StudyFile[]; course: CourseUnits | null; name: string }) {
   // Same deletes as the Study page's folders: swipe a row right.
-  const { available: canDelete, askDelete } = useStudyDeletions();
+  const { available: canDelete, askDelete, deleteWithUndo } = useStudyDeletions();
   const rowProps = (f: StudyFile) => ({
     onDelete: canDelete ? () => askDelete(f) : undefined,
+    onDeleteNow: canDelete ? () => deleteWithUndo(f) : undefined,
     swipeToDelete: true,
   });
   const [open, setOpen] = useState<string | null>(null);
@@ -395,7 +396,7 @@ function FilesSection({ files, course, name }: { files: StudyFile[]; course: Cou
     <section className="space-y-2">
       <p className="flex items-baseline justify-between gap-3 px-1">
         <span className="text-[11px] font-bold uppercase tracking-widest text-muted">Files</span>
-        {canDelete && files.length > 0 && <span className="text-[11px] font-medium text-muted">swipe a file right to delete</span>}
+        {files.length > 0 && <span className="text-[11px] font-medium text-muted">hold a file for its menu</span>}
       </p>
       {files.length > 0 && <SubjectSearch files={files} name={name} />}
       {files.length > 0 && <CoursePin files={files} />}

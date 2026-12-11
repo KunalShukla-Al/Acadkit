@@ -308,7 +308,7 @@ const SEED = {
  * inbox and the switch status (scripts/lib/semester.mjs).
  */
 const states = new Map();
-// `asks`: each pull to sync's request for the Mac (migration 070), read back through /__asks.
+// `asks`: each request for the Mac (pull to sync, 070; open on the Mac, 071), read back through /__asks.
 const freshState = () => ({ db: structuredClone(SEED), stored: new Map(), asks: [] });
 const stateKey = (req) => String(req.headers["x-mock-db"] ?? "");
 function stateOf(req) {
@@ -320,6 +320,8 @@ let seq = 1000;
 
 /** Columns the real tables fill in on insert, where the app reads them back. */
 const COLUMN_DEFAULTS = {
+  // Migration 032.
+  study_file_deletions: () => ({ status: "pending", note: null, created_at: new Date().toISOString(), done_at: null }),
   // Migration 033.
   study_uploads: () => ({ status: "pending", note: null, created_at: new Date().toISOString(), done_at: null }),
 };
@@ -551,12 +553,14 @@ const server = createServer((req, res) => {
   // ---- storage (study files) ---- Serves the real study folder from this Mac, so /files previews with real names and sizes.
   if (u.pathname.startsWith("/storage/v1/")) return mockStorage(req, res, u, state);
 
-  // ---- pull to sync ---- The Mac isn't here: the request is only recorded, for the specs.
-  if (req.method === "POST" && u.pathname === "/rest/v1/rpc/ask_mac_to_sync") {
+  // ---- requests for the Mac ---- The Mac isn't here: each is only recorded, for the specs.
+  const ask = /^\/rest\/v1\/rpc\/ask_mac_to_(sync|open)$/.exec(u.pathname);
+  if (req.method === "POST" && ask) {
     let raw = "";
     req.on("data", (c) => (raw += c));
     return req.on("end", () => {
-      state.asks.push(JSON.parse(raw || "{}").pin ?? null);
+      const { pin = null, path } = JSON.parse(raw || "{}");
+      state.asks.push({ kind: ask[1], pin, ...(path ? { path } : {}) });
       res.writeHead(204).end();
     });
   }

@@ -17,7 +17,7 @@ const MIN_DEEP = 3;
  */
 export function SubjectSearch({ files, name }: { files: StudyFile[]; name: string }) {
   const pin = usePin();
-  const { available: canDelete, askDelete } = useStudyDeletions();
+  const { available: canDelete, askDelete, deleteWithUndo } = useStudyDeletions();
   const [query, setQuery] = useState("");
   const [deep, setDeep] = useState<string | null>(null);
   const trimmed = query.trim();
@@ -109,6 +109,7 @@ export function SubjectSearch({ files, name }: { files: StudyFile[]; name: strin
               file={f}
               showFolder
               onDelete={canDelete ? () => askDelete(f) : undefined}
+              onDeleteNow={canDelete ? () => deleteWithUndo(f) : undefined}
               swipeToDelete
             />
           ))}

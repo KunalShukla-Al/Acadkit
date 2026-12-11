@@ -28,7 +28,7 @@ test("pulling down at the top of Study asks the Mac to sync now", async ({ signe
   await letGo(page);
 
   await expect(page.getByRole("status").getByText("Asking your Mac to sync…")).toBeVisible();
-  await expect.poll(() => macAsks(request)).toEqual(["1234"]);
+  await expect.poll(() => macAsks(request)).toEqual([{ kind: "sync", pin: "1234" }]);
 });
 
 test("a short pull doesn't ask", async ({ signedIn: page, request }) => {

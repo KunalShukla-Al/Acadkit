@@ -1043,6 +1043,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      ask_mac_to_open: { Args: { path: string; pin: string }; Returns: undefined };
       ask_mac_to_sync: { Args: { pin: string }; Returns: undefined };
       feed_use: {
         Args: { p_limit?: number; p_token: string };

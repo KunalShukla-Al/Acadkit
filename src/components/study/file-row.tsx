@@ -1,8 +1,11 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, useMotionValue, useTransform } from "motion/react";
 import { viewerHref } from "@/lib/viewer";
+import { FileMenu } from "@/components/study/file-menu";
 import { PinMark } from "@/components/study/pin-button";
+import { useLongPress } from "@/hooks/useLongPress";
+import { confirmTap } from "@/lib/haptics";
 import { usePrefetchFile } from "@/hooks/usePrefetchFile";
 import { useViewerLinkState } from "@/hooks/useViewerLink";
 import {
@@ -44,11 +47,15 @@ const ICONS: Record<string, LucideIcon> = {
   html: FileCode,
 };
 
-/** One file. With `onDelete`, a trash button sits beside it (or a swipe deletes it). */
+/**
+ * One file. Held, or right-clicked, it opens its menu (FileMenu): keep offline, open on the Mac,
+ * share, delete with Undo. With `swipeToDelete`, a swipe right asks to delete it too.
+ */
 export function FileRow({
   file,
   showFolder,
   onDelete,
+  onDeleteNow,
   course,
   title,
   note,
@@ -56,7 +63,10 @@ export function FileRow({
 }: {
   file: StudyFile;
   showFolder: boolean;
+  /** Ask, then delete: the swipe. */
   onDelete?: () => void;
+  /** Delete at once, with Undo: the menu's Delete. */
+  onDeleteNow?: () => void;
   /** A course code: a button beside the file opens that course's page (a syllabus filed away from its subject). */
   course?: string | null;
   /** Shown instead of the file name - a syllabus reads as its course's name. */
@@ -68,6 +78,13 @@ export function FileRow({
 }) {
   const prefetch = usePrefetchFile();
   const viewerState = useViewerLinkState();
+  // The menu mounts on its first opening and stays, so it can close with its animation.
+  const [menu, setMenu] = useState<boolean | null>(null);
+  const openMenu = () => {
+    confirmTap(10);
+    setMenu(true);
+  };
+  const hold = useLongPress(openMenu);
   const Icon = ICONS[extOf(file.path)] ?? File;
   const folder = file.path.includes("/") ? file.path.slice(0, file.path.lastIndexOf("/")) : "";
   const body = (
@@ -95,7 +112,15 @@ export function FileRow({
   // Opens in the app's viewer. Not natively draggable: a browser's own
   // link drag would swallow the swipe.
   const main = (
-    <Link to={viewerHref(file.path)} state={viewerState} draggable={false} {...prefetch(file)} className={row}>
+    <Link
+      to={viewerHref(file.path)}
+      state={viewerState}
+      draggable={false}
+      {...prefetch(file)}
+      {...hold}
+      // iOS's own preview and text selection would take the hold.
+      className={`${row} select-none [-webkit-touch-callout:none]`}
+    >
       {body}
     </Link>
   );
@@ -114,17 +139,11 @@ export function FileRow({
           <GraduationCap className="h-4 w-4" />
         </Link>
       )}
-      {onDelete && !swipe && (
-        <button
-          type="button"
-          onClick={onDelete}
-          className={`${side} hover:text-bad-deep`}
-          aria-label={`Delete ${baseName(file.path)}`}
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
-      )}
-      {!onDelete && <span className="w-2" />}
+      <span className="w-2" />
+      <button type="button" onClick={openMenu} aria-haspopup="dialog" className="sr-only">
+        More for {baseName(file.path)}
+      </button>
+      {menu !== null && <FileMenu file={file} open={menu} onOpenChange={setMenu} onDelete={onDeleteNow} />}
     </div>
   );
   if (!swipe) return content;

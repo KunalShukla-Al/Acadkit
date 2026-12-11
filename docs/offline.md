@@ -43,7 +43,8 @@ never push pins out.
 - **Subject page.** One line under the course's search: keep the course offline, then how many
   of its files are ready. It says "All N files kept offline" only when every one is. With any
   failure it says how many failed, and its sheet lists each file's result, with Try again.
-- **File rows.** A small mark beside the size for a pinned file.
+- **File rows.** A small mark beside the size for a pinned file. Holding a row (or right-clicking
+  it) opens its menu, whose first action keeps it offline or takes it off.
 - **Study's offline meter.** Under the storage meter while there are pins: how much of the 500 MB
   they take, and how many files. Tapped, it lists every pinned file with a Remove button, and
   Remove all.

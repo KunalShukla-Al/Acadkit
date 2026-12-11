@@ -18,6 +18,7 @@ import { parseEnv } from "node:util";
 import { studyRoots } from "../lib/roots.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { heard, listen } from "./link.mjs";
+import { openFromPhone } from "./open.mjs";
 
 export const QUIET_MS = 10_000;
 export const EVERY_MS = 180_000;
@@ -164,12 +165,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   };
 
   // The phone's requests, heard over Realtime as they are made, and the Mac's state for it (link.mjs).
-  let env = {};
-  try {
-    env = parseEnv(readFileSync(envFile, "utf8"));
-  } catch {
-    /* no .env.local: the 3-minute tick alone */
-  }
+  const readEnv = () => {
+    try {
+      return parseEnv(readFileSync(envFile, "utf8"));
+    } catch {
+      return {}; // no .env.local: the 3-minute tick alone
+    }
+  };
+  const env = readEnv();
   let link = null;
 
   let activeChild = null;
@@ -229,6 +232,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 
   if (env.VITE_SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY && /^\d{4}$/.test(env.STUDY_PIN ?? "")) {
     const supabase = createClient(env.VITE_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
-    link = listen({ supabase, pin: env.STUDY_PIN, log, onRequest: (payload) => (log(heard(payload)), void sync.request().catch(() => {})) });
+    link = listen({
+      supabase,
+      pin: env.STUDY_PIN,
+      log,
+      onRequest: (payload) => {
+        log(heard(payload));
+        // Open on the Mac needs no sync: the folder as it is now, read fresh for STUDY_DIR.
+        if (payload.kind === "open") return openFromPhone(payload.path, readEnv(), { log });
+        void sync.request().catch(() => {});
+      },
+    });
   }
 }

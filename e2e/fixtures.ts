@@ -29,8 +29,8 @@ export async function serverRows<T = Record<string, unknown>>(
   return res.json();
 }
 
-/** The PINs pull to sync has asked the Mac about so far (the mock records them). */
-export async function macAsks(request: APIRequestContext): Promise<string[]> {
+/** What the app has asked of the Mac so far: pull to sync, open on the Mac (the mock records them). */
+export async function macAsks(request: APIRequestContext): Promise<{ kind: "sync" | "open"; pin: string; path?: string }[]> {
   const res = await request.get(`${MOCK_ORIGIN}/__asks`);
   expect(res.ok()).toBeTruthy();
   return res.json();

@@ -30,6 +30,14 @@ The line under the pull follows the Mac's presence: asking, syncing, up to date,
 Mac doesn't start within 20 seconds, the line says it hasn't answered. Once the tick ends, Study
 fetches its files again.
 
+## Open on the Mac
+
+A file's long-press menu has Open on your Mac. The app calls `ask_mac_to_open` (migration 071),
+which checks the PIN and the path (relative, no `..`, no backslashes) and sends one `open` request
+with the path. The Mac opens it as a double-click in the Finder would (`scripts/mac/open.mjs`),
+after the same checks a delete gets: inside the study folder, links included. It needs no sync,
+and an asleep Mac misses it; the phone says so.
+
 ## Awake, syncing, asleep
 
 On the same channel the Mac keeps a presence, "awake", or "syncing" while a tick runs. When the

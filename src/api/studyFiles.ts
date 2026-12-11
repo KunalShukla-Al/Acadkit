@@ -217,6 +217,12 @@ export async function askMacToSync(pin: string): Promise<void> {
   if (error) throw error;
 }
 
+/** Ask the Mac to open `path` from the study folder, as a double-click would (ask_mac_to_open, migration 071). */
+export async function askMacToOpen(pin: string, path: string): Promise<void> {
+  const { error } = await supabase.rpc("ask_mac_to_open", { pin, path });
+  if (error) throw error;
+}
+
 /** When the Mac last ran each job (scripts/lib/jobs.mjs), or null before it has said. */
 export async function fetchMacJobs(pin: string): Promise<import("@/lib/macJobs").MacJobsData | null> {
   return storedJson(`${pin}/jobs.json`);
