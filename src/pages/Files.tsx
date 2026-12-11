@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { BookOpen, Check, ChevronLeft, ChevronRight, CircleAlert, CloudOff, FileX, Folder, FolderSync, Info, Loader2, RotateCcw, Search, Sparkles, Upload, X } from "lucide-react";
 import { FileRow, SearchHitRow, SwipeToDelete } from "@/components/study/file-row";
+import { SearchGaps } from "@/components/study/search-gaps";
 import { StorageMeter } from "@/components/study/storage-meter";
 import { OfflineMeter } from "@/components/study/offline-meter";
 import { MacLine } from "@/components/mac-line";
@@ -433,12 +434,10 @@ function FilesInner() {
           </p>
           {hits.isLoading && <p className="px-4 py-6 text-center text-sm font-medium text-muted">Searching…</p>}
           {hits.isError && <p className="px-4 py-6 text-center text-sm font-medium text-muted">{deepError(hits.error)}</p>}
-          {hits.data && grouped.length === 0 && (
-            <p className="px-4 py-6 text-center text-sm font-medium text-muted">Nothing inside your files matches that.</p>
-          )}
           {grouped.map((g) => (
             <SearchHitRow key={g.file.key} file={g.file} hits={g.hits} query={deep!} />
           ))}
+          {hits.data && <SearchGaps files={files} empty={grouped.length === 0} />}
         </section>
       )}
 

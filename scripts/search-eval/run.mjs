@@ -57,6 +57,13 @@ const keyOf = new Map(files.map((f) => [f.path, f.key]));
 const missing = queries.flatMap((q) => q.relevant.filter((l) => !keyOf.has(l.path)).map((l) => `${q.id}: ${l.path}`));
 if (missing.length) throw new Error(`Labels name files that aren't in ${dir}:\n  ${missing.join("\n  ")}`);
 
+// A labelled file without passages is a miss no ranking can fix: named, so it reads as coverage.
+const { data: firsts, error } = await db.from("study_chunks").select("file_key").eq("device_id", PIN).eq("chunk_index", 0);
+if (error) throw new Error(error.message);
+const searchable = new Set(firsts.map((r) => r.file_key));
+const unread = [...new Set(queries.flatMap((q) => q.relevant.map((l) => l.path)))].filter((p) => !searchable.has(keyOf.get(p)));
+if (unread.length) console.log(`Labelled files search can't read (${unread.length}):\n  ${unread.join("\n  ")}`);
+
 await embedTexts(["warm up"]);
 const results = [];
 for (const q of queries) {

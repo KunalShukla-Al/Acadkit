@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Search, Sparkles, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { FileRow, SearchHitRow } from "@/components/study/file-row";
+import { SearchGaps } from "@/components/study/search-gaps";
 import { usePin } from "@/hooks/useData";
 import { useStudyDeletions } from "@/hooks/useStudyDeletions";
 import { searchStudyFiles } from "@/api/studyFiles";
@@ -92,12 +93,10 @@ export function SubjectSearch({ files, name }: { files: StudyFile[]; name: strin
           {hits.isError && (
             <p className="px-4 py-6 text-center text-sm font-medium text-muted">Couldn't search inside right now. Try again.</p>
           )}
-          {hits.data && grouped.length === 0 && (
-            <p className="px-4 py-6 text-center text-sm font-medium text-muted">Nothing inside {name}'s files matches that.</p>
-          )}
           {grouped.map((g) => (
             <SearchHitRow key={g.file.key} file={g.file} hits={g.hits} query={deep!} />
           ))}
+          {hits.data && <SearchGaps files={files} empty={grouped.length === 0} />}
         </section>
       )}
 

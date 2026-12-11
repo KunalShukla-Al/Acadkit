@@ -1,5 +1,6 @@
 /** Keep the search index (study_chunks, migration 030) in step with the study folder. */
 import { chunkPages, titleFor } from "./chunk.mjs";
+import { coverageReport } from "./coverage.mjs";
 import { embedTexts } from "./embed.mjs";
 import { extractText, extractable } from "./text.mjs";
 
@@ -59,6 +60,9 @@ export async function indexStudyFolder({ supabase, pin, files, reindex = false, 
   const noText = [];
   /** Files the database refused (bad data in one file), named and skipped rather than ending the run. */
   const rejected = [];
+  const added = new Set();
+  const noTextKeys = new Set();
+  const refusedKeys = new Set();
   let passages = 0;
   let done = 0;
   const queue = [...todo];
@@ -68,6 +72,7 @@ export async function indexStudyFolder({ supabase, pin, files, reindex = false, 
     if (chunks.length === 0) {
       done++;
       noText.push(f.path);
+      noTextKeys.add(f.key);
       return;
     }
     // Inside its own folder: "SRM_Sem4/Artificial_Intelligence/…" is titled by its subject, not "SRM Sem4".
@@ -98,10 +103,12 @@ export async function indexStudyFolder({ supabase, pin, files, reindex = false, 
       if (!String(err?.code ?? "").startsWith("22")) throw err;
       done++;
       rejected.push(`${f.path} (${err.message})`);
+      refusedKeys.add(f.key);
       log(`  ✗ ${done}/${todo.length} ${f.path} — skipped: ${err.message}`);
       return;
     }
     passages += rows.length;
+    added.add(f.key);
     done++;
     const scanned = ocr.some(Boolean) ? " (OCR)" : "";
     log(`  ✓ ${done}/${todo.length} ${f.path} — ${rows.length} passages${scanned}`);
@@ -120,5 +127,7 @@ export async function indexStudyFolder({ supabase, pin, files, reindex = false, 
   if (noText.length) log(`  No readable text in ${noText.length} file(s): ${noText.slice(0, 5).join(", ")}${noText.length > 5 ? "…" : ""}`);
   if (rejected.length) log(`  Skipped ${rejected.length} file(s) the database refused: ${rejected.join("; ")}`);
   log(`Search index: ${passages} passages added from ${todo.length - noText.length - rejected.length} files, ${gone.length} files dropped.`);
-  return { indexed: todo.length - noText.length - rejected.length, passages, dropped: gone.length, noText, rejected };
+  const now = new Set([...indexed, ...added].filter((k) => !refusedKeys.has(k) && byKey.has(k)));
+  const coverage = coverageReport(files, { indexed: now, noText: noTextKeys, refused: refusedKeys });
+  return { indexed: todo.length - noText.length - rejected.length, passages, dropped: gone.length, noText, rejected, coverage };
 }

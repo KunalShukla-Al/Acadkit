@@ -11,6 +11,7 @@ import { checkProjects } from "../lib/weekly.mjs";
 import { checkRunup, splitRunup } from "../lib/runup.mjs";
 import { checkDesk, splitDesk } from "../lib/desk.mjs";
 import { STORAGE_LIMIT, UPLOAD_CAP } from "../lib/storage.mjs";
+import { extractable } from "../study-index/text.mjs";
 
 const PORT = 54321;
 const PIN = "1234";
@@ -309,7 +310,9 @@ const SEED = {
  */
 const states = new Map();
 // `asks`: each request for the Mac (pull to sync, 070; open on the Mac, 071), read back through /__asks.
-const freshState = () => ({ db: structuredClone(SEED), stored: new Map(), asks: [] });
+// `unread`: fixture paths the search index can't read, set through /__search-index: `noText`
+// for a scan with nothing legible, `later` for a file added since the index last ran.
+const freshState = () => ({ db: structuredClone(SEED), stored: new Map(), asks: [], unread: { noText: [], later: [] } });
 const stateKey = (req) => String(req.headers["x-mock-db"] ?? "");
 function stateOf(req) {
   if (!states.has(stateKey(req))) states.set(stateKey(req), freshState());
@@ -402,7 +405,8 @@ const studyFiles = (() => {
 })();
 const studyByKey = new Map(studyFiles.map((f) => [f.key, f]));
 
-function mockStorage(req, res, u, { stored }) {
+function mockStorage(req, res, u, state) {
+  const { stored } = state;
   const json = (code, body) => res.writeHead(code, { "content-type": "application/json" }).end(JSON.stringify(body));
   const p = decodeURIComponent(u.pathname.replace(/^\/storage\/v1/, ""));
   if (req.method === "POST" && p === "/object/sign/study-files") {
@@ -493,6 +497,7 @@ function mockStorage(req, res, u, { stored }) {
     const used = studyFiles.reduce((n, f) => n + f.size, 0);
     return json(200, { version: 1, used, limit: STORAGE_LIMIT, cap: UPLOAD_CAP, refused: [], at: Date.now() });
   }
+  if (m[1] === "1234/search-index.json") return json(200, searchIndex(state));
   if (m[1] === "1234/units.json") {
     // The syllabi as units. Notes are matched by the unit tag alone (the
     // real sync matches by meaning), so the "no notes" gaps still show.
@@ -568,19 +573,49 @@ const server = createServer((req, res) => {
     res.writeHead(200, { "content-type": "application/json" });
     return res.end(JSON.stringify(state.asks));
   }
+  if (req.method === "POST" && u.pathname === "/__search-index") {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    return req.on("end", () => {
+      state.unread = { noText: [], later: [], ...JSON.parse(raw || "{}") };
+      res.writeHead(204).end();
+    });
+  }
 
   // ---- study search ---- Without its model: word overlap stands in for meaning.
-  if (u.pathname === "/functions/v1/study-search") return mockStudySearch(req, res);
+  if (u.pathname === "/functions/v1/study-search") return mockStudySearch(req, res, state);
 
   handleRest(req, res, u, state);
 });
 
-/** Study search without gte-small: no passages (study_chunks is empty). */
-function mockStudySearch(req, res) {
-  req.resume();
+/**
+ * The search index over the fixture (scripts/study-index/coverage.mjs): every file search can
+ * read is indexed, but for the ones a spec has marked unread.
+ */
+function searchIndex(state) {
+  const unread = new Set([...state.unread.noText, ...state.unread.later]);
+  const indexed = [];
+  const gaps = [];
+  for (const f of studyFiles) {
+    if (!extractable(f.path.split(".").pop().toLowerCase())) gaps.push({ key: f.key, why: "format" });
+    else if (state.unread.noText.includes(f.path)) gaps.push({ key: f.key, why: "no-text" });
+    else if (!unread.has(f.path)) indexed.push(f.key);
+  }
+  return { version: 1, at: Date.now(), indexed, gaps };
+}
+
+/** Study search without gte-small: an indexed file whose name shares a word with the query, as one passage on page 1. */
+function mockStudySearch(req, res, state) {
+  let raw = "";
+  req.on("data", (c) => (raw += c));
   req.on("end", () => {
+    const words = String(JSON.parse(raw || "{}").query ?? "").toLowerCase().match(/[a-z0-9]{3,}/g) ?? [];
+    const indexed = new Set(searchIndex(state).indexed);
+    const results = studyFiles
+      .filter((f) => indexed.has(f.key) && words.some((w) => f.path.toLowerCase().includes(w)))
+      .map((f) => ({ file_key: f.key, chunk_index: 0, page: 1, content: `From ${path.basename(f.path)}: ${words.join(" ")}.`, similarity: 0.8 }));
     res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ results: [] }));
+    res.end(JSON.stringify({ results }));
   });
 }
 

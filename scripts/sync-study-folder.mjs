@@ -707,6 +707,16 @@ if (!noIndex) {
   try {
     const result = await indexStudyFolder({ supabase, pin, files, reindex });
     indexChanged = !result || result.indexed > 0 || result.dropped > 0;
+    // What search can read, for the app to name what it can't (scripts/study-index/coverage.mjs).
+    if (result) {
+      const { error } = await bucket.upload(`${pin}/search-index.json`, JSON.stringify(result.coverage), {
+        contentType: "application/json",
+        upsert: true,
+        cacheControl: "0",
+      });
+      if (error) console.error(`Search coverage: not uploaded — ${error.message}`);
+      else console.log(`Search coverage: ${result.coverage.indexed.length} files searchable, ${result.coverage.gaps.length} not.`);
+    }
   } catch (err) {
     console.error(`Search index: stopped — ${err.message}. The files synced; run again to finish indexing.`);
   }

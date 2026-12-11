@@ -116,6 +116,11 @@ export async function fetchStudyStorage(pin: string): Promise<StorageData | null
   return storedJson<StorageData>(`${pin}/storage.json`);
 }
 
+/** What search can read, from the last index run (scripts/study-index/coverage.mjs), or null before one has run. */
+export async function fetchSearchIndex(pin: string): Promise<import("@/lib/searchCoverage").SearchIndexReport | null> {
+  return storedJson(`${pin}/search-index.json`);
+}
+
 /** The run-up's index (scripts/lib/runup.mjs), or the whole plan from a sync before the split; null before any sync has sent one. */
 export async function fetchRunup(pin: string): Promise<import("@/lib/runup").RunupIndex | import("@/lib/runup").RunupFileV1 | null> {
   return storedJson(`${pin}/runup.json`);

@@ -10,6 +10,22 @@ query is embedded with gte-small, and the nearest passages come back grouped by 
 | Embedding a query, finding passages | The `study-search` edge function → `match_study_chunks` |
 | Grouping passages by file | `groupHits` (`src/lib/studyFiles.ts`) |
 
+## What search can read
+
+Each index run writes `<pin>/search-index.json` (`scripts/study-index/coverage.mjs`): the files with
+passages, and the files without and why. Under every search's results, Study says how many files
+search read, and lists the rest in a sheet, so a question with no answer in the folder reads
+differently from one whose answer sits in a file search never read.
+
+| Reason | Meaning | What helps |
+|---|---|---|
+| No readable text | The Mac found nothing to read, even with OCR | A better scan, or a typed copy |
+| Not read yet | Added since the last index run reached it | The next sync |
+| Couldn't be indexed | The database refused its passages | The sync log names the error |
+| A kind of file search can't read | A zip, a spreadsheet, a video | Nothing: open it to look |
+
+A sync before this report existed leaves Study without it. Search then says only that nothing matched.
+
 ## Measuring it
 
 `npm run search:eval` scores search on labelled queries (`eval/search-queries.tsv`) against a local

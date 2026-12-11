@@ -1,0 +1,27 @@
+import { expect, setSearchIndex, test, waitForLaunch } from "./fixtures";
+
+// e2e/study-fixture/Operating_Systems: two PDFs and a zip. The mock's search matches words in file names.
+async function search(page: import("@playwright/test").Page, query: string) {
+  await page.goto("/study?dir=Operating_Systems");
+  await waitForLaunch(page);
+  await page.getByRole("textbox", { name: "Search files" }).fill(query);
+  await page.keyboard.press("Enter");
+}
+
+test("search says how many files it read, and which it can't", async ({ signedIn: page }) => {
+  await search(page, "deadlocks");
+  await expect(page.getByRole("link", { name: /Unit 3 deadlocks/ }).last()).toBeVisible();
+  await page.getByRole("button", { name: "Searched 2 of 3 files · 1 it can't read" }).click();
+  const sheet = page.getByRole("dialog", { name: "Files search can't read" });
+  await expect(sheet.getByRole("region", { name: "A kind of file search can't read" }).getByRole("link", { name: /Lab 4 files\.zip/ })).toBeVisible();
+});
+
+test("no answer reads differently from a file search never read", async ({ signedIn: page, request }) => {
+  await setSearchIndex(request, { noText: ["Operating_Systems/Unit 3 deadlocks (6 pages).pdf"], later: ["Operating_Systems/Unit 2 scheduling notes.pdf"] });
+  await search(page, "deadlocks");
+  await expect(page.getByText("Nothing in the 0 files search reads matches that.")).toBeVisible();
+  await page.getByRole("button", { name: "Searched 0 of 3 files · 3 it can't read" }).click();
+  const sheet = page.getByRole("dialog", { name: "Files search can't read" });
+  await expect(sheet.getByRole("region", { name: "No readable text, even scanned" })).toContainText("Unit 3 deadlocks (6 pages).pdf");
+  await expect(sheet.getByRole("region", { name: "Not read yet: the next sync reads it" })).toContainText("Unit 2 scheduling notes.pdf");
+});
