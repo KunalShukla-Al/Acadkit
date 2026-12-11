@@ -5,7 +5,7 @@ import { evictionPlan } from "@/lib/fileCache";
 import {
   addPins,
   batchStatus,
-  budgetLeft,
+  roomLeft,
   clearPins,
   followManifest,
   pinnedBytes,
@@ -36,6 +36,12 @@ describe("pinning", () => {
     expect(addPins(pins, [file("b", 30 * MB), file("c", 30 * MB)], 2, 100 * MB)).toEqual({ ok: false, need: 60 * MB, left: 40 * MB });
   });
 
+  it("leaves out of the room the pins already here: the browser counted them", () => {
+    const pins: Pins = { a: { key: "1234/blobs/a", size: 60 * MB, state: "ready", at: 1 } };
+    expect(roomLeft(pins, 100 * MB)).toBe(100 * MB);
+    expect(addPins(pins, [file("b", 90 * MB)], 2, 100 * MB).ok).toBe(true);
+  });
+
   it("counts a file once, whether it's already pinned or listed twice", () => {
     const pins = (addPins({}, [file("a", 60 * MB)], 1, 100 * MB) as { pins: Pins }).pins;
     const res = addPins(pins, [file("a", 60 * MB), file("b", 40 * MB), file("b", 40 * MB)], 2, 100 * MB);
@@ -43,7 +49,7 @@ describe("pinning", () => {
     if (!res.ok) return;
     expect(res.pins.a.at).toBe(1);
     expect(pinnedBytes(res.pins)).toBe(100 * MB);
-    expect(budgetLeft(res.pins, 100 * MB)).toBe(0);
+    expect(roomLeft(res.pins, 100 * MB)).toBe(0);
   });
 });
 

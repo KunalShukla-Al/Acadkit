@@ -11,16 +11,14 @@ import { shownFile } from "@/lib/viewer";
  * - A pin follows its file's path. A new version from the Mac queues the new copy; a file that
  *   leaves the folder takes its pin with it.
  * - Pinned files are never evicted to make room. The cache's cap counts only unpinned files.
- * - Pins share PIN_BUDGET, and a pin that wouldn't fit is refused before anything downloads. The
- *   manifest's size counts until a file is here, then the size actually stored.
+ * - Pins have no cap of their own. A pin that wouldn't fit in the room the browser says this device
+ *   has left is refused before anything downloads. The manifest's size counts until a file is
+ *   here, then the size actually stored.
  * - Pins are the account's: saved with its PIN and read only for it, cleared at sign-out, and a
  *   write begun under an account that has since signed out is dropped.
  */
 
 const KEY = "acadkit:offline-pins";
-/** What pinned files may take on this device, beside the cache's own cap. */
-export const PIN_BUDGET = 500 * 1024 * 1024;
-
 /** Waiting its turn, downloading, on this device, or failed (with why). */
 export type PinState = "queued" | "downloading" | "ready" | "failed";
 
@@ -44,8 +42,11 @@ type Pinnable = Pick<StudyFile, "path" | "key" | "size" | "preview">;
 /** Bytes the pins take, or will once they're all here. */
 export const pinnedBytes = (pins: Pins) => Object.values(pins).reduce((s, p) => s + p.size, 0);
 
-/** Bytes still free for pins. */
-export const budgetLeft = (pins: Pins, budget = PIN_BUDGET) => Math.max(0, budget - pinnedBytes(pins));
+/** Bytes of pins not on this device yet: the browser hasn't counted them, though they'll need room. */
+const comingBytes = (pins: Pins) => Object.values(pins).reduce((s, p) => (p.state === "ready" ? s : s + p.size), 0);
+
+/** What's left for new pins: the room the browser reports, less what the pins on their way will take. */
+export const roomLeft = (pins: Pins, room: number) => Math.max(0, room - comingBytes(pins));
 
 /**
  * Pin `files`, all or none: a course that half fits isn't pinned by halves. Files already pinned
@@ -55,11 +56,11 @@ export function addPins(
   pins: Pins,
   files: Pinnable[],
   now = Date.now(),
-  budget = PIN_BUDGET
+  room = Infinity
 ): { ok: true; pins: Pins } | { ok: false; need: number; left: number } {
   const fresh = files.filter((f, i) => !pins[f.path] && files.findIndex((g) => g.path === f.path) === i);
   const need = fresh.reduce((s, f) => s + f.size, 0);
-  const left = budgetLeft(pins, budget);
+  const left = roomLeft(pins, room);
   if (need > left) return { ok: false, need, left };
   const next = { ...pins };
   for (const f of fresh) next[f.path] = { key: shownFile(f).key, size: f.size, state: "queued", at: now };
