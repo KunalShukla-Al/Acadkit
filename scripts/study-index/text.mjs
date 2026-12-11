@@ -12,6 +12,10 @@ const run = promisify(execFile);
 
 /** Reading one file's text, OCR of a long scan included: past this it has hung. */
 const READ_MS = 600_000;
+/** Pages of a scan read with OCR, at most: spread over the whole document (extract-text.swift). */
+export const OCR_PAGES = 400;
+/** A file that wouldn't read is tried again after this, not on every sync. */
+export const RETRY_FAILED_MS = 7 * 24 * 60 * 60_000;
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SWIFT_SOURCE = path.join(here, "extract-text.swift");
 const CACHE = path.join(homedir(), "Library", "Caches", "AcadKit");
@@ -109,34 +113,63 @@ export function needsSparseCheck(cached, ext) {
   return (cached.pages ?? []).some((p, i) => !cached.ocr?.[i] && nonSpace(p) < SPARSE_LAYER);
 }
 
+/** A file's cached reading, without reading the file: null when there's none. */
+export function cachedText(sha) {
+  try {
+    return JSON.parse(readFileSync(path.join(CACHE, "text", `${sha}.json`), "utf8"));
+  } catch {
+    return null;
+  }
+}
+
 /**
- * `{ pages: string[], ocr: boolean[] }` for a file, from cache when its
- * content hasn't changed. Pages are PDF pages or slides; other formats
- * are one page.
+ * Whether a cached reading still stands. A PDF read before sparse text layers were also OCR'd
+ * is read again, but only if it has such a page. A file that failed waits out RETRY_FAILED_MS.
  */
-export async function extractText(full, ext, sha) {
+export function reuseCached(cached, ext, now = Date.now()) {
+  if (cached.v !== EXTRACT_VERSION) return false;
+  if (cached.failed) return now - (cached.at ?? 0) < RETRY_FAILED_MS;
+  return !needsSparseCheck(cached, ext);
+}
+
+/** Why reading a file failed: `slow` past READ_MS, `unreadable` when the reader gave up on it. */
+export function failureOf(err) {
+  return err?.killed || err?.signal === "SIGTERM" ? "slow" : "unreadable";
+}
+
+/**
+ * `{ pages: string[], ocr: boolean[], skipped?: number, failed?: string }` for a file, from cache
+ * when its content hasn't changed. Pages are PDF pages or slides; other formats are one page.
+ * `skipped` counts scanned pages past the OCR budget. A file that won't read comes back with
+ * `failed` and no pages, so one bad file can't stop the rest.
+ */
+export async function extractText(full, ext, sha, now = Date.now()) {
   const cacheFile = path.join(CACHE, "text", `${sha}.json`);
   if (existsSync(cacheFile)) {
     try {
       const cached = JSON.parse(readFileSync(cacheFile, "utf8"));
-      // A PDF read before sparse text layers were also OCR'd (extract-text.swift) is read again,
-      // but only if it has such a page: everything else keeps its cached text.
-      if (cached.v === EXTRACT_VERSION && !needsSparseCheck(cached, ext)) return cached;
+      if (reuseCached(cached, ext, now)) return cached;
     } catch {
       // A corrupt cache entry is just re-read.
     }
   }
 
+  // Built outside the try: a missing compiler is this Mac's problem, not the file's.
+  const bin = NATIVE.has(ext) ? await extractor() : null;
   let result = { pages: [], ocr: [] };
-  if (NATIVE.has(ext)) {
-    const { stdout } = await run(await extractor(), [full], { maxBuffer: 256 << 20, timeout: READ_MS });
-    result = JSON.parse(stdout || '{"pages":[],"ocr":[]}');
-  } else if (ext === "pptx") {
-    const pages = await pptxSlides(full);
-    result = { pages, ocr: pages.map(() => false) };
-  } else if (PLAIN.has(ext)) {
-    const pages = await plainText(full, ext);
-    result = { pages, ocr: pages.map(() => false) };
+  try {
+    if (bin) {
+      const { stdout } = await run(bin, [full, String(OCR_PAGES)], { maxBuffer: 256 << 20, timeout: READ_MS });
+      result = JSON.parse(stdout || '{"pages":[],"ocr":[]}');
+    } else if (ext === "pptx") {
+      const pages = await pptxSlides(full);
+      result = { pages, ocr: pages.map(() => false) };
+    } else if (PLAIN.has(ext)) {
+      const pages = await plainText(full, ext);
+      result = { pages, ocr: pages.map(() => false) };
+    }
+  } catch (err) {
+    result = { pages: [], ocr: [], failed: failureOf(err), at: now };
   }
 
   mkdirSync(path.dirname(cacheFile), { recursive: true });

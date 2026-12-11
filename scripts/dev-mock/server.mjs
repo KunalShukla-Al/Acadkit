@@ -310,9 +310,10 @@ const SEED = {
  */
 const states = new Map();
 // `asks`: each request for the Mac (pull to sync, 070; open on the Mac, 071), read back through /__asks.
-// `unread`: fixture paths the search index can't read, set through /__search-index: `noText`
-// for a scan with nothing legible, `later` for a file added since the index last ran.
-const freshState = () => ({ db: structuredClone(SEED), stored: new Map(), asks: [], unread: { noText: [], later: [] } });
+// `unread`: fixture paths the search index can't read fully, set through /__search-index: `noText`
+// for a scan with nothing legible, `later` for a file added since the index last ran, `part` for a
+// long file read in part.
+const freshState = () => ({ db: structuredClone(SEED), stored: new Map(), asks: [], unread: { noText: [], later: [], part: [] } });
 const stateKey = (req) => String(req.headers["x-mock-db"] ?? "");
 function stateOf(req) {
   if (!states.has(stateKey(req))) states.set(stateKey(req), freshState());
@@ -577,7 +578,7 @@ const server = createServer((req, res) => {
     let raw = "";
     req.on("data", (c) => (raw += c));
     return req.on("end", () => {
-      state.unread = { noText: [], later: [], ...JSON.parse(raw || "{}") };
+      state.unread = { noText: [], later: [], part: [], ...JSON.parse(raw || "{}") };
       res.writeHead(204).end();
     });
   }
@@ -601,7 +602,8 @@ function searchIndex(state) {
     else if (state.unread.noText.includes(f.path)) gaps.push({ key: f.key, why: "no-text" });
     else if (!unread.has(f.path)) indexed.push(f.key);
   }
-  return { version: 1, at: Date.now(), indexed, gaps };
+  const part = studyFiles.filter((f) => state.unread.part.includes(f.path) && indexed.includes(f.key)).map((f) => f.key);
+  return { version: 1, at: Date.now(), indexed, gaps, part };
 }
 
 /** Study search without gte-small: an indexed file whose name shares a word with the query, as one passage on page 1. */

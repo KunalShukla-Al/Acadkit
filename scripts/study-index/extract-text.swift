@@ -1,6 +1,6 @@
 // Text out of a study file, using only what macOS ships with.
 //
-//   extract-text <file>   →   {"pages": ["…", …], "ocr": [false, true, …]}
+//   extract-text <file> [ocr-pages]   →   {"pages": ["…", …], "ocr": [false, true, …], "skipped": 0}
 //
 // PDFs read their text layer page by page; a page with next to no text is
 // a scan, so it is rendered and read with Vision's OCR instead. A page with
@@ -8,7 +8,10 @@
 // longer reading kept: scans saved by document sites carry a watermark in
 // their text layer, which used to pass for the page's text. Photos of
 // papers (jpg, png, heic) go straight to OCR, and Word files through
-// AppKit's own reader. Nothing here installs anything or leaves the Mac:
+// AppKit's own reader. OCR is the slow part, so a PDF reads at most
+// `ocr-pages` pages that way, spread over the whole document so its last
+// chapter is read as well as its first; `skipped` counts the scanned pages
+// left unread. Nothing here installs anything or leaves the Mac:
 // PDFKit, Vision and AppKit are part of the OS, and the Swift compiler
 // comes with the Command Line Tools.
 //
@@ -57,37 +60,38 @@ func render(_ page: PDFPage) -> CGImage? {
 
 func nonSpace(_ s: String) -> Int { s.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) }.count }
 
-func emit(_ pages: [String], _ ocr: [Bool]) {
-  let data = try! JSONSerialization.data(withJSONObject: ["pages": pages, "ocr": ocr])
+func emit(_ pages: [String], _ ocr: [Bool], skipped: Int = 0) {
+  let data = try! JSONSerialization.data(withJSONObject: ["pages": pages, "ocr": ocr, "skipped": skipped])
   FileHandle.standardOutput.write(data)
 }
 
 let args = CommandLine.arguments
-guard args.count == 2 else {
-  FileHandle.standardError.write("usage: extract-text <file>\n".data(using: .utf8)!)
+guard args.count == 2 || (args.count == 3 && Int(args[2]) != nil) else {
+  FileHandle.standardError.write("usage: extract-text <file> [ocr-pages]\n".data(using: .utf8)!)
   exit(2)
 }
+let ocrBudget = args.count == 3 ? max(0, Int(args[2])!) : Int.max
 let url = URL(fileURLWithPath: args[1])
 let ext = url.pathExtension.lowercased()
 
 switch ext {
 case "pdf":
   guard let doc = PDFDocument(url: url) else { emit([], []); exit(0) }
-  var pages: [String] = [], ocr: [Bool] = []
-  for i in 0..<doc.pageCount {
-    guard let page = doc.page(at: i) else { pages.append(""); ocr.append(false); continue }
-    let text = page.string ?? ""
-    if nonSpace(text) >= sparseLayer {
-      pages.append(text); ocr.append(false)
-    } else if let image = render(page) {
-      let read = recognise(image)
-      let useOCR = nonSpace(text) < scanThreshold || nonSpace(read) > nonSpace(text)
-      pages.append(useOCR ? read : text); ocr.append(useOCR)
-    } else {
-      pages.append(text); ocr.append(false)
+  var pages = (0..<doc.pageCount).map { doc.page(at: $0)?.string ?? "" }
+  var ocr = [Bool](repeating: false, count: pages.count)
+  // The pages worth OCR, and of those the ones within budget, evenly spaced.
+  let sparse = pages.indices.filter { doc.page(at: $0) != nil && nonSpace(pages[$0]) < sparseLayer }
+  let chosen = sparse.count <= ocrBudget ? sparse : (0..<ocrBudget).map { sparse[$0 * sparse.count / ocrBudget] }
+  for i in chosen {
+    guard let page = doc.page(at: i), let image = render(page) else { continue }
+    let text = pages[i]
+    let read = recognise(image)
+    if nonSpace(text) < scanThreshold || nonSpace(read) > nonSpace(text) {
+      pages[i] = read
+      ocr[i] = true
     }
   }
-  emit(pages, ocr)
+  emit(pages, ocr, skipped: sparse.count - chosen.count)
 case "jpg", "jpeg", "png", "heic", "tif", "tiff":
   guard let image = NSImage(contentsOf: url),
     let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil)

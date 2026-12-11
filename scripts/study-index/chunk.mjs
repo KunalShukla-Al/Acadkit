@@ -51,6 +51,24 @@ export function chunkPages(pages, { size = 900, overlap = 150, minLetters = 60 }
   return out.map((c, index) => ({ ...c, index }));
 }
 
+/** Past this, a passage is more than gte-small reads well (512 tokens). */
+const LONGEST = 1800;
+
+/**
+ * At most `max` passages, spread over the whole document. A long one gets longer passages
+ * first, then every k-th is kept, so its last chapter is searchable as well as its first.
+ * `part` says some text was left out. The same pages always give the same passages.
+ */
+export function fitPassages(pages, max) {
+  let chunks = chunkPages(pages);
+  if (chunks.length <= max) return { chunks, part: false };
+  const size = Math.min(LONGEST, Math.ceil((900 * chunks.length) / max));
+  chunks = chunkPages(pages, { size, overlap: Math.round(size / 6) });
+  if (chunks.length <= max) return { chunks, part: false };
+  const kept = Array.from({ length: max }, (_, i) => chunks[Math.floor((i * chunks.length) / max)]);
+  return { chunks: kept.map((c, index) => ({ ...c, index })), part: true };
+}
+
 /** "OS_21CSC202J/02_Notes/Unit_3_Deadlocks.pdf" → "OS 21CSC202J · Unit 3 Deadlocks". */
 export function titleFor(filePath) {
   const parts = String(filePath).split("/");

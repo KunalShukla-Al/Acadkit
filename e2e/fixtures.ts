@@ -29,8 +29,8 @@ export async function serverRows<T = Record<string, unknown>>(
   return res.json();
 }
 
-/** Mark fixture files the search index can't read: scans with no text, and files added since it ran. */
-export async function setSearchIndex(request: APIRequestContext, unread: { noText?: string[]; later?: string[] }) {
+/** Mark fixture files the search index can't read fully: scans with no text, files added since it ran, long files read in part. */
+export async function setSearchIndex(request: APIRequestContext, unread: { noText?: string[]; later?: string[]; part?: string[] }) {
   expect((await request.post(`${MOCK_ORIGIN}/__search-index`, { data: unread })).ok()).toBeTruthy();
 }
 

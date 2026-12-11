@@ -25,3 +25,12 @@ test("no answer reads differently from a file search never read", async ({ signe
   await expect(sheet.getByRole("region", { name: "No readable text, even scanned" })).toContainText("Unit 3 deadlocks (6 pages).pdf");
   await expect(sheet.getByRole("region", { name: "Not read yet: the next sync reads it" })).toContainText("Unit 2 scheduling notes.pdf");
 });
+
+test("a long file read in part is searched, and named as read in part", async ({ signedIn: page, request }) => {
+  await setSearchIndex(request, { part: ["Operating_Systems/Unit 3 deadlocks (6 pages).pdf"] });
+  await search(page, "deadlocks");
+  await expect(page.getByRole("link", { name: /Unit 3 deadlocks/ }).last()).toBeVisible();
+  await page.getByRole("button", { name: "Searched 2 of 3 files · 1 it can't read · 1 in part" }).click();
+  const sheet = page.getByRole("dialog", { name: "Files search can't read" });
+  await expect(sheet.getByRole("region", { name: "Long files read in part" })).toContainText("Unit 3 deadlocks (6 pages).pdf");
+});

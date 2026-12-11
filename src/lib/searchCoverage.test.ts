@@ -16,6 +16,12 @@ describe("searchCoverage", () => {
     ]);
   });
 
+  it("names the files it reads only in part, among those it searched", () => {
+    const { searched, part } = searchCoverage({ ...report, indexed: ["k1", "k5"], part: ["k5"] }, [file("a.pdf", "k1"), file("book.pdf", "k5")]);
+    expect(searched).toBe(2);
+    expect(part.map((f) => f.path)).toEqual(["book.pdf"]);
+  });
+
   it("counts a copy of the same content once", () => {
     expect(searchCoverage(report, [file("a.pdf", "k1"), file("copy/a.pdf", "k1")]).searched).toBe(1);
   });
