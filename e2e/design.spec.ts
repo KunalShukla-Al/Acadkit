@@ -17,7 +17,7 @@ test("the design catalog shows every primitive and every theme's tokens", async 
 
 test("Studio is a third look in Settings, kept by the account and calm in its words", async ({ signedIn: page }) => {
   await page.goto("/settings");
-  await page.getByRole("tab", { name: "Studio" }).click();
+  await page.getByRole("radio", { name: "Studio" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "studio");
   await expect(page.getByText("Warm paper, one calm teal")).toBeVisible();
   await expect.poll(async () => (await serverRows<{ theme: string }>(page.request, "settings"))[0].theme).toBe("studio");

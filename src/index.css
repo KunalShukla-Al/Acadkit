@@ -131,6 +131,12 @@
     letter-spacing: -0.03em;
   }
 
+  /* Display words that are neither a title nor a number (Settings' name and its initial). */
+  [data-theme="brutalist"] .display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
   /* Section labels: wide-tracked lowercase instead of tight uppercase. */
   [data-theme="brutalist"] .uppercase,
   [data-theme="brutalist"] .eyebrow {

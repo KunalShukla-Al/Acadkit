@@ -58,6 +58,15 @@ export function Badge({
 }
 
 /** Subject color dot. */
+/** A row's icon on a small tile of its own, so a list of settings scans by shape. */
+export function Glyph({ icon: Icon }: { icon: LucideIcon }) {
+  return (
+    <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-ink">
+      <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
+    </span>
+  );
+}
+
 export function Dot({ color, className }: { color: string; className?: string }) {
   return (
     <span

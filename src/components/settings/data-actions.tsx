@@ -27,7 +27,8 @@ async function downloadExport(pin: string): Promise<void> {
   URL.revokeObjectURL(url);
 }
 
-export function DataCard() {
+/** Export, calendar, import, clearing the schedule and reset: the body of Settings' Data row. */
+export function DataActions() {
   const { confirm } = useDialog();
   const pin = useAppStore((s) => s.pin)!;
   const qc = useQueryClient();
@@ -61,8 +62,7 @@ export function DataCard() {
   }
 
   return (
-    <section className="card space-y-2.5 p-5">
-      <p className="font-bold">Data</p>
+    <div className="space-y-2.5 px-4 pb-4">
 
       <Button
         variant="secondary"
@@ -200,6 +200,6 @@ export function DataCard() {
         {busy === "reset" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
         Reset this account
       </Button>
-    </section>
+    </div>
   );
 }
