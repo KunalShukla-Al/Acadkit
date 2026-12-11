@@ -3,6 +3,8 @@ import {
   extOf,
   formatSize,
   groupHits,
+  closeMatch,
+  CLOSE_MATCH,
   pastPaperGroups,
   baseName,
   pyqLabel,
@@ -107,6 +109,7 @@ describe("helpers", () => {
     expect(formatSize(512)).toBe("512 B");
     expect(formatSize(2048)).toBe("2 KB");
     expect(formatSize(12.2 * 1024 * 1024)).toBe("12.2 MB");
+    expect(formatSize(500 * 1024 * 1024)).toBe("500 MB");
     expect(formatSize(1024 ** 3)).toBe("1 GB");
     expect(formatSize(1.5 * 1024 ** 3)).toBe("1.5 GB");
     expect(prettyName("OS_21CSC202J")).toBe("OS 21CSC202J");
@@ -147,6 +150,16 @@ describe("groupHits", () => {
 
   it("drops passages from files no longer in the folder", () => {
     expect(groupHits([hit("p/blobs/gone.pdf", 0.99)], files)).toEqual([]);
+  });
+});
+
+describe("closeMatch", () => {
+  const hit = (similarity: number) => ({ file_key: "p/blobs/a.pdf", chunk_index: 0, page: 1, content: "text", similarity });
+
+  it("is true when any passage reaches the bar, and false for none at all", () => {
+    expect(closeMatch([hit(CLOSE_MATCH - 0.05), hit(CLOSE_MATCH)])).toBe(true);
+    expect(closeMatch([hit(CLOSE_MATCH - 0.001)])).toBe(false);
+    expect(closeMatch([])).toBe(false);
   });
 });
 

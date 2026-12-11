@@ -1,0 +1,173 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
+import { downloadStudyKey } from "@/api/studyFiles";
+import { storeFile, verifyCached } from "@/lib/fileCache";
+import { clearPins, currentPins, PIN_BUDGET } from "@/lib/offlinePins";
+import { followFiles, keepPins, pinFile, pinFiles, PIN_FAILED, retryPin, retryPins, unpinFiles } from "@/lib/pinKeeper";
+import { storePin } from "@/lib/pin";
+import type { StudyFile } from "@/lib/studyFiles";
+
+vi.mock("@/api/studyFiles", () => ({ downloadStudyKey: vi.fn() }));
+const download = vi.mocked(downloadStudyKey);
+
+/** CacheStorage, enough of it. */
+function fakeCaches() {
+  const stores = new Map<string, Map<string, Response>>();
+  return {
+    async open(name: string) {
+      if (!stores.has(name)) stores.set(name, new Map());
+      const m = stores.get(name)!;
+      return {
+        put: async (url: string, res: Response) => void m.set(url, res.clone()),
+        match: async (url: string) => m.get(url)?.clone(),
+        delete: async (url: string) => m.delete(url),
+      };
+    },
+    delete: async (name: string) => stores.delete(name),
+  };
+}
+
+const bytes = (text: string) => new Blob([text], { type: "application/pdf" });
+const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+/** A file whose key names the hash of `text`, as the sync names them. */
+const file = (path: string, text: string): StudyFile => ({ path, key: `1234/blobs/${sha(text)}.pdf`, size: text.length, mtime: 0 });
+
+const settle = async () => {
+  for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
+};
+
+beforeEach(() => {
+  vi.stubGlobal("caches", fakeCaches());
+  localStorage.clear();
+  clearPins();
+  storePin("1234");
+  download.mockReset();
+  Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("pinning one file", () => {
+  it("downloads it, and calls it ready only once the copy here checks out", async () => {
+    const notes = file("OS/u1.pdf", "unit one notes");
+    download.mockResolvedValue(bytes("unit one notes"));
+    expect(pinFile(notes)).toEqual({ ok: true });
+    expect(currentPins()["OS/u1.pdf"].state).toMatch(/queued|downloading/);
+    await settle();
+    expect(currentPins()["OS/u1.pdf"]).toMatchObject({ state: "ready", size: 14 });
+    expect(await verifyCached(notes.key)).toEqual({ ok: true, size: 14 });
+  });
+
+  it("fails a copy whose bytes aren't the ones its key names, and says so", async () => {
+    download.mockResolvedValue(bytes("something else entirely"));
+    pinFile(file("OS/u1.pdf", "unit one notes"));
+    await settle();
+    expect(currentPins()["OS/u1.pdf"]).toMatchObject({ state: "failed", error: PIN_FAILED.mismatch });
+  });
+
+  it("fails with why when the download doesn't come, and goes again on Try again", async () => {
+    download.mockRejectedValueOnce(new Error("503"));
+    pinFile(file("OS/u1.pdf", "unit one notes"));
+    await settle();
+    expect(currentPins()["OS/u1.pdf"]).toMatchObject({ state: "failed", error: PIN_FAILED.download });
+
+    download.mockResolvedValue(bytes("unit one notes"));
+    retryPin("OS/u1.pdf");
+    await settle();
+    expect(currentPins()["OS/u1.pdf"].state).toBe("ready");
+  });
+
+  it("says it's offline instead of trying, when it is", async () => {
+    Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+    pinFile(file("OS/u1.pdf", "unit one notes"));
+    await settle();
+    expect(download).not.toHaveBeenCalled();
+    expect(currentPins()["OS/u1.pdf"]).toMatchObject({ state: "failed", error: PIN_FAILED.offline });
+  });
+
+  it("needs no download for a file already here", async () => {
+    download.mockResolvedValue(bytes("unit one notes"));
+    pinFile(file("OS/u1.pdf", "unit one notes"));
+    await settle();
+    pinFile(file("OS/copy.pdf", "unit one notes"));
+    await settle();
+    expect(download).toHaveBeenCalledTimes(1);
+    expect(currentPins()["OS/copy.pdf"].state).toBe("ready");
+  });
+
+  it("refuses a file bigger than the room left, before downloading anything", () => {
+    const big = { ...file("OS/huge.pdf", "x"), size: PIN_BUDGET + 1 };
+    expect(pinFile(big)).toEqual({ ok: false, need: PIN_BUDGET + 1, left: PIN_BUDGET });
+    expect(currentPins()).toEqual({});
+    expect(download).not.toHaveBeenCalled();
+  });
+});
+
+describe("pinning a course", () => {
+  it("keeps every file, and reports the one that failed without calling the course ready", async () => {
+    const texts = ["unit one", "unit two", "unit three"];
+    const files = texts.map((t, i) => file(`OS/u${i + 1}.pdf`, t));
+    download.mockImplementation(async (key) => {
+      if (key === files[1].key) throw new Error("503");
+      return bytes(texts[files.findIndex((f) => f.key === key)]);
+    });
+    expect(pinFiles(files)).toEqual({ ok: true });
+    await settle();
+    expect(Object.values(currentPins()).map((p) => p.state)).toEqual(["ready", "failed", "ready"]);
+
+    download.mockImplementation(async (key) => bytes(texts[files.findIndex((f) => f.key === key)]));
+    retryPins(Object.keys(currentPins()));
+    await settle();
+    expect(Object.values(currentPins()).every((p) => p.state === "ready")).toBe(true);
+  });
+
+  it("pins none of a course that doesn't fit", () => {
+    const files = [file("OS/a.pdf", "a"), { ...file("OS/b.pdf", "b"), size: PIN_BUDGET }];
+    expect(pinFiles(files)).toMatchObject({ ok: false });
+    expect(currentPins()).toEqual({});
+  });
+});
+
+describe("removing pins", () => {
+  it("frees the pinned copy's bytes, and keeps files opened here and copies another pin shares", async () => {
+    const texts: Record<string, string> = {};
+    download.mockImplementation(async (key) => bytes(texts[key]));
+    const notes = file("OS/u1.pdf", "unit one notes");
+    const paper = file("OS/paper.pdf", "a past paper");
+    const twin = file("OS/again/paper.pdf", "a past paper");
+    for (const f of [notes, paper]) texts[f.key] = f.key === notes.key ? "unit one notes" : "a past paper";
+    pinFiles([notes, paper, twin]);
+    await settle();
+    // Opened, not pinned.
+    const opened = file("OS/opened.pdf", "opened once");
+    await storeFile(opened.key, bytes("opened once"));
+
+    expect(await unpinFiles(["OS/u1.pdf", "OS/paper.pdf"])).toBe(14);
+    expect(Object.keys(currentPins())).toEqual(["OS/again/paper.pdf"]);
+    expect((await verifyCached(notes.key)).ok).toBe(false);
+    expect((await verifyCached(twin.key)).ok).toBe(true);
+    expect((await verifyCached(opened.key)).ok).toBe(true);
+  });
+
+  it("frees nothing for paths that aren't pinned", async () => {
+    expect(await unpinFiles(["OS/nope.pdf"])).toBe(0);
+  });
+});
+
+describe("a new version from the Mac", () => {
+  it("queues the new copy, keeps it, and drops the old one", async () => {
+    download.mockResolvedValue(bytes("version one"));
+    const v1 = file("OS/u1.pdf", "version one");
+    pinFile(v1);
+    await settle();
+
+    const v2 = file("OS/u1.pdf", "version two");
+    download.mockResolvedValue(bytes("version two"));
+    await followFiles([v2]);
+    expect(currentPins()["OS/u1.pdf"]).toMatchObject({ key: v2.key, state: "queued" });
+    expect(await verifyCached(v1.key)).toEqual({ ok: false, why: "missing" });
+    await keepPins();
+    await settle();
+    expect(currentPins()["OS/u1.pdf"]).toMatchObject({ key: v2.key, state: "ready" });
+  });
+});

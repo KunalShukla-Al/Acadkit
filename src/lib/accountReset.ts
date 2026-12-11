@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { endAccount } from "@/lib/account";
 import { clearDeletedFiles } from "@/lib/deletedFiles";
 import { clearFileCache } from "@/lib/fileCache";
+import { clearPins } from "@/lib/offlinePins";
 import { appStore, type AsyncStore } from "@/lib/offlineStore";
 import { clearTomorrow } from "@/lib/tomorrow";
 
@@ -19,6 +20,7 @@ export function clearAccountFromDevice(qc: QueryClient, store: AsyncStore = appS
   const cancelled = qc.cancelQueries();
   qc.clear();
   clearTomorrow();
+  clearPins();
   clearDeletedFiles();
   return Promise.all([
     cancelled,

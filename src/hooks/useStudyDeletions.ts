@@ -111,5 +111,7 @@ export function useStudyDeletions() {
     available: !deletions.isError,
     askDelete,
     askDeleteFolder,
+    /** Delete at once, with Undo in the toast: the long-press menu's Delete, chosen on purpose. */
+    deleteWithUndo: (f: StudyFile) => remove([f], baseName(f.path)),
   };
 }

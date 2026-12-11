@@ -116,6 +116,11 @@ export async function fetchStudyStorage(pin: string): Promise<StorageData | null
   return storedJson<StorageData>(`${pin}/storage.json`);
 }
 
+/** What search can read, from the last index run (scripts/study-index/coverage.mjs), or null before one has run. */
+export async function fetchSearchIndex(pin: string): Promise<import("@/lib/searchCoverage").SearchIndexReport | null> {
+  return storedJson(`${pin}/search-index.json`);
+}
+
 /** The run-up's index (scripts/lib/runup.mjs), or the whole plan from a sync before the split; null before any sync has sent one. */
 export async function fetchRunup(pin: string): Promise<import("@/lib/runup").RunupIndex | import("@/lib/runup").RunupFileV1 | null> {
   return storedJson(`${pin}/runup.json`);
@@ -135,12 +140,13 @@ export async function fetchPart<T>(pin: string, name: string): Promise<T> {
 
 /**
  * Passages nearest to a query by meaning, from the study-search edge
- * function (gte-small embeddings, migration 030). It runs as you, so
- * row-level security limits it to your own files.
+ * function (gte-small embeddings, migration 030), among every file or
+ * only `keys`, the files in scope (073). It runs as you, so row-level
+ * security limits it to your own files.
  */
-export async function searchStudyFiles(pin: string, query: string): Promise<{ hits: StudyHit[] }> {
+export async function searchStudyFiles(pin: string, query: string, keys?: string[]): Promise<{ hits: StudyHit[] }> {
   const { data, error } = await supabase.functions.invoke("study-search", {
-    body: { query, device_id: pin, limit: 24 },
+    body: { query, device_id: pin, limit: 24, ...(keys ? { keys } : {}) },
   });
   if (error) throw error;
   return { hits: (data as { results?: StudyHit[] } | null)?.results ?? [] };
@@ -205,6 +211,21 @@ export async function cancelStudyDeletions(pin: string, paths: string[]): Promis
     .eq("device_id", pin)
     .in("path", paths)
     .eq("status", "pending");
+  if (error) throw error;
+}
+
+/**
+ * Ask the Mac to sync now (pull down on Study): one request on its channel, sent for a PIN this
+ * account owns (ask_mac_to_sync, migration 070). The Mac runs its tick at once, or when it wakes.
+ */
+export async function askMacToSync(pin: string): Promise<void> {
+  const { error } = await supabase.rpc("ask_mac_to_sync", { pin });
+  if (error) throw error;
+}
+
+/** Ask the Mac to open `path` from the study folder, as a double-click would (ask_mac_to_open, migration 071). */
+export async function askMacToOpen(pin: string, path: string): Promise<void> {
+  const { error } = await supabase.rpc("ask_mac_to_open", { pin, path });
   if (error) throw error;
 }
 
@@ -296,6 +317,13 @@ export async function fetchStudyBlob(file: StudyFile, key: string = file.key): P
   const { data, error } = await supabase.storage.from(BUCKET).download(key);
   if (error) throw error;
   void storeFile(key, data, epoch);
+  return data;
+}
+
+/** The bytes stored under `key`, straight from the bucket (offline pins check what they keep). */
+export async function downloadStudyKey(key: string): Promise<Blob> {
+  const { data, error } = await supabase.storage.from(BUCKET).download(key);
+  if (error) throw error;
   return data;
 }
 

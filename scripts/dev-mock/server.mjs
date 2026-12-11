@@ -11,6 +11,7 @@ import { checkProjects } from "../lib/weekly.mjs";
 import { checkRunup, splitRunup } from "../lib/runup.mjs";
 import { checkDesk, splitDesk } from "../lib/desk.mjs";
 import { STORAGE_LIMIT, UPLOAD_CAP } from "../lib/storage.mjs";
+import { extractable } from "../study-index/text.mjs";
 
 const PORT = 54321;
 const PIN = "1234";
@@ -308,7 +309,11 @@ const SEED = {
  * inbox and the switch status (scripts/lib/semester.mjs).
  */
 const states = new Map();
-const freshState = () => ({ db: structuredClone(SEED), stored: new Map() });
+// `asks`: each request for the Mac (pull to sync, 070; open on the Mac, 071), read back through /__asks.
+// `unread`: fixture paths the search index can't read fully, set through /__search-index: `noText`
+// for a scan with nothing legible, `later` for a file added since the index last ran, `part` for a
+// long file read in part.
+const freshState = () => ({ db: structuredClone(SEED), stored: new Map(), asks: [], searches: [], unread: { noText: [], later: [], part: [] } });
 const stateKey = (req) => String(req.headers["x-mock-db"] ?? "");
 function stateOf(req) {
   if (!states.has(stateKey(req))) states.set(stateKey(req), freshState());
@@ -319,6 +324,8 @@ let seq = 1000;
 
 /** Columns the real tables fill in on insert, where the app reads them back. */
 const COLUMN_DEFAULTS = {
+  // Migration 032.
+  study_file_deletions: () => ({ status: "pending", note: null, created_at: new Date().toISOString(), done_at: null }),
   // Migration 033.
   study_uploads: () => ({ status: "pending", note: null, created_at: new Date().toISOString(), done_at: null }),
 };
@@ -380,8 +387,10 @@ const studyFiles = (() => {
     }
   };
   walk("");
-  // Tagged the way the sync tags them (scripts/lib/tags.mjs), for the subject pages.
-  const subjects = subjectIndex([...new Set(out.filter((p) => p.includes("/")).map((p) => p.split("/")[0]))]);
+  // Tagged the way the sync tags them (scripts/lib/tags.mjs), for the subject pages: a folder
+  // named for a course's title ("Operating_Systems") gets that course's code, as the curriculum gives it.
+  const titles = new Map(SUBJECTS.map((s) => [s.code, s.name]));
+  const subjects = subjectIndex([...new Set(out.filter((p) => p.includes("/")).map((p) => p.split("/")[0]))], titles);
   return out.sort().map((p, i) => {
     const st = statSync(path.join(STUDY_DIR, p));
     const preview = previewFor(p, i);
@@ -397,7 +406,8 @@ const studyFiles = (() => {
 })();
 const studyByKey = new Map(studyFiles.map((f) => [f.key, f]));
 
-function mockStorage(req, res, u, { stored }) {
+function mockStorage(req, res, u, state) {
+  const { stored } = state;
   const json = (code, body) => res.writeHead(code, { "content-type": "application/json" }).end(JSON.stringify(body));
   const p = decodeURIComponent(u.pathname.replace(/^\/storage\/v1/, ""));
   if (req.method === "POST" && p === "/object/sign/study-files") {
@@ -488,6 +498,7 @@ function mockStorage(req, res, u, { stored }) {
     const used = studyFiles.reduce((n, f) => n + f.size, 0);
     return json(200, { version: 1, used, limit: STORAGE_LIMIT, cap: UPLOAD_CAP, refused: [], at: Date.now() });
   }
+  if (m[1] === "1234/search-index.json") return json(200, searchIndex(state));
   if (m[1] === "1234/units.json") {
     // The syllabi as units. Notes are matched by the unit tag alone (the
     // real sync matches by meaning), so the "no notes" gaps still show.
@@ -548,18 +559,77 @@ const server = createServer((req, res) => {
   // ---- storage (study files) ---- Serves the real study folder from this Mac, so /files previews with real names and sizes.
   if (u.pathname.startsWith("/storage/v1/")) return mockStorage(req, res, u, state);
 
+  // ---- requests for the Mac ---- The Mac isn't here: each is only recorded, for the specs.
+  const ask = /^\/rest\/v1\/rpc\/ask_mac_to_(sync|open)$/.exec(u.pathname);
+  if (req.method === "POST" && ask) {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    return req.on("end", () => {
+      const { pin = null, path } = JSON.parse(raw || "{}");
+      state.asks.push({ kind: ask[1], pin, ...(path ? { path } : {}) });
+      res.writeHead(204).end();
+    });
+  }
+  if (req.method === "GET" && u.pathname === "/__searches") {
+    res.writeHead(200, { "content-type": "application/json" });
+    return res.end(JSON.stringify(state.searches));
+  }
+  if (req.method === "GET" && u.pathname === "/__asks") {
+    res.writeHead(200, { "content-type": "application/json" });
+    return res.end(JSON.stringify(state.asks));
+  }
+  if (req.method === "POST" && u.pathname === "/__search-index") {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    return req.on("end", () => {
+      state.unread = { noText: [], later: [], part: [], ...JSON.parse(raw || "{}") };
+      res.writeHead(204).end();
+    });
+  }
+
   // ---- study search ---- Without its model: word overlap stands in for meaning.
-  if (u.pathname === "/functions/v1/study-search") return mockStudySearch(req, res);
+  if (u.pathname === "/functions/v1/study-search") return mockStudySearch(req, res, state);
 
   handleRest(req, res, u, state);
 });
 
-/** Study search without gte-small: no passages (study_chunks is empty). */
-function mockStudySearch(req, res) {
-  req.resume();
+/**
+ * The search index over the fixture (scripts/study-index/coverage.mjs): every file search can
+ * read is indexed, but for the ones a spec has marked unread.
+ */
+function searchIndex(state) {
+  const unread = new Set([...state.unread.noText, ...state.unread.later]);
+  const indexed = [];
+  const gaps = [];
+  for (const f of studyFiles) {
+    if (!extractable(f.path.split(".").pop().toLowerCase())) gaps.push({ key: f.key, why: "format" });
+    else if (state.unread.noText.includes(f.path)) gaps.push({ key: f.key, why: "no-text" });
+    else if (!unread.has(f.path)) indexed.push(f.key);
+  }
+  const part = studyFiles.filter((f) => state.unread.part.includes(f.path) && indexed.includes(f.key)).map((f) => f.key);
+  return { version: 1, at: Date.now(), indexed, gaps, part };
+}
+
+/** Study search without gte-small: an indexed file whose name shares a word with the query, as one passage on page 1. */
+function mockStudySearch(req, res, state) {
+  let raw = "";
+  req.on("data", (c) => (raw += c));
   req.on("end", () => {
+    const body = JSON.parse(raw || "{}");
+    const words = String(body.query ?? "").toLowerCase().match(/[a-z0-9]{3,}/g) ?? [];
+    const indexed = new Set(searchIndex(state).indexed);
+    const scope = Array.isArray(body.keys) ? new Set(body.keys) : null;
+    state.searches.push({ query: body.query, ...(scope ? { keys: body.keys } : {}) });
+    const results = studyFiles
+      .filter((f) => indexed.has(f.key) && (!scope || scope.has(f.key)) && words.some((w) => f.path.toLowerCase().includes(w)))
+      // Closer the more of the query's words the name holds: every word, 0.9; one of three, below CLOSE_MATCH.
+      .map((f) => {
+        const held = words.filter((w) => f.path.toLowerCase().includes(w)).length;
+        return { file_key: f.key, chunk_index: 0, page: 1, content: `From ${path.basename(f.path)}: ${words.join(" ")}.`, similarity: 0.8 + (0.1 * held) / words.length };
+      })
+      .sort((a, b) => b.similarity - a.similarity);
     res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ results: [] }));
+    res.end(JSON.stringify({ results }));
   });
 }
 

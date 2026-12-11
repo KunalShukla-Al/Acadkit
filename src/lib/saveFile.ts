@@ -57,6 +57,20 @@ export function saveFile(blob: Blob, name: string): "share" | "download" {
   return "download";
 }
 
+/** Share `blob` as `name` through the system's share sheet where there is one, or save it. Call it straight from the tap. */
+export function shareFile(blob: Blob, name: string): "share" | "download" {
+  const file = new File([blob], name, { type: typeFor(name, blob.type) });
+  const nav = navigator as Navigator & { canShare?: (data: { files: File[] }) => boolean };
+  if (!nav.canShare?.({ files: [file] })) {
+    download(file, name);
+    return "download";
+  }
+  nav.share({ files: [file] }).catch((err: unknown) => {
+    if ((err as Error)?.name !== "AbortError") download(file, name);
+  });
+  return "share";
+}
+
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

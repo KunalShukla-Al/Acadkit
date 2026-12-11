@@ -12,7 +12,7 @@ export const NEW_USER = "11111111-1111-4111-8111-111111111111";
  * started. Pinning it keeps the calendar the same whatever day CI runs.
  */
 export const TODAY = "2026-10-07";
-const NOW = new Date(`${TODAY}T07:30:00+05:30`);
+export const NOW = new Date(`${TODAY}T07:30:00+05:30`);
 
 /** Rows the mock backend holds right now - what actually got saved. */
 export async function serverRows<T = Record<string, unknown>>(
@@ -25,6 +25,18 @@ export async function serverRows<T = Record<string, unknown>>(
   const params = new URLSearchParams(query);
   const headers = as === "new" ? { authorization: `Bearer mock-access-token.${NEW_USER}` } : undefined;
   const res = await request.get(`${MOCK_API}/${table}?${params}`, { headers });
+  expect(res.ok()).toBeTruthy();
+  return res.json();
+}
+
+/** Mark fixture files the search index can't read fully: scans with no text, files added since it ran, long files read in part. */
+export async function setSearchIndex(request: APIRequestContext, unread: { noText?: string[]; later?: string[]; part?: string[] }) {
+  expect((await request.post(`${MOCK_ORIGIN}/__search-index`, { data: unread })).ok()).toBeTruthy();
+}
+
+/** What the app has asked of the Mac so far: pull to sync, open on the Mac (the mock records them). */
+export async function macAsks(request: APIRequestContext): Promise<{ kind: "sync" | "open"; pin: string; path?: string }[]> {
+  const res = await request.get(`${MOCK_ORIGIN}/__asks`);
   expect(res.ok()).toBeTruthy();
   return res.json();
 }

@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronLeft, Download, FileQuestion } from "lucide-react";
 import { usePin } from "@/hooks/useData";
 import { fetchStudyBlob, fetchStudyManifest, studyDownloadUrl } from "@/api/studyFiles";
+import { PinButton } from "@/components/study/pin-button";
 import { saveFile } from "@/lib/saveFile";
 import { baseName, formatSize, prettyName, type StudyFile } from "@/lib/studyFiles";
 import { codeLanguage, isRenderable, NOTE_SANDBOX, noteDocument, shownFile, viewerKind, type ViewerKind } from "@/lib/viewer";
@@ -166,6 +167,7 @@ export default function Viewer({ overlay = false }: { overlay?: boolean }) {
             )}
           </div>
           <FindButton find={find} disabled={!finder} />
+          {file && <PinButton file={file} />}
           {file && (saveable || download.data) ? (
             <SaveLink
               file={file}

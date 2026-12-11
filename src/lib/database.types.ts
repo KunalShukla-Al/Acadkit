@@ -785,6 +785,7 @@ export type Database = {
           device_id: string;
           embedding: string;
           file_key: string;
+          fts: unknown;
           id: number;
           model: string;
           page: number | null;
@@ -795,6 +796,7 @@ export type Database = {
           device_id: string;
           embedding: string;
           file_key: string;
+          fts?: never;
           id?: never;
           model?: string;
           page?: number | null;
@@ -805,6 +807,7 @@ export type Database = {
           device_id?: string;
           embedding?: string;
           file_key?: string;
+          fts?: never;
           id?: never;
           model?: string;
           page?: number | null;
@@ -1043,6 +1046,8 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      ask_mac_to_open: { Args: { path: string; pin: string }; Returns: undefined };
+      ask_mac_to_sync: { Args: { pin: string }; Returns: undefined };
       feed_use: {
         Args: { p_limit?: number; p_token: string };
         Returns: {
@@ -1077,6 +1082,16 @@ export type Database = {
           similarity: number;
         }[];
       };
+      match_study_chunks_in: {
+        Args: { match_count?: number; p_device: string; p_keys: string[]; query_embedding: string };
+        Returns: {
+          chunk_index: number;
+          content: string;
+          file_key: string;
+          page: number;
+          similarity: number;
+        }[];
+      };
       match_study_chunks_many: {
         Args: { match_count?: number; p_device: string; query_embeddings: Json };
         Returns: {
@@ -1088,6 +1103,16 @@ export type Database = {
         }[];
       };
       reset_account: { Args: { pin: string }; Returns: undefined };
+      search_study_chunks: {
+        Args: { match_count?: number; p_device: string; query: string };
+        Returns: {
+          chunk_index: number;
+          content: string;
+          file_key: string;
+          page: number;
+          rank: number;
+        }[];
+      };
     };
     Enums: {
       [_ in never]: never;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chunkPages, cleanPage, titleFor } from "./chunk.mjs";
+import { chunkPages, cleanPage, fitPassages, titleFor } from "./chunk.mjs";
 
 describe("cleanPage", () => {
   it("rejoins hyphenated words, collapses spacing and drops bare page numbers", () => {
@@ -49,6 +49,36 @@ describe("chunkPages", () => {
 
   it("drops passages with too few letters to mean anything", () => {
     expect(chunkPages(["12 13 14 15\n16 17 18\n— — —"])).toEqual([]);
+  });
+});
+
+describe("fitPassages", () => {
+  /** `n` pages, each `words` words about its own chapter. */
+  const book = (n: number, words: number) =>
+    Array.from({ length: n }, (_, i) => Array.from({ length: words }, (_, w) => `chapter${i + 1} word${w}`).join(" "));
+
+  it("leaves a document under the budget as it was", () => {
+    const pages = book(10, 100);
+    expect(fitPassages(pages, 400)).toEqual({ chunks: chunkPages(pages), part: false });
+  });
+
+  it("grows passages before leaving any text out", () => {
+    const pages = book(100, 150);
+    const { chunks, part } = fitPassages(pages, 250);
+    expect(chunkPages(pages).length).toBeGreaterThan(250);
+    expect(part).toBe(false);
+    expect(chunks.length).toBeLessThanOrEqual(250);
+    expect(new Set(chunks.map((c) => c.page)).size).toBe(100);
+  });
+
+  it("spreads what it keeps over the whole book, the last chapter too, the same way each time", () => {
+    const pages = book(1000, 100);
+    const { chunks, part } = fitPassages(pages, 400);
+    expect(part).toBe(true);
+    expect(chunks).toHaveLength(400);
+    expect(chunks.map((c) => c.index)).toEqual([...Array(400).keys()]);
+    expect(Math.max(...chunks.map((c) => c.page))).toBeGreaterThan(990);
+    expect(fitPassages(pages, 400)).toEqual({ chunks, part });
   });
 });
 

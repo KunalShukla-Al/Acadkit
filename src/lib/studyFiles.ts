@@ -51,6 +51,18 @@ export function searchWeight(f: StudyFile): number {
 
 export type FileKind = "notes" | "lab" | "guide" | "pyq" | "syllabus" | "assignment" | "whatsapp" | "other";
 
+/** The kinds in the order a subject's files show them, with their names. */
+export const FILE_KINDS: { kind: FileKind; label: string }[] = [
+  { kind: "notes", label: "Notes" },
+  { kind: "guide", label: "Guides & prep" },
+  { kind: "lab", label: "Lab" },
+  { kind: "assignment", label: "Assignments" },
+  { kind: "pyq", label: "Past papers" },
+  { kind: "syllabus", label: "Syllabus & plan" },
+  { kind: "whatsapp", label: "From WhatsApp" },
+  { kind: "other", label: "Other" },
+];
+
 export interface StudyManifest {
   version: 1;
   /** Name of the folder on the Mac, e.g. "SRM_Sem3". */
@@ -159,7 +171,7 @@ export function prettyName(name: string): string {
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  if (bytes < 1024 ** 3) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 ** 3) return `${Number((bytes / (1024 * 1024)).toFixed(1))} MB`;
   return `${Number((bytes / 1024 ** 3).toFixed(2))} GB`;
 }
 
@@ -220,6 +232,17 @@ export function groupHits(hits: StudyHit[], files: StudyFile[], limit = 12): Fil
     groups.set(h.file_key, g);
   }
   return [...groups.values()].slice(0, limit);
+}
+
+/**
+ * The best passage's similarity at which an answer is likely in the files. A search whose best
+ * passage falls short still shows its results, marked as not close. Chosen on the dev queries;
+ * on the held-out ones it marks 4 of 4 absent answers and none of 21 real ones (EVAL.md).
+ */
+export const CLOSE_MATCH = 0.847;
+
+export function closeMatch(hits: StudyHit[]): boolean {
+  return hits.some((h) => h.similarity >= CLOSE_MATCH);
 }
 
 /**

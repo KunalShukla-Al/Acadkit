@@ -19,6 +19,25 @@ syncing or asleep. Both run over one private channel between the Mac and AcadKit
 The message carries only what kind of request it was and how many rows. The request itself stays
 in the table, so a lost message loses nothing: the 3-minute check still finds it.
 
+## Sync now
+
+Pulling down at the top of Study asks the Mac to sync at once. The app calls `ask_mac_to_sync`
+(migration 070), which checks that the PIN is mine and sends one `sync` request on the same channel.
+Nothing is stored for it: the Mac's tick syncs whatever changed, and if the message is lost, the
+3-minute check does the same a little later.
+
+The line under the pull follows the Mac's presence: asking, syncing, up to date, or asleep. If the
+Mac doesn't start within 20 seconds, the line says it hasn't answered. Once the tick ends, Study
+fetches its files again.
+
+## Open on the Mac
+
+A file's long-press menu has Open on your Mac. The app calls `ask_mac_to_open` (migration 071),
+which checks the PIN and the path (relative, no `..`, no backslashes) and sends one `open` request
+with the path. The Mac opens it as a double-click in the Finder would (`scripts/mac/open.mjs`),
+after the same checks a delete gets: inside the study folder, links included. It needs no sync,
+and an asleep Mac misses it; the phone says so.
+
 ## Awake, syncing, asleep
 
 On the same channel the Mac keeps a presence, "awake", or "syncing" while a tick runs. When the
@@ -26,7 +45,8 @@ Mac sleeps its connection drops, and its presence goes with it, so the phone rea
 Study shows it beside the time of the last sync.
 
 The app may watch that presence for my own PIN and nothing else on the channel (migration 055).
-Only the service key, which lives on the Mac, may send or read requests there.
+Only the service key, which lives on the Mac, may read requests there. The app sends none itself:
+they go through the database, by the triggers and `ask_mac_to_sync`.
 
 ## When it isn't instant
 

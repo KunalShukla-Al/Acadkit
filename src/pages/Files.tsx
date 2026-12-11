@@ -5,8 +5,14 @@ import { toast } from "sonner";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { BookOpen, Check, ChevronLeft, ChevronRight, CircleAlert, CloudOff, FileX, Folder, FolderSync, Info, Loader2, RotateCcw, Search, Sparkles, Upload, X } from "lucide-react";
 import { FileRow, SearchHitRow, SwipeToDelete } from "@/components/study/file-row";
+import { NotClose, SearchGaps } from "@/components/study/search-gaps";
+import { ScopeChips } from "@/components/study/search-scope";
+import { searchError, useStudySearch } from "@/hooks/useStudySearch";
+import { inScope, type SearchScope } from "@/lib/searchScope";
 import { StorageMeter } from "@/components/study/storage-meter";
+import { OfflineMeter } from "@/components/study/offline-meter";
 import { MacLine } from "@/components/mac-line";
+import { PullToSync } from "@/components/study/pull-to-sync";
 import { Input } from "@/components/ui/input";
 import { EmptyState, Skeleton } from "@/components/ui/misc";
 import { usePin } from "@/hooks/useData";
@@ -20,7 +26,6 @@ import {
   fetchSemesterSwitch,
   fetchStudyStorage,
   uploadStudyFile,
-  searchStudyFiles,
 } from "@/api/studyFiles";
 import { fetchUnits } from "@/api/units";
 import { MAX_UPLOAD_BYTES } from "@acadkit/core/uploads";
@@ -31,7 +36,7 @@ import { useStudyDeletions } from "@/hooks/useStudyDeletions";
 import { useStudyManifest } from "@/hooks/useStudyManifest";
 import { useMacStatus } from "@/hooks/useMacStatus";
 import { courseNames, titleCase } from "@/lib/curriculum";
-import { baseName, formatSize, groupHits, listFolder, prettyName, isHiddenFolder, isReferenceFolder, isSyllabusFile, searchFiles, type StudyFile } from "@/lib/studyFiles";
+import { baseName, formatSize, listFolder, prettyName, isHiddenFolder, isReferenceFolder, isSyllabusFile, searchFiles, type StudyFile } from "@/lib/studyFiles";
 
 // The cards and their reviews load on their own; nothing in the folder waits for them.
 
@@ -60,12 +65,6 @@ function subjectOfFolder(top: string, files: StudyFile[]): string | null {
 const MIN_DEEP = 3;
 
 /** What to say when a search inside files fails, by why it failed. */
-function deepError(err: unknown): string {
-  const status = (err as { context?: { status?: number } } | null)?.context?.status;
-  if (status === 404) return "Search inside files isn't set up yet - on your Mac, run npm run sync:files to build the index.";
-  return "Couldn't search inside your files. Check your connection and try again.";
-}
-
 function synced(at: number): string {
   return new Date(at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 }
@@ -113,7 +112,7 @@ function FilesInner() {
 
   // Deleting (migration 032): shared with a subject's overview.
   const qc = useQueryClient();
-  const { deletions, pendingByPath, available: canDelete, askDelete, askDeleteFolder } = useStudyDeletions();
+  const { deletions, pendingByPath, available: canDelete, askDelete, askDeleteFolder, deleteWithUndo } = useStudyDeletions();
   const kept = useMemo(
     () => (deletions.data ?? []).filter((d) => d.status === "skipped" && files.some((f) => f.path === d.path)),
     [deletions.data, files]
@@ -240,18 +239,11 @@ function FilesInner() {
     const name = names.get(f.subject_code) ?? (fromFile ? titleCase(fromFile) : null);
     return name ? { title: name, note: `Syllabus · ${f.subject_code}` } : {};
   };
-  // Search by meaning (study-search, migration 030): sent on Enter, not per keystroke.
-  const hits = useQuery({
-    queryKey: ["study-search", pin, deep],
-    queryFn: () => searchStudyFiles(pin, deep!),
-    enabled: deepActive,
-    staleTime: 10 * 60_000,
-    retry: 0,
-  });
-  const grouped = useMemo(
-    () => (deepActive && hits.data ? groupHits(hits.data.hits, files) : []),
-    [deepActive, hits.data, files]
-  );
+  // Search by meaning: sent on Enter, not per keystroke, among every file or the scope's.
+  const [scope, setScope] = useState<SearchScope>({});
+  const scoped = useMemo(() => (Object.values(scope).some((v) => v != null) ? files.filter((f) => inScope(f, scope)) : null), [files, scope]);
+  const { hits, grouped, close } = useStudySearch(deepActive ? deep : null, files, scoped);
+  const courseOf = (code: string) => names.get(code) ?? code;
 
 
   if (manifest.isLoading) {
@@ -324,6 +316,7 @@ function FilesInner() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
+      <PullToSync mac={mac} />
       <div className="-mt-2 flex items-center gap-3 px-1 pb-2">
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">Study</h1>
@@ -351,6 +344,7 @@ function FilesInner() {
       </div>
 
       {storage.data && <StorageMeter storage={storage.data} />}
+      <OfflineMeter />
 
       {(pendingSwitch.data || switchStatus.data) && (
         <SwitchCard pending={pendingSwitch.data ?? null} status={switchStatus.data ?? null} now={now} />
@@ -427,14 +421,20 @@ function FilesInner() {
           <p className="flex items-center gap-1.5 px-4 py-2.5 text-[11px] font-bold uppercase tracking-widest text-muted">
             <Sparkles className="h-3 w-3" /> Inside your files
           </p>
+          <ScopeChips files={files} scope={scope} onChange={setScope} courseName={courseOf} />
           {hits.isLoading && <p className="px-4 py-6 text-center text-sm font-medium text-muted">Searching…</p>}
-          {hits.isError && <p className="px-4 py-6 text-center text-sm font-medium text-muted">{deepError(hits.error)}</p>}
-          {hits.data && grouped.length === 0 && (
-            <p className="px-4 py-6 text-center text-sm font-medium text-muted">Nothing inside your files matches that.</p>
-          )}
+          {hits.isError && <p className="px-4 py-6 text-center text-sm font-medium text-muted">{searchError(hits.error)}</p>}
+          {grouped.length > 0 && !close && <NotClose />}
           {grouped.map((g) => (
-            <SearchHitRow key={g.file.key} file={g.file} hits={g.hits} query={deep!} />
+            <SearchHitRow
+              key={g.file.key}
+              file={g.file}
+              hits={g.hits}
+              query={deep!}
+              course={!scope.subject && g.file.subject_code ? courseOf(g.file.subject_code) : null}
+            />
           ))}
+          {hits.data && <SearchGaps files={scoped ?? files} empty={grouped.length === 0} />}
         </section>
       )}
 
@@ -534,6 +534,7 @@ function FilesInner() {
             {...syllabusLabel(f)}
             note={syllabusLabel(f).note ?? notes.get(f.path)}
             onDelete={canDelete ? () => askDelete(f) : undefined}
+            onDeleteNow={canDelete ? () => deleteWithUndo(f) : undefined}
             swipeToDelete
           />
         ))}

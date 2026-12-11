@@ -49,7 +49,7 @@ insert into realtime.messages (topic, extension, payload, event, private) values
   ('mac:1111', 'presence', '{"state": "awake"}', 'presence', true),
   ('mac:2222', 'presence', '{"state": "awake"}', 'presence', true);
 
--- The app cannot send on the channel itself: only the trigger does.
+-- The app cannot send on the channel itself: only the trigger does, and ask_mac_to_sync (070) for its owner.
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "role": "authenticated"}';
 select throws_ok($$select private.tell_mac()$$, '42501', null, 'the app cannot call the trigger function');

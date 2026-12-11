@@ -1,12 +1,16 @@
 // Everything study-search checks before it spends CPU on an embedding.
 
-/** A search body is a query, a PIN and a count; anything bigger is not a search. */
-export const MAX_BODY_BYTES = 4096;
+/** A search body is a query, a PIN, a count and at most MAX_KEYS keys; anything bigger is not a search. */
+export const MAX_BODY_BYTES = 64 * 1024;
+/** Files in one scope: a course is a hundred or so. */
+export const MAX_KEYS = 500;
 
 export interface SearchRequest {
   query: string;
   pin: string;
   limit: number;
+  /** The files in scope (their storage keys), or none for every file. */
+  keys?: string[];
 }
 
 export type Refusal = { error: string; status: number };
@@ -18,7 +22,7 @@ export async function readSearchRequest(req: Request): Promise<SearchRequest | R
   const raw = await req.text();
   if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) return { error: "request too large", status: 413 };
 
-  let body: { query?: unknown; device_id?: unknown; limit?: unknown };
+  let body: { query?: unknown; device_id?: unknown; limit?: unknown; keys?: unknown };
   try {
     body = JSON.parse(raw);
   } catch {
@@ -30,7 +34,15 @@ export async function readSearchRequest(req: Request): Promise<SearchRequest | R
   const pin = String(body.device_id ?? "");
   if (!query) return { error: "empty query", status: 400 };
   if (!/^\d{4}$/.test(pin)) return { error: "device_id must be 4 digits", status: 400 };
-  return { query, pin, limit: Math.min(Math.max(Number(body.limit) || 12, 1), 30) };
+  const limit = Math.min(Math.max(Number(body.limit) || 12, 1), 30);
+  if (body.keys === undefined) return { query, pin, limit };
+  // A scope names this PIN's own files: RLS would hide another's anyway, but a key that isn't one is a bad request.
+  const keys = body.keys;
+  const own = (k: unknown) => typeof k === "string" && k.length <= 200 && k.startsWith(`${pin}/`);
+  if (!Array.isArray(keys) || keys.length > MAX_KEYS || !keys.every(own)) {
+    return { error: `keys must be at most ${MAX_KEYS} of this PIN's file keys`, status: 400 };
+  }
+  return { query, pin, limit, keys };
 }
 
 /** The one query ownsPin makes, so a test can stand in for the client. */

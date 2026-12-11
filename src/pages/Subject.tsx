@@ -10,6 +10,7 @@ import { UnitList } from "@/components/study/unit-list";
 import { SubjectDesk } from "@/components/desk/subject-desk";
 import { fetchTicks, fetchUnits } from "@/api/units";
 import { SubjectSearch } from "@/components/study/subject-search";
+import { CoursePin } from "@/components/study/course-pin";
 import { useStudyDeletions } from "@/hooks/useStudyDeletions";
 import { useStudyManifest } from "@/hooks/useStudyManifest";
 import { Dot, EmptyState, Skeleton } from "@/components/ui/misc";
@@ -19,33 +20,29 @@ import {
   useMarks,
   usePin,
   usePortalSnapshots,
+  useSettings,
   useSubjects,
 } from "@/hooks/useData";
 import { fetchPrereqs } from "@/api/studyFiles";
 import { useSubjectTopics } from "@/hooks/useSubjectTopics";
 import { prereqsFor, type PrereqLink } from "@/lib/prereqs";
 import { computeSubjectAttendance, snapshotsByCode } from "@acadkit/core/attendance";
-import { deadlineLabel } from "@/lib/deadlines";
+import { deadlineName } from "@/lib/deadlines";
+import { semesterWindow } from "@acadkit/core/calendar";
 import { titleCase } from "@/lib/curriculum";
 import type { SubjectTopics } from "@/lib/examPrep";
 import { courseProgress, unitsWithoutNotes, type CourseUnits } from "@/lib/units";
-import { pastPaperGroups, type FileKind, type StudyFile } from "@/lib/studyFiles";
+import { FILE_KINDS, pastPaperGroups, type StudyFile } from "@/lib/studyFiles";
 import { cn } from "@/lib/utils";
-
-const KIND_ORDER: { kind: FileKind; label: string }[] = [
-  { kind: "notes", label: "Notes" },
-  { kind: "guide", label: "Guides & prep" },
-  { kind: "lab", label: "Lab" },
-  { kind: "assignment", label: "Assignments" },
-  { kind: "pyq", label: "Past papers" },
-  { kind: "syllabus", label: "Syllabus & plan" },
-  { kind: "whatsapp", label: "From WhatsApp" },
-  { kind: "other", label: "Other" },
-];
 
 const norm = (code: string) => code.replace(/\s/g, "").toUpperCase();
 
-/** Everything the app knows about one subject, on one page: attendance, marks and what's next, the syllabus units, every file of the subject by kind and unit (tags from scripts/lib/tags.mjs), and, folded below them, the topics past papers keep asking with where to read them. */
+/**
+ * Everything the app knows about one subject, on one page, in this order:
+ * attendance, marks and what's next; the syllabus with the Desk's topics and
+ * what to revise first; the files with their search, by kind and unit (tags
+ * from scripts/lib/tags.mjs); then, folded, the topics past papers keep asking.
+ */
 export default function Subject() {
   return <SubjectInner />;
 }
@@ -62,6 +59,7 @@ function SubjectInner() {
   const { data: snapshots } = usePortalSnapshots();
   const { data: marks } = useMarks();
   const { data: deadlines } = useDeadlines();
+  const { data: settings } = useSettings();
   const { manifest, files: allFiles } = useStudyManifest();
   const { data: pastTopics } = useSubjectTopics(code);
   const unitsData = useQuery({ queryKey: ["units", pin], queryFn: () => fetchUnits(pin), staleTime: 5 * 60_000 });
@@ -151,9 +149,10 @@ function SubjectInner() {
               {subjectMarks.length} mark{subjectMarks.length === 1 ? "" : "s"} in
             </p>
           </Link>
-          <Link to="/calendar" className="card p-3 transition-colors hover:bg-surface-2/60">
+          <Link to="/deadlines" className="card p-3 transition-colors hover:bg-surface-2/60">
             <p className="text-[11px] font-bold uppercase tracking-widest text-muted">Next</p>
-            <p className="mt-1 line-clamp-2 text-sm font-bold">{next ? deadlineLabel(next, subject) : "Nothing due"}</p>
+            {/* The test's own name: on its subject's page, the subject's name says nothing. */}
+            <p className="mt-1 line-clamp-2 text-sm font-bold">{next ? deadlineName(next, semesterWindow(settings).end) : "Nothing due"}</p>
             {next && (
               <p className="text-[11px] font-semibold text-muted">
                 {new Date(next.due_date).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}
@@ -165,11 +164,7 @@ function SubjectInner() {
 
       <AreaHistoryNote code={code} />
 
-      {files.length > 0 && <SubjectSearch files={files} name={subject?.short_name?.trim() || subject?.name || syllabus?.title || code} />}
-
-
-      {syllabus && <NotesGaps course={syllabus} />}
-
+      {/* The course: its official units, the Desk's topics and videos, and what to revise first. */}
       {syllabus && syllabus.units.length > 0 && (
         <SyllabusCard
           course={syllabus}
@@ -189,7 +184,9 @@ function SubjectInner() {
 
       {prereqsFor(prereqs.data, code).length > 0 && <Prereqs links={prereqsFor(prereqs.data, code)} />}
 
-      {files.length > 0 && <FileGroups files={files} />}
+      {(files.length > 0 || (syllabus && unitsWithoutNotes(syllabus).length > 0)) && (
+        <FilesSection files={files} course={syllabus} name={subject?.short_name?.trim() || subject?.name || syllabus?.title || code} />
+      )}
 
       {pastTopics && pastTopics.topics.length > 0 && <PastTopics topics={pastTopics} showUnit={!!syllabus} code={code} />}
     </div>
@@ -362,19 +359,23 @@ function PastTopics({ topics, showUnit, code }: { topics: SubjectTopics; showUni
   );
 }
 
-/** The subject's files by kind; notes further split by unit. Every group starts folded. */
-function FileGroups({ files }: { files: StudyFile[] }) {
+/**
+ * The subject's files: a search through them, the units with no notes yet,
+ * then the files by kind, notes split by unit. Every group starts folded.
+ */
+function FilesSection({ files, course, name }: { files: StudyFile[]; course: CourseUnits | null; name: string }) {
   // Same deletes as the Study page's folders: swipe a row right.
-  const { available: canDelete, askDelete } = useStudyDeletions();
+  const { available: canDelete, askDelete, deleteWithUndo } = useStudyDeletions();
   const rowProps = (f: StudyFile) => ({
     onDelete: canDelete ? () => askDelete(f) : undefined,
+    onDeleteNow: canDelete ? () => deleteWithUndo(f) : undefined,
     swipeToDelete: true,
   });
   const [open, setOpen] = useState<string | null>(null);
   const [openExams, setOpenExams] = useState<Set<string>>(new Set());
   const groups = useMemo(
     () =>
-      KIND_ORDER.map((g) => ({ ...g, files: files.filter((f) => (f.kind ?? "other") === g.kind) })).filter(
+      FILE_KINDS.map((g) => ({ ...g, files: files.filter((f) => (f.kind ?? "other") === g.kind) })).filter(
         (g) => g.files.length > 0
       ),
     [files]
@@ -384,8 +385,11 @@ function FileGroups({ files }: { files: StudyFile[] }) {
     <section className="space-y-2">
       <p className="flex items-baseline justify-between gap-3 px-1">
         <span className="text-[11px] font-bold uppercase tracking-widest text-muted">Files</span>
-        {canDelete && <span className="text-[11px] font-medium text-muted">swipe a file right to delete</span>}
+        {files.length > 0 && <span className="text-[11px] font-medium text-muted">hold a file for its menu</span>}
       </p>
+      {files.length > 0 && <SubjectSearch files={files} name={name} />}
+      {files.length > 0 && <CoursePin files={files} />}
+      {course && <NotesGaps course={course} />}
       {groups.map((g) => {
         const isOpen = open === g.kind;
         const byUnit =

@@ -13,6 +13,7 @@ import { isUnreadable, keepLastUpload } from "./lib/unreadable.mjs";
 import { macClient } from "./lib/mac-client.mjs";
 import { pyqNote, readPaperbank } from "./lib/paperbank.mjs";
 import { studyRoots } from "./lib/roots.mjs";
+import { MAX_FILE_BYTES, walk } from "./lib/walk.mjs";
 import { readCourseTitles, subjectIndex, tagFile } from "./lib/tags.mjs";
 import { checkNotices, checkProjects } from "./lib/weekly.mjs";
 import { checkRunup, splitRunup } from "./lib/runup.mjs";
@@ -30,7 +31,6 @@ import { buildUnits } from "./study-index/units.mjs";
 import { reportJobs } from "./lib/jobs.mjs";
 
 const BUCKET = "study-files";
-const MAX_BYTES = 50 * 1024 * 1024;
 const dryRun = process.argv.includes("--dry-run");
 const noIndex = process.argv.includes("--no-index");
 const reindex = process.argv.includes("--reindex");
@@ -68,18 +68,6 @@ const TYPES = {
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
-
-async function walk(root, rel = "") {
-  const out = [];
-  for (const entry of await readdir(path.join(root, rel), { withFileTypes: true })) {
-    const name = entry.name;
-    if (name.startsWith(".") || name.startsWith("_") || name.startsWith("~$")) continue;
-    const child = rel ? `${rel}/${name}` : name;
-    if (entry.isDirectory()) out.push(...(await walk(root, child)));
-    else if (entry.isFile()) out.push(child);
-  }
-  return out;
-}
 
 const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
 
@@ -246,7 +234,7 @@ for (const { root, prefix, rels } of roots) {
     let info, bytes;
     try {
       info = await stat(full);
-      if (info.size > MAX_BYTES) {
+      if (info.size > MAX_FILE_BYTES) {
         skips.push({ path: `${prefix}${rel}`, reason: "too-big", size: info.size });
         continue;
       }
@@ -719,6 +707,16 @@ if (!noIndex) {
   try {
     const result = await indexStudyFolder({ supabase, pin, files, reindex });
     indexChanged = !result || result.indexed > 0 || result.dropped > 0;
+    // What search can read, for the app to name what it can't (scripts/study-index/coverage.mjs).
+    if (result) {
+      const { error } = await bucket.upload(`${pin}/search-index.json`, JSON.stringify(result.coverage), {
+        contentType: "application/json",
+        upsert: true,
+        cacheControl: "0",
+      });
+      if (error) console.error(`Search coverage: not uploaded — ${error.message}`);
+      else console.log(`Search coverage: ${result.coverage.indexed.length} files searchable, ${result.coverage.gaps.length} not.`);
+    }
   } catch (err) {
     console.error(`Search index: stopped — ${err.message}. The files synced; run again to finish indexing.`);
   }
