@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } fr
 import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import {
+  ArrowDownToLine,
   Bell,
   CalendarRange,
   CheckCheck,
@@ -518,6 +519,17 @@ function TomorrowRow() {
   );
 }
 
+/** Auto-download: files the Mac syncs from now on are kept offline here (src/lib/pinKeeper.ts). */
+function AutoDownloadRow() {
+  const on = useAppStore((s) => s.autoDownload);
+  const setOn = useAppStore((s) => s.setAutoDownload);
+  return (
+    <Row icon={ArrowDownToLine} label="Auto-download" hint="New files from the Mac download here as they sync, while AcadKit is open">
+      <Switch checked={on} onChange={setOn} label="Auto-download" tone="accent" />
+    </Row>
+  );
+}
+
 /** Taps under the finger when you mark a class, tick a task or grade an answer; only where the device can tap. */
 function HapticsRow() {
   const on = useAppStore((s) => s.haptics);
@@ -562,6 +574,7 @@ export default function Settings() {
         <Group>
           <RemindersRow />
           <TomorrowRow />
+          <AutoDownloadRow />
           <HapticsRow />
         </Group>
       </Section>
