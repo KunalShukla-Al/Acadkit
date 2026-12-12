@@ -519,12 +519,12 @@ function TomorrowRow() {
   );
 }
 
-/** Auto-download: files the Mac syncs from now on are kept offline here (src/lib/pinKeeper.ts). */
+/** Auto-download: every file in the folder is kept offline here, each new one as it syncs (src/lib/pinKeeper.ts). */
 function AutoDownloadRow() {
   const on = useAppStore((s) => s.autoDownload);
   const setOn = useAppStore((s) => s.setAutoDownload);
   return (
-    <Row icon={ArrowDownToLine} label="Auto-download" hint="New files from the Mac download here as they sync, while AcadKit is open">
+    <Row icon={ArrowDownToLine} label="Auto-download" hint="Every file downloads here for offline use, and each new one as soon as it syncs, while AcadKit is open">
       <Switch checked={on} onChange={setOn} label="Auto-download" tone="accent" />
     </Row>
   );

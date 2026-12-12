@@ -3,9 +3,8 @@ import { expect, test, waitForLaunch } from "./fixtures";
 // e2e/study-fixture/Operating_Systems: three files, tagged 21CSC202J by the folder's title.
 const ADDED = "Operating_Systems/Unit 5 new notes.pdf";
 
-test("auto-download keeps a file a sync adds, without a tap", async ({ signedIn: page }) => {
-  // The sync: once auto-download has recorded the folder, the manifest lists one more file and
-  // its stamp says the Mac wrote it since.
+test("auto-download keeps every file in the folder at once, then each one a sync adds", async ({ signedIn: page }) => {
+  // The sync: once `synced`, the manifest lists one more file and its stamp says the Mac wrote it since.
   let synced = false;
   let sync!: () => void;
   const syncing = new Promise<void>((resolve) => (sync = resolve));
@@ -20,6 +19,13 @@ test("auto-download keeps a file a sync adds, without a tap", async ({ signedIn:
     await syncing;
     await route.fulfill({ json: [{ name: "manifest.json", updated_at: "2030-01-01T00:00:00Z" }] });
   });
+  const ready = () =>
+    page.evaluate(() =>
+      Object.entries(JSON.parse(localStorage.getItem("acadkit:offline-pins") ?? "{}").pins ?? {})
+        .filter(([, pin]) => (pin as { state: string }).state === "ready")
+        .map(([path]) => path)
+        .sort()
+    );
 
   await page.goto("/settings");
   await waitForLaunch(page);
@@ -28,13 +34,14 @@ test("auto-download keeps a file a sync adds, without a tap", async ({ signedIn:
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "true");
 
-  // Its first look records the folder and keeps nothing.
-  await page.waitForFunction(() => localStorage.getItem("acadkit:offline-seen") !== null);
-  expect(await page.evaluate(() => localStorage.getItem("acadkit:offline-pins"))).toBeNull();
+  // Every file already in the folder comes down, not only what's new.
+  await expect.poll(async () => (await ready()).length).toBe(3);
 
   synced = true;
   sync();
-  const state = () =>
-    page.evaluate((path) => JSON.parse(localStorage.getItem("acadkit:offline-pins") ?? "{}").pins?.[path]?.state ?? null, ADDED);
-  await expect.poll(state).toBe("ready");
+  await expect.poll(ready).toContain(ADDED);
+
+  await page.goto("/files");
+  await waitForLaunch(page);
+  await expect(page.getByText("Offline · all 4 files", { exact: true })).toBeVisible();
 });

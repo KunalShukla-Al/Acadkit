@@ -46,13 +46,15 @@ so iOS doesn't clear pinned files when the phone runs short of space.
   failure it says how many failed, and its sheet lists each file's result, with Try again.
 - **File rows.** A small mark beside the size for a pinned file. Holding a row (or right-clicking
   it) opens its menu, whose first action keeps it offline or takes it off.
-- **Study's offline meter.** Under the storage meter while there are pins: how much of the uploaded
-  folder they keep on this device, how many files, and how many failed. A full bar is the whole
-  folder offline. Tapped, it lists every pinned file with a Remove button, failed ones first with
-  why and a Try again. Its main action is Try all again while any failed, else Remove all.
-- **Settings → Auto-download.** Off by default. On, every file a sync adds is pinned as it
-  arrives. Its first look only records the folder, so turning it on downloads nothing already
-  there; Keep the rest on a course does that.
+- **Study's offline meter.** Under the storage meter while there are pins: how many of the folder's
+  files are on this device and their size, counting only copies that have arrived, with how many
+  are still downloading and how many failed. With every file here it says "all N files" and a full
+  bar. Tapped, it lists every pinned file with a Remove button, failed ones first with
+  why and a Try again. Its main action is Try all again while any failed, else Remove all, which
+  also turns auto-download off so the files don't come straight back.
+- **Settings → Auto-download.** Off by default. On, every file in the folder is pinned at once,
+  and each one a sync adds as soon as the app sees it. A file removed by hand comes back at the
+  next sync while it's on.
 
 ## Removing
 
@@ -64,8 +66,9 @@ least-recently-opened rule.
 The keeper (`src/lib/pinKeeper.ts`) runs from the app shell while there are pins, or auto-download
 is on. It follows each new manifest, and downloads what's queued at launch and when the phone comes
 back online, trying again what failed for want of a connection. With auto-download on it checks
-for the Mac's syncs every minute anywhere in the app (`useManifestStamp`), and pins what each adds.
-A file refused for room is tried again at the next sync, and Data Saver holds it back. A web app
+for the Mac's syncs every minute anywhere in the app (`useManifestStamp`), and pins every file not
+yet pinned. When they don't all fit the room left, it pins as many as do, in folder order, and the
+rest at a later sync; Data Saver holds it all back. A web app
 can't download in the background, so a sync while AcadKit is closed lands when it next opens.
 
 ## Accounts

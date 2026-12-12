@@ -12,24 +12,26 @@ test("Study's offline meter counts the pins, and removing them frees the space a
   await page.goto("/files");
   await waitForLaunch(page);
   const meter = page.getByRole("meter", { name: "Offline storage used" });
-  await expect(meter).toHaveAttribute("aria-valuetext", /^[\d.]+ (B|KB) of [\d.]+ (B|KB|MB)$/);
+  // The whole folder is on the device: the size alone.
+  await expect(meter).toHaveAttribute("aria-valuetext", /^[\d.]+ (B|KB)$/);
   const before = Number(await meter.getAttribute("aria-valuenow"));
   expect(before).toBeGreaterThan(0);
-  await expect(page.getByText("Offline · 3 files")).toBeVisible();
+  await expect(page.getByText("Offline · all 3 files")).toBeVisible();
 
   // One file out: the meter drops by its size.
-  await page.getByRole("button", { name: /^Offline · 3 files/ }).click();
+  await page.getByRole("button", { name: /^Offline · all 3 files/ }).click();
   const sheet = page.getByRole("dialog", { name: "Kept offline" });
   await sheet.getByRole("button", { name: "Remove Lab 4 files.zip from offline" }).click();
   await expect(page.getByText("Removed from offline")).toBeVisible();
   await expect(sheet.getByRole("listitem")).toHaveCount(2);
   // The page under the open sheet is hidden from the accessibility tree: read the meter once it's shut.
   await page.keyboard.press("Escape");
-  await expect(page.getByText("Offline · 2 files")).toBeVisible();
+  await expect(page.getByText("Offline · 2 of 3 files")).toBeVisible();
+  await expect(meter).toHaveAttribute("aria-valuetext", /^[\d.]+ (B|KB) of [\d.]+ (B|KB)$/);
   expect(Number(await meter.getAttribute("aria-valuenow"))).toBeLessThan(before);
 
   // The rest: the meter goes, and the course says nothing is kept.
-  await page.getByRole("button", { name: /^Offline · 2 files/ }).click();
+  await page.getByRole("button", { name: /^Offline · 2 of 3 files/ }).click();
   await sheet.getByRole("button", { name: "Remove all" }).click();
   await expect(page.getByText("2 files removed from offline")).toBeVisible();
   await expect(meter).toHaveCount(0);

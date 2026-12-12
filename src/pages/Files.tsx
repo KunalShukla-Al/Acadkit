@@ -364,7 +364,7 @@ function FilesInner() {
       </div>
 
       {storage.data && <StorageMeter storage={storage.data} />}
-      <OfflineMeter of={storage.data?.used} />
+      <OfflineMeter files={manifest.data.files} />
 
       {(pendingSwitch.data || switchStatus.data) && (
         <SwitchCard pending={pendingSwitch.data ?? null} status={switchStatus.data ?? null} now={now} />

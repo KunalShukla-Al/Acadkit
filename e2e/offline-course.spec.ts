@@ -37,7 +37,7 @@ test("the course sheet's two actions both show in full, however narrow the scree
   // One file off the device, so the sheet offers to keep the rest.
   await page.goto("/files");
   await waitForLaunch(page);
-  await page.getByRole("button", { name: /^Offline · 3 files/ }).click();
+  await page.getByRole("button", { name: /^Offline · all 3 files/ }).click();
   await page.getByRole("dialog", { name: "Kept offline" }).getByRole("button", { name: "Remove Lab 4 files.zip from offline" }).click();
   await page.keyboard.press("Escape");
 

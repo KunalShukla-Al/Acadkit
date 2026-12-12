@@ -1,7 +1,7 @@
 import { downloadStudyKey } from "@/api/studyFiles";
 import { accountEpoch, stillCurrent } from "@/lib/account";
 import { dropFiles, sha256, storeFile, verifyCached } from "@/lib/fileCache";
-import { addPins, currentPins, followManifest, newFiles, readSeen, removePins, setPinState, writePins, writeSeen } from "@/lib/offlinePins";
+import { addPins, currentPins, followManifest, removePins, roomLeft, setPinState, writePins } from "@/lib/offlinePins";
 import type { StudyFile } from "@/lib/studyFiles";
 
 /**
@@ -50,16 +50,23 @@ export function pinFiles(files: StudyFile[]): PinResult {
 export const pinFile = (file: StudyFile) => pinFiles([file]);
 
 /**
- * Auto-download, at each manifest: pin the files new since the last one it looked at. The first
- * look only records the folder, so turning it on downloads nothing already there. Files refused
- * for room stay out of the record, to be tried at the next sync; with Data Saver on it waits.
+ * Auto-download, at each manifest: keep every file in the folder offline, so each one the Mac
+ * syncs downloads as soon as the app sees it. When they don't all fit the room left, as many as
+ * do, in folder order; the rest wait for the next sync. With Data Saver on it waits too.
  */
-export function autoKeep(files: StudyFile[], epoch = accountEpoch()) {
+export function autoKeep(files: StudyFile[]) {
   if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
-  const seen = readSeen();
-  const fresh = seen ? newFiles(seen, files, currentPins()) : [];
-  const refused = fresh.length && !pinFiles(fresh).ok ? new Set(fresh.map((f) => f.path)) : null;
-  writeSeen(files.map((f) => f.path).filter((path) => !refused?.has(path)), epoch);
+  const pins = currentPins();
+  const missing = files.filter((f) => !pins[f.path]);
+  if (!missing.length || pinFiles(missing).ok) return;
+  let left = roomLeft(pins, room);
+  const fit: StudyFile[] = [];
+  for (const f of missing) {
+    if (f.size > left) continue;
+    fit.push(f);
+    left -= f.size;
+  }
+  if (fit.length) pinFiles(fit);
 }
 
 /** Try failed pins again. */
