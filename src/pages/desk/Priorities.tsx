@@ -4,6 +4,7 @@ import { ChevronDown, FileText, Target } from "lucide-react";
 import { CoursePills, Pills } from "@/components/desk/course-pills";
 import { DeskEmpty, DeskLoading } from "@/components/desk/states";
 import { Segmented } from "@/components/ui/segmented";
+import { PaperCells } from "@/components/viz/paper-cells";
 import { useDeskCourse, useDeskIndex } from "@/hooks/useDesk";
 import { useViewerLinkState } from "@/hooks/useViewerLink";
 import { countdown, KIND_LABEL, testDay, type DeskCourse, type DeskTest, type DeskUnit } from "@/lib/desk";
@@ -181,6 +182,7 @@ function Ranked({ course, test }: { course: DeskCourse; test: DeskTest }) {
             <Link to={`/desk/practice?course=${course.key}&topic=${encodeURIComponent(r.topic)}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2/60">
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold leading-snug">{r.name}</span>
+                <PaperCells seen={r.seen} of={r.of} />
                 <span className="block text-xs font-medium text-muted">
                   {r.unit ? `Unit ${r.unit} · ` : ""}asked in {r.seen} of {r.of} papers
                 </span>

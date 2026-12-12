@@ -261,64 +261,6 @@ export async function shareCard(blob: Blob, filename: string): Promise<"shared" 
   return "saved";
 }
 
-// ---------------------------------------------------------------------
-// Survival plan card
-// ---------------------------------------------------------------------
-
-export interface SurvivalShare {
-  headline: string;
-  freeDays: string[];
-  deadline: string | null;
-  lost: string[];
-  footer: string;
-}
-
-/**
- * The plan is more shareable than a grade. "here are the 3 days I can
- * skip in September" is a thing people actually send each other; an SGPA
- * is a thing people screenshot once.
- */
-export async function renderSurvivalCard(data: SurvivalShare): Promise<Blob> {
-  const { canvas, ctx } = blankCard("212,245,69", 0.22, W * 0.2, 90, 700);
-
-  ctx.fillStyle = "#d4f545";
-  ctx.font = `700 40px ${sans}`;
-  ctx.fillText("survival plan", 80, 140);
-
-  ctx.fillStyle = "#ffffff";
-  ctx.font = `800 76px ${sans}`;
-  wrap(ctx, data.headline, 80, 250, W - 160, 84);
-
-  let y = 470;
-  if (data.deadline) {
-    ctx.fillStyle = "#facc15";
-    ctx.font = `700 34px ${sans}`;
-    wrap(ctx, data.deadline, 80, y, W - 160, 44);
-    y += 110;
-  }
-
-  if (data.freeDays.length) {
-    ctx.fillStyle = "#9ca3af";
-    ctx.font = `600 28px ${sans}`;
-    ctx.fillText("days off left", 80, y);
-    y += 56;
-    ctx.fillStyle = "#4ade80";
-    ctx.font = `800 44px ${sans}`;
-    // Only what fits; the count in the headline carries the rest.
-    ctx.fillText(data.freeDays.slice(0, 6).join("  ·  "), 80, y);
-    y += 96;
-  }
-
-  if (data.lost.length) {
-    ctx.fillStyle = "#fb7185";
-    ctx.font = `700 30px ${sans}`;
-    wrap(ctx, `already gone: ${data.lost.join(", ")}`, 80, y, W - 160, 40);
-  }
-
-  footer(ctx, data.footer);
-  return toPng(canvas);
-}
-
 /** Break `text` to `maxWidth`, drawing each line `lineHeight` apart. */
 function wrap(
   ctx: CanvasRenderingContext2D,

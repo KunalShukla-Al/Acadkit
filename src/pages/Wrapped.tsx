@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -23,7 +23,6 @@ import { renderWrappedCard, shareCard } from "@/lib/shareCard";
 import { COPY } from "@/lib/copy";
 import { say, VOICE } from "@/lib/voice";
 import { useTone } from "@/hooks/useTone";
-import { useSwipe } from "@/hooks/useSwipe";
 import { useAppStore } from "@/store/app";
 import { cn } from "@/lib/utils";
 import { useDialog } from "@/hooks/useDialog";
@@ -37,6 +36,47 @@ interface Slide {
   id: string;
   render: () => React.ReactNode;
 }
+
+/**
+ * The deck's three faces, in turn. Each sets the text colours for its own background, so a slide
+ * reads the same on any face. The colour utilities resolve at the root, so the --color-* values
+ * are set here, not the theme's raw tokens.
+ */
+const FACES: Array<{ className: string; style?: CSSProperties }> = [
+  {
+    className: "bg-brand",
+    style: {
+      "--color-ink": "hsl(var(--brand-ink))",
+      "--color-muted": "hsl(var(--brand-ink) / 0.62)",
+      "--color-good-deep": "hsl(var(--brand-ink))",
+      "--color-bad-deep": "hsl(var(--brand-ink))",
+      "--line": "var(--brand-ink)",
+      color: "hsl(var(--brand-ink))",
+    } as CSSProperties,
+  },
+  {
+    className: "border-2 border-white/15",
+    style: {
+      background: "#0f0f0f",
+      "--color-ink": "#fafafa",
+      "--color-muted": "#a3a3a3",
+      "--color-good-deep": "#4ade80",
+      "--color-bad-deep": "#f87171",
+      "--line": "0 0% 100%",
+      color: "#fafafa",
+    } as CSSProperties,
+  },
+  { className: "card" },
+];
+
+/** Where the top card and the two fanned behind it sit. */
+const DEPTH = [
+  { x: 0, y: 0, rotate: 0, scale: 1, opacity: 1 },
+  { x: 12, y: 14, rotate: 3, scale: 0.95, opacity: 1 },
+  { x: -12, y: 26, rotate: -3, scale: 0.9, opacity: 1 },
+];
+const OFF_LEFT = { x: "-115%", y: 0, rotate: -14, scale: 1, opacity: 0 };
+const BEHIND = { x: 0, y: 40, rotate: 0, scale: 0.85, opacity: 0 };
 
 export default function Wrapped() {
   const tone = useTone();
@@ -78,6 +118,8 @@ export default function Wrapped() {
   );
 
   const [index, setIndex] = useState(0);
+  // Which way the deck last moved: forward flies the top card off, back brings one in from the left.
+  const [dir, setDir] = useState(1);
   const [sharing, setSharing] = useState(false);
   const [shareNote, setShareNote] = useState<string | null>(null);
 
@@ -86,20 +128,13 @@ export default function Wrapped() {
     [data, sgpa, tone, name]
   );
 
-  const go = (delta: number) =>
+  const go = (delta: number) => {
+    setDir(delta);
     setIndex((i) => Math.min(slides.length - 1, Math.max(0, i + delta)));
-
-  /** A completed swipe still ends in a click on most browsers, and the card advances on tap, so an unguarded swipe left moved two cards. */
-  const justSwiped = useRef(false);
-  const swiped = (delta: number) => {
-    justSwiped.current = true;
-    setTimeout(() => (justSwiped.current = false), 400);
-    go(delta);
   };
-  const swipe = useSwipe(
-    () => swiped(1),
-    () => swiped(-1)
-  );
+
+  /** A drag ends in a click too, and a tap advances, so the click that follows a drag is ignored. */
+  const dragged = useRef(false);
 
   async function onShare() {
     setSharing(true);
@@ -162,8 +197,6 @@ export default function Wrapped() {
     );
   }
 
-  const current = slides[Math.min(index, slides.length - 1)];
-
   return (
     <div className="space-y-4">
       <BackLink />
@@ -194,24 +227,54 @@ export default function Wrapped() {
         ))}
       </div>
 
-      <div
-        {...swipe}
-        className="relative min-h-88 touch-pan-y select-none"
-        onClick={() => {
-          if (!justSwiped.current) go(1);
-        }}
-      >
-        <AnimatePresence mode="wait">
-          <motion.section
-            key={current.id}
-            initial={{ opacity: 0, y: 16, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -12, scale: 0.98 }}
-            transition={{ type: "spring", stiffness: 300, damping: 30 }}
-            className="card flex min-h-88 flex-col justify-center p-7"
-          >
-            {current.render()}
-          </motion.section>
+      {/* The deck: the card on top, the next two fanned behind it. Drag the top one away, or tap it, for the next. */}
+      <div className="grid select-none pb-8">
+        <AnimatePresence initial={false} custom={dir}>
+          {[2, 1, 0].map((depth) => {
+            const at = index + depth;
+            if (at >= slides.length) return null;
+            const slide = slides[at];
+            const face = FACES[at % FACES.length];
+            const top = depth === 0;
+            return (
+              <motion.section
+                key={slide.id}
+                custom={dir}
+                variants={{
+                  enter: (d: number) => (d < 0 ? OFF_LEFT : BEHIND),
+                  leave: (d: number) => (d > 0 ? OFF_LEFT : BEHIND),
+                }}
+                initial="enter"
+                animate={DEPTH[depth]}
+                exit="leave"
+                transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                drag={top ? "x" : false}
+                dragSnapToOrigin
+                onDragStart={() => (dragged.current = true)}
+                onDragEnd={(_, info) => {
+                  setTimeout(() => (dragged.current = false), 300);
+                  if (info.offset.x < -60) go(1);
+                  else if (info.offset.x > 60) go(-1);
+                }}
+                onClick={
+                  top
+                    ? () => {
+                        if (!dragged.current) go(1);
+                      }
+                    : undefined
+                }
+                aria-hidden={!top}
+                style={{ ...face.style, zIndex: 10 - depth }}
+                className={cn(
+                  "flex min-h-88 flex-col justify-center rounded-[var(--radius-card)] p-7 [grid-area:1/1]",
+                  face.className,
+                  top ? "cursor-pointer touch-pan-y" : "pointer-events-none"
+                )}
+              >
+                {top && slide.render()}
+              </motion.section>
+            );
+          })}
         </AnimatePresence>
       </div>
 
@@ -502,7 +565,35 @@ function buildSlides(
     });
   }
 
+  slides.push({
+    id: "summary",
+    render: () => (
+      <>
+        <p className="text-xs font-bold uppercase tracking-[0.22em] text-muted">{say(VOICE.wrappedTitle, tone)}</p>
+        <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-6">
+          <Stat value={data.hours} label={say(VOICE.wrappedHours, tone, data.hours)} />
+          <Stat value={data.attended} label={say(VOICE.wrappedAttended, tone)} />
+          <Stat value={data.missed} label={say(VOICE.wrappedMissed, tone)} />
+          {sgpa !== null ? (
+            <Stat value={sgpa.toFixed(2)} label="predicted SGPA" />
+          ) : data.cleanStreak > 0 ? (
+            <Stat value={data.cleanStreak} label="day clean streak" />
+          ) : null}
+        </div>
+      </>
+    ),
+  });
+
   return slides;
+}
+
+function Stat({ value, label }: { value: number | string; label: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-4xl font-extrabold tabular">{value}</p>
+      <p className="mt-1 text-xs font-bold leading-snug">{label}</p>
+    </div>
+  );
 }
 
 function Big({

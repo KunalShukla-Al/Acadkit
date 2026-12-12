@@ -26,7 +26,7 @@ test("an account whose saved theme was retired is put right, and OLED still pick
 
 test("old home-screen bookmarks land on their pages", async ({ signedIn: page }) => {
   for (const [from, to] of [
-    ["/insights", "/skips"],
+    ["/insights", "/attendance"],
     ["/you#notifications", "/settings#notifications"],
     ["/plan", "/calendar"],
     ["/files", "/study"],

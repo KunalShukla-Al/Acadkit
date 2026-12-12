@@ -49,7 +49,7 @@ export function TaskRow({
         aria-label={`${done ? "Untick" : "Tick"}: ${task.text}`}
         className={cn(
           "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 transition-colors",
-          done ? "border-good bg-good text-bg" : "border-line hover:border-accent"
+          done ? "border-brand bg-brand text-brand-ink" : "border-line hover:border-accent"
         )}
       >
         {done && <Check className="h-4 w-4" strokeWidth={3} />}
@@ -57,7 +57,7 @@ export function TaskRow({
       <div className="min-w-0 flex-1">
         <p className={cn("text-sm font-semibold leading-snug", done && "text-muted line-through")}>{task.text}</p>
         <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-muted">
-          <SubjectTag subject={subject} />
+          <SubjectTag subject={subject} className="rounded-md bg-surface-2 px-1.5 py-0.5 text-ink" />
           {minutes && (
             <span className="inline-flex items-center gap-1">
               <Clock3 className="h-3 w-3" aria-hidden />

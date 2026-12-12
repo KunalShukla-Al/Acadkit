@@ -4,7 +4,7 @@ import { expect, MOCK_API, serverRows, test, waitForLaunch } from "./fixtures";
  * The type hierarchy every theme shares, on a phone: nothing readable under 11px (Apple's floor),
  * one size for every section label (.eyebrow), and one page-title size across the screens.
  */
-const PAGES = ["/", "/timetable", "/attendance", "/marks", "/study", "/desk", "/settings", "/deadlines", "/calendar", "/skips", "/history", "/desk/priorities", "/subject/21CSC202J"];
+const PAGES = ["/", "/timetable", "/attendance", "/marks", "/study", "/desk", "/settings", "/deadlines", "/calendar", "/history", "/desk/priorities", "/subject/21CSC202J"];
 
 for (const theme of ["brutalist", "oled", "studio"])
   test(`${theme}: legible and one hierarchy on every screen`, async ({ signedIn: page }) => {

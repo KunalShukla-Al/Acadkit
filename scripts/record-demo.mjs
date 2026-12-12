@@ -118,9 +118,6 @@ try {
   await shot(2000);
   await page.keyboard.press("Escape");
 
-  await page.goto(`${APP}/skips`);
-  await shot(2400);
-
   await page.goto(`${APP}/study`);
   await shot(2200);
 

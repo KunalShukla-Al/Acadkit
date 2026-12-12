@@ -12,6 +12,7 @@ import { paperLabel, practiceTopics, practiceUnits, questionsOf, randomQuestion 
 import { viewerHref } from "@/lib/viewer";
 import { useViewerLinkState } from "@/hooks/useViewerLink";
 import { ConnectedLine } from "@/components/connected-line";
+import { PaperCells } from "@/components/viz/paper-cells";
 import { useLinks } from "@/hooks/useLinks";
 import { courseOfPath, questionFor } from "@/lib/connected";
 import { cn } from "@/lib/utils";
@@ -140,6 +141,7 @@ export default function Practice() {
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold">{t.label}</span>
+                      <PaperCells seen={t.papers} of={data.papers} />
                       <span className="block text-xs font-medium text-muted">
                         {t.papers} of {data.papers} papers
                         {t.latest ? ` · last ${t.latest}` : ""}

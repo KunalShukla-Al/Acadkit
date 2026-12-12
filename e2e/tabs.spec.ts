@@ -18,7 +18,7 @@ test("the bar is the five tabs, each lit for its pages, and the corner's and the
     await page.goto(path);
     await expect(lit, path).toHaveText(tab);
   }
-  for (const path of ["/desk", "/desk/practice", "/calendar", "/skips", "/settings", "/history"]) {
+  for (const path of ["/desk", "/desk/practice", "/calendar", "/settings", "/history"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(lit, path).toHaveCount(0);
@@ -109,7 +109,7 @@ test("holding the corner opens the pages used now and then, and the phone's top 
   await corner(page).click({ button: "right" });
   const menu = page.getByRole("dialog", { name: "More" });
   await expect(menu.getByRole("button", { name: "Close" })).toBeFocused();
-  await expect(menu.getByRole("button").filter({ hasText: /\w/ })).toHaveText([/skips/i, /history/i, /settings/i]);
+  await expect(menu.getByRole("button").filter({ hasText: /\w/ })).toHaveText([/history/i, /settings/i]);
 
   await menu.getByRole("button", { name: /^settings$/i }).click();
   await expect(page).toHaveURL("/settings");
@@ -142,8 +142,9 @@ test("old links (notifications, bookmarks, the Shortcuts) land on the page they 
   const lands = [
     ["/grades", "/attendance"],
     ["/grades?show=marks", "/marks"],
-    ["/grades?show=skips", "/skips"],
-    ["/survival", "/skips"],
+    ["/grades?show=skips", "/attendance"],
+    ["/survival", "/attendance"],
+    ["/skips", "/attendance"],
     ["/plan", "/calendar"],
     ["/plan?show=runup", "/desk"],
     ["/runup", "/desk"],
@@ -192,7 +193,7 @@ async function playing(page: Page): Promise<number> {
 
 test("nothing plays in: what a page shows is there when you arrive", async ({ signedIn: page }) => {
   test.setTimeout(90_000);
-  for (const path of ["/", "/timetable", "/attendance", "/marks", "/study", "/desk", "/deadlines", "/calendar", "/skips", "/settings", "/history"]) {
+  for (const path of ["/", "/timetable", "/attendance", "/marks", "/study", "/desk", "/deadlines", "/calendar", "/settings", "/history"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await playing(page), path).toBe(0);

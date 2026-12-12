@@ -90,12 +90,26 @@ export default function Practice() {
     <div className="mx-auto max-w-3xl space-y-4">
       <CoursePills courses={courses} value={entry.key} onChange={(k) => setParams({ course: k }, { replace: true })} />
       <Filters course={c} params={params} set={set} />
-      <p className="px-1 text-xs font-medium text-muted tabular">
-        {c.name}: {cov.attempted}/{cov.total} attempted
-        {cov.graded ? ` · ${cov.correct}/${cov.graded} MCQs right` : ""}
-        {cov.flagged ? ` · ${cov.flagged} to revise` : ""} · keys for {cov.keyed}/{cov.mcqs} MCQs · worked answers for {cov.solved}/{cov.written} written
-        {cov.related ? ` (${cov.related} more with a related answer)` : ""}
-      </p>
+      {/* The course's count and a thin lime bar on top, the Desk's checklist look; the rest below. */}
+      <div className="px-1">
+        <div className="flex items-end justify-between gap-3">
+          <p className="min-w-0 truncate text-sm font-bold">{c.name}</p>
+          <p className="flex shrink-0 items-baseline gap-1.5">
+            <span className="eyebrow text-muted">attempted</span>{" "}
+            <span className="text-lg font-extrabold leading-none tabular">
+              {cov.attempted}/{cov.total}
+            </span>
+          </p>
+        </div>
+        <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+          <div className="h-full bg-brand transition-[width]" style={{ width: `${cov.total ? (cov.attempted / cov.total) * 100 : 0}%` }} />
+        </div>
+        <p className="mt-1.5 text-xs font-medium text-muted tabular">
+          {cov.graded ? `${cov.correct}/${cov.graded} MCQs right · ` : ""}
+          {cov.flagged ? `${cov.flagged} to revise · ` : ""}keys for {cov.keyed}/{cov.mcqs} MCQs · worked answers for {cov.solved}/{cov.written} written
+          {cov.related ? ` (${cov.related} more with a related answer)` : ""}
+        </p>
+      </div>
       {item ? (
         <>
           <QuestionCard key={item.key} course={c} item={item} progress={progress.get(item.key) ?? null} />

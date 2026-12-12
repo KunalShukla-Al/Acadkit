@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
-import { CalendarX2, ChevronRight, History, Settings, X, type LucideIcon } from "lucide-react";
+import { ChevronRight, History, Settings, X, type LucideIcon } from "lucide-react";
 import { CornerMark } from "@/components/layout/corner-mark";
 import { CORNER, CORNER_INSET, cornerBox, cornerRadius } from "@/components/layout/corner-shape";
 import { cn } from "@/lib/utils";
@@ -13,7 +13,6 @@ interface Item {
 
 /** What the corner holds: the pages used now and then. */
 const ITEMS: Item[] = [
-  { label: "Skips", icon: CalendarX2, to: "/skips" },
   { label: "History", icon: History, to: "/history" },
   { label: "Settings", icon: Settings, to: "/settings" },
 ];

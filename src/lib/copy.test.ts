@@ -21,7 +21,6 @@ describe("the app's functional copy", () => {
     expect(COPY.syncStale(7)).toContain("7 days old");
     expect(COPY.forecastSelected(1, 1)).toBe("Skipping 1 day · 1 class");
     expect(COPY.forecastSelected(2, 5)).toBe("Skipping 2 days · 5 classes");
-    expect(COPY.planLost(1)).toBe("1 subject can no longer reach the attendance bar.");
     expect([COPY.freeDayLeft(0), COPY.freeDayLeft(1)]).toEqual(["No skippable days left.", "1 skippable day left."]);
   });
 

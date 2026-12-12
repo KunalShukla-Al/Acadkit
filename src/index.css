@@ -523,12 +523,18 @@
   }
 }
 
-/* A card a subject chip just jumped to: lands below the sticky header, and glows for a moment. */
+/* A card a subject chip just jumped to: lands just below the sticky header, whose height includes
+   an installed iPhone's status bar, then a ring flashes round it and fades. */
 [id^="att-"], [id^="attf-"], [id^="marks-"], [id^="tgt-"] {
-  scroll-margin-top: 5rem;
+  scroll-margin-top: calc(var(--spacing-safe-t, 0px) + 4rem);
 }
 [data-jumped] {
-  outline: 2px solid hsl(var(--accent));
+  outline: 2px solid transparent;
   outline-offset: 2px;
-  transition: outline-color 1.2s ease-out;
+  animation: jump-flash 0.7s ease-out;
+}
+@keyframes jump-flash {
+  from {
+    outline-color: hsl(var(--accent));
+  }
 }

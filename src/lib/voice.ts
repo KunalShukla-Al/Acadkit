@@ -206,10 +206,6 @@ export const VOICE = {
 
 
 
-  survivalTitle: pick({
-    plain: () => "Days you can skip",
-    brutal: () => "days you can vanish",
-  }),
 
 
 

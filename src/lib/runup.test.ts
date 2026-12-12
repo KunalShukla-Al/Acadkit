@@ -23,8 +23,6 @@ import {
   stepDay,
   topicCounts,
   totalMinutes,
-  undatedEvents,
-  upcomingEvents,
   assemble,
   fromV1,
   type RunupData,
@@ -166,11 +164,8 @@ describe("a day's list", () => {
 });
 
 describe("events", () => {
-  it("finds a day's events, the ones coming up, and the undated ones", () => {
+  it("finds a day's events", () => {
     expect(eventsOn(plan, "2026-10-14").map((e) => e.id)).toEqual(["ft2"]);
-    expect(upcomingEvents(plan, "2026-10-15").map((e) => e.id)).toEqual(["endsem"]);
-    expect(upcomingEvents(plan, "2026-10-01", 1).map((e) => e.id)).toEqual(["ft2"]);
-    expect(undatedEvents(plan).map((e) => e.id)).toEqual(["ct2"]);
   });
 
   it("tracks the tasks that prepare for an event", () => {
