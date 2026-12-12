@@ -8,6 +8,7 @@ import {
   roomLeft,
   clearPins,
   followManifest,
+  offlineSummary,
   pinnedBytes,
   pinnedKeys,
   readPins,
@@ -151,5 +152,31 @@ describe("pins belong to the account", () => {
     // The pinned file is the oldest and by far the largest, yet only unpinned files go, and only to fit.
     expect(evictionPlan(index, 60, keys)).toEqual(["old"]);
     expect(evictionPlan(index, 0, keys)).toEqual(["old", "recent"]);
+  });
+});
+
+describe("the offline summary", () => {
+  const at = 0;
+  const files = [file("a.pdf", 80 * MB), file("b.pdf", 20 * MB)];
+
+  it("sizes from the manifest, so a finished folder is whole and full", () => {
+    const pins: Pins = { "a.pdf": { key: "k", size: 50 * MB, state: "ready", at }, "b.pdf": { key: "k", size: 10 * MB, state: "ready", at } };
+    const s = offlineSummary(pins, files);
+    expect([s.used, s.total, s.count, s.done]).toEqual([100 * MB, 100 * MB, 2, true]);
+  });
+
+  it("isn't done while a file is missing, downloading or failed", () => {
+    const ready = { key: "k", size: 80 * MB, state: "ready" as const, at };
+    expect(offlineSummary({ "a.pdf": ready }, files).done).toBe(false);
+    const coming = offlineSummary({ "a.pdf": ready, "b.pdf": { key: "k", size: 20 * MB, state: "downloading", at } }, files);
+    expect([coming.here.length, coming.coming, coming.done]).toEqual([1, 1, false]);
+    const failed = offlineSummary({ "a.pdf": ready, "b.pdf": { key: "k", size: 20 * MB, state: "failed", at, error: "No room" } }, files);
+    expect([failed.failed, failed.done]).toEqual([["b.pdf"], false]);
+  });
+
+  it("leaves a kept file the folder no longer lists out of the count", () => {
+    const ready = { key: "k", size: MB, state: "ready" as const, at };
+    const s = offlineSummary({ "a.pdf": ready, "b.pdf": ready, "gone.pdf": ready }, files);
+    expect([s.here.length, s.count, s.done]).toEqual([2, 2, true]);
   });
 });

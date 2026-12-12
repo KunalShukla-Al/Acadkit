@@ -175,6 +175,14 @@ export function formatSize(bytes: number): string {
   return `${Number((bytes / 1024 ** 3).toFixed(2))} GB`;
 }
 
+/** "336.6 / 397.1 MB": the total's unit once, so the pair fits beside the count on a phone. */
+export function sizePair(used: number, total: number) {
+  const unit = formatSize(total).split(" ")[1];
+  const per = { B: 1, KB: 1024, MB: 1024 ** 2, GB: 1024 ** 3 }[unit] ?? 1;
+  const digits = unit === "MB" ? 1 : unit === "GB" ? 2 : 0;
+  return `${Number((used / per).toFixed(digits))} / ${formatSize(total)}`;
+}
+
 // ---------- storage (scripts/lib/storage.mjs) ----------
 
 /** What the bucket holds after the last sync, against the free plan's 1 GB: <pin>/storage.json. */

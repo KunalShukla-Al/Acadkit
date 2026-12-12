@@ -46,15 +46,16 @@ so iOS doesn't clear pinned files when the phone runs short of space.
   failure it says how many failed, and its sheet lists each file's result, with Try again.
 - **File rows.** A small mark beside the size for a pinned file. Holding a row (or right-clicking
   it) opens its menu, whose first action keeps it offline or takes it off.
-- **Study's offline meter.** Under the storage meter while there are pins: how many of the folder's
-  files are on this device and their size, counting only copies that have arrived, with how many
-  are still downloading and how many failed. With every file here it says "all N files" and a full
-  bar. Tapped, it lists every pinned file with a Remove button, failed ones first with
+- **Study's offline meter.** Under the storage meter while files are downloading, failed or only
+  partly kept, on one line: "Downloading · 275 of 305" or "Offline · 2 of 3 · 1 failed", and the
+  sizes as "336.6 / 397.1 MB". Sizes are the manifest's, so the bar fills as the folder does. Once
+  every file is here it goes. Tapped, it lists every pinned file with a Remove button, failed ones first with
   why and a Try again. Its main action is Try all again while any failed, else Remove all, which
   also turns auto-download off so the files don't come straight back.
 - **Settings → Auto-download.** Off by default. On, every file in the folder is pinned at once,
   and each one a sync adds as soon as the app sees it. A file removed by hand comes back at the
-  next sync while it's on.
+  next sync while it's on. With the whole folder here, the row says "All N files are on this
+  device · size", and tapping that opens the meter's list.
 
 ## Removing
 

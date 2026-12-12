@@ -42,6 +42,10 @@ import { useSession } from "@/hooks/useSession";
 import { useResetOn } from "@/hooks/useResetOn";
 import { usePendingAutoMarks } from "@/hooks/useAutoMark";
 import { useToday } from "@/hooks/useToday";
+import { useOfflinePins } from "@/hooks/useOfflinePins";
+import { useStudyManifest } from "@/hooks/useStudyManifest";
+import { OfflineSheet } from "@/components/study/offline-meter";
+import { offlineSummary } from "@/lib/offlinePins";
 import {
   useAttendance,
   useAutoMark,
@@ -519,14 +523,33 @@ function TomorrowRow() {
   );
 }
 
-/** Auto-download: every file in the folder is kept offline here, each new one as it syncs (src/lib/pinKeeper.ts). */
+/**
+ * Auto-download: every file in the folder is kept offline here, each new one as it syncs
+ * (src/lib/pinKeeper.ts). Once they're all here, Study's meter goes and this row says so; tapped,
+ * it lists them, with Remove all.
+ */
 function AutoDownloadRow() {
   const on = useAppStore((s) => s.autoDownload);
   const setOn = useAppStore((s) => s.setAutoDownload);
+  const pins = useOfflinePins();
+  const { files } = useStudyManifest();
+  const [open, setOpen] = useState(false);
+  const kept = offlineSummary(pins, files);
+  const hint =
+    kept.all.length && kept.done ? (
+      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className="text-left hover:text-ink">
+        {kept.count === 1 ? "The folder's file is" : `All ${kept.count} files are`} on this device · {formatSize(kept.used)}
+      </button>
+    ) : (
+      "Every file downloads here for offline use, and each new one as soon as it syncs, while AcadKit is open"
+    );
   return (
-    <Row icon={ArrowDownToLine} label="Auto-download" hint="Every file downloads here for offline use, and each new one as soon as it syncs, while AcadKit is open">
-      <Switch checked={on} onChange={setOn} label="Auto-download" tone="accent" />
-    </Row>
+    <>
+      <Row icon={ArrowDownToLine} label="Auto-download" hint={hint}>
+        <Switch checked={on} onChange={setOn} label="Auto-download" tone="accent" />
+      </Row>
+      <OfflineSheet open={open} onOpenChange={setOpen} files={files} />
+    </>
   );
 }
 
