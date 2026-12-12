@@ -5,7 +5,7 @@ test("a class Saturday follows the day order picked for it", async ({ signedIn: 
   await page.goto("/calendar");
   await page.getByRole("button", { name: "10", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("Weekend");
-  await page.getByRole("button", { name: "Day Order 3" }).click();
+  await page.getByRole("button", { name: "Day Order 3", exact: true }).click();
   await expect(page.getByRole("button", { name: /^10\s?D3$/ })).toBeVisible();
 
   const [settings] = await serverRows<{ declared_holidays: Array<{ date: string; day_order?: number }> }>(

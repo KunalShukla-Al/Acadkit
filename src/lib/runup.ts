@@ -283,19 +283,6 @@ export function eventsOn(data: RunupData, date: string): RunupEvent[] {
   return data.events.filter((e) => e.date === date);
 }
 
-/** Dated events from `from` on, soonest first. */
-export function upcomingEvents(data: RunupData, from: string, limit = Infinity): RunupEvent[] {
-  return data.events
-    .filter((e) => e.date !== null && e.date >= from)
-    .sort((a, b) => a.date!.localeCompare(b.date!))
-    .slice(0, limit);
-}
-
-/** Events with no date yet. */
-export function undatedEvents(data: RunupData): RunupEvent[] {
-  return data.events.filter((e) => e.date === null);
-}
-
 /** "today", "tomorrow", "in 5 days", "3 days ago". */
 export function relativeDay(from: string, to: string): string {
   const n = diffDays(from, to);

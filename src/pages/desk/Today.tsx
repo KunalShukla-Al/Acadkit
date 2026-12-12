@@ -4,20 +4,17 @@ import { CalendarRange } from "lucide-react";
 import { DayStrip } from "@/components/runup/day-strip";
 import { DayView } from "@/components/runup/day-view";
 import { PlanCalendar } from "@/components/runup/plan-calendar";
-import { caption, EventRow } from "@/components/runup/shared";
-import { useRunupTarget, useSubjectByCode } from "@/components/runup/lookup";
 import { EmptyState, Skeleton } from "@/components/ui/misc";
 import { useSetPlanTick } from "@/hooks/useData";
 import { useRunup, useTodayISO } from "@/hooks/useRunup";
 import { useSwipe } from "@/hooks/useSwipe";
-import { openingDay, parseDay, phase, stepDay, undatedEvents, upcomingEvents } from "@/lib/runup";
-import { cn } from "@/lib/utils";
+import { openingDay, parseDay, phase, stepDay } from "@/lib/runup";
 
 /**
  * The Desk's Today: the day plan one day at a time, with today's targets
- * to tick, anything left from earlier days, the classes you can't miss, and
- * what's coming. The phone flicks between days (the strip, or a swipe); the
- * Mac keeps the whole calendar beside the day and takes the arrow keys.
+ * to tick and anything left from earlier days. Classes live on Today and
+ * what's coming on Deadlines. The phone flicks between days (the strip, or a
+ * swipe); the Mac keeps the whole calendar beside the day and takes the arrow keys.
  */
 export default function Today() {
   const { date: param } = useParams();
@@ -25,8 +22,6 @@ export default function Today() {
   const today = useTodayISO();
   const { plan, done } = useRunup();
   const tick = useSetPlanTick();
-  const subjectByCode = useSubjectByCode();
-  const targetFor = useRunupTarget();
 
   const data = plan.data ?? null;
   const parsed = parseDay(param);
@@ -81,22 +76,12 @@ export default function Today() {
   if (param && parsed !== date) return <Navigate to="/desk" replace />;
 
   const onToggle = (task_id: string, isDone: boolean) => tick.mutate({ task_id, done: isDone });
-  const coming = upcomingEvents(data, today, 8);
-  const undated = undatedEvents(data);
 
   return (
     <div className="lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-8">
       <aside className="hidden lg:block">
         <div className="sticky top-8 max-h-[calc(100dvh-4rem)] space-y-6 overflow-y-auto pb-4 scrollbar-none">
           <PlanCalendar plan={data} done={done} today={today} selected={date} />
-          {(coming.length > 0 || undated.length > 0) && (
-            <section className="card divide-y overflow-hidden p-0" aria-label="Coming up">
-              <p className={cn(caption, "px-4 py-3")}>Coming up</p>
-              {[...coming, ...undated].map((e) => (
-                <EventRow key={e.id} event={e} today={today} subject={subjectByCode(e.subject_code)} target={targetFor(e)} />
-              ))}
-            </section>
-          )}
           <p className="px-1 text-[11px] font-medium text-muted">← → move a day · T for today</p>
         </div>
       </aside>

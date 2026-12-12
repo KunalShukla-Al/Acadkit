@@ -1,11 +1,11 @@
 /** Study files kept on this device, so opening one you've opened before costs no download at all - and works with no signal. */
 
 import { accountEpoch, stillCurrent } from "@/lib/account";
-import { PIN_BUDGET, pinnedKeys } from "@/lib/offlinePins";
+import { pinnedKeys } from "@/lib/offlinePins";
 
 const CACHE = "acadkit-files-v1";
 const INDEX = "acadkit:file-cache";
-/** What unpinned files may take before the least recently opened go. Pins have their own budget (src/lib/offlinePins.ts). */
+/** What unpinned files may take before the least recently opened go. Pins are counted apart (src/lib/offlinePins.ts). */
 export const CAP_BYTES = 400 * 1024 * 1024;
 
 export interface CacheEntry {
@@ -83,8 +83,8 @@ export async function isCached(key: string): Promise<boolean> {
  */
 export async function storeFile(key: string, blob: Blob, epoch = accountEpoch()): Promise<void> {
   const pinned = pinnedKeys();
-  // One unpinned file may take a quarter of the cap; a pinned one, what its pin was allowed.
-  if (!available() || blob.size > (pinned.has(key) ? PIN_BUDGET : CAP_BYTES / 4) || !stillCurrent(epoch)) return;
+  // One unpinned file may take a quarter of the cap; a pinned one, whatever room its pin found.
+  if (!available() || (!pinned.has(key) && blob.size > CAP_BYTES / 4) || !stillCurrent(epoch)) return;
   try {
     const cache = await caches.open(CACHE);
     if (!stillCurrent(epoch)) return;

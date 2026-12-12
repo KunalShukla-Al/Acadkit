@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { downloadStudyKey } from "@/api/studyFiles";
 import { storeFile, verifyCached } from "@/lib/fileCache";
-import { clearPins, currentPins, PIN_BUDGET } from "@/lib/offlinePins";
-import { followFiles, keepPins, pinFile, pinFiles, PIN_FAILED, retryPin, retryPins, unpinFiles } from "@/lib/pinKeeper";
+import { clearPins, currentPins } from "@/lib/offlinePins";
+import { followFiles, keepPins, measureRoom, pinFile, pinFiles, PIN_FAILED, retryPin, retryPins, unpinFiles } from "@/lib/pinKeeper";
 import { storePin } from "@/lib/pin";
 import type { StudyFile } from "@/lib/studyFiles";
 
@@ -33,6 +33,16 @@ const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 /** A file whose key names the hash of `text`, as the sync names them. */
 const file = (path: string, text: string): StudyFile => ({ path, key: `1234/blobs/${sha(text)}.pdf`, size: text.length, mtime: 0 });
 
+const MB = 1024 * 1024;
+
+/** What the browser reports: `room` bytes free, or (null) no estimate at all. Pins read it at the next measure. */
+async function deviceRoom(room: number | null) {
+  const storage = room === null ? undefined : { estimate: async () => ({ quota: room, usage: 0 }), persist: vi.fn(async () => true) };
+  Object.defineProperty(navigator, "storage", { value: storage, configurable: true });
+  await measureRoom();
+  return storage;
+}
+
 const settle = async () => {
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
 };
@@ -45,7 +55,10 @@ beforeEach(() => {
   download.mockReset();
   Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  await deviceRoom(null);
+});
 
 describe("pinning one file", () => {
   it("downloads it, and calls it ready only once the copy here checks out", async () => {
@@ -104,11 +117,24 @@ describe("pinning one file", () => {
     expect(currentPins()["OS/copy.pdf"].state).toBe("ready");
   });
 
-  it("refuses a file bigger than the room left, before downloading anything", () => {
-    const big = { ...file("OS/huge.pdf", "x"), size: PIN_BUDGET + 1 };
-    expect(pinFile(big)).toEqual({ ok: false, need: PIN_BUDGET + 1, left: PIN_BUDGET });
+  it("refuses a file bigger than the room the device has left, before downloading anything", async () => {
+    await deviceRoom(100 * MB);
+    const big = { ...file("OS/huge.pdf", "x"), size: 100 * MB + 1 };
+    expect(pinFile(big)).toEqual({ ok: false, need: 100 * MB + 1, left: 100 * MB });
     expect(currentPins()).toEqual({});
     expect(download).not.toHaveBeenCalled();
+  });
+
+  it("has no cap of its own where the browser gives no estimate", () => {
+    download.mockResolvedValue(bytes("x"));
+    expect(pinFile({ ...file("OS/huge.pdf", "x"), size: 4096 * MB })).toEqual({ ok: true });
+  });
+
+  it("asks the browser to keep the site's storage when the device runs short", async () => {
+    const storage = await deviceRoom(100 * MB);
+    download.mockResolvedValue(bytes("unit one notes"));
+    pinFile(file("OS/u1.pdf", "unit one notes"));
+    expect(storage!.persist).toHaveBeenCalledOnce();
   });
 });
 
@@ -130,8 +156,9 @@ describe("pinning a course", () => {
     expect(Object.values(currentPins()).every((p) => p.state === "ready")).toBe(true);
   });
 
-  it("pins none of a course that doesn't fit", () => {
-    const files = [file("OS/a.pdf", "a"), { ...file("OS/b.pdf", "b"), size: PIN_BUDGET }];
+  it("pins none of a course that doesn't fit", async () => {
+    await deviceRoom(100 * MB);
+    const files = [file("OS/a.pdf", "a"), { ...file("OS/b.pdf", "b"), size: 100 * MB }];
     expect(pinFiles(files)).toMatchObject({ ok: false });
     expect(currentPins()).toEqual({});
   });

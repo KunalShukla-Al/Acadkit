@@ -1,3 +1,4 @@
+import { Crown } from "lucide-react";
 import { Dot } from "@/components/ui/misc";
 import { MIN_ATTENDANCE, type SubjectAttendance } from "@acadkit/core/attendance";
 import { AnimatedNumber } from "@/components/viz/animated-number";
@@ -8,6 +9,10 @@ import { COPY } from "@/lib/copy";
 import { say, VOICE } from "@/lib/voice";
 import { useTone } from "@/hooks/useTone";
 import { cn } from "@/lib/utils";
+
+/** A subject with this many skips to spare turns black and gold. */
+const ROYAL = 12;
+const ROYAL_LOOK = { background: "#0f0f0f", color: "#f5c518" };
 
 /** Skips as a balance you spend, not a statistic you read. */
 export function BunkWallet({ stats }: { stats: SubjectAttendance[] }) {
@@ -56,9 +61,11 @@ export function BunkWallet({ stats }: { stats: SubjectAttendance[] }) {
         <ul className="divide-y">
           {wallet.credit.map(({ subject, left, onEdge }) => {
             const last = skipBy.get(subject.subject.id);
+            const royal = left >= ROYAL;
             return (
               <li
                 key={subject.subject.id}
+                style={royal ? ROYAL_LOOK : undefined}
                 className={cn(
                   "flex items-center gap-3 px-5 py-3",
                   // The tensest state in the app used to look like the
@@ -74,11 +81,12 @@ export function BunkWallet({ stats }: { stats: SubjectAttendance[] }) {
                       {COPY.onTheEdge()}
                     </span>
                   ) : last ? (
-                    <span className="mt-0.5 block text-[11px] font-medium text-muted">
+                    <span className={cn("mt-0.5 block text-[11px] font-medium", !royal && "text-muted")}>
                       {COPY.skipBy(formatDate(last, { day: "numeric", month: "short" }))}
                     </span>
                   ) : null}
                 </span>
+                {royal && <Crown aria-hidden className="h-4 w-4 shrink-0" />}
                 {/* A count, not a row of dots; it springs down when a skip is spent. */}
                 <span
                   className={cn(

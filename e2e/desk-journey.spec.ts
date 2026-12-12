@@ -22,7 +22,7 @@ test("progress made on the phone shows on the Mac, and back", async ({ signedIn:
   // Phone: tick a task, get an MCQ wrong, mark a written question attempted.
   await phone.goto("/desk");
   await phone.getByRole("button", tickFor("Two Gantt charts: FCFS and Round Robin")).click();
-  await expect(phone.getByText("1/2 done")).toBeVisible();
+  await expect(phone.getByText("done 1/2")).toBeVisible();
   await phone.goto("/desk/practice");
   await phone.getByRole("button", { name: /^C\s*Round robin/ }).click();
   await expect(phone.getByRole("button", { name: "To revise" })).toHaveAttribute("aria-pressed", "true");
@@ -43,7 +43,7 @@ test("progress made on the phone shows on the Mac, and back", async ({ signedIn:
   // Mac: untick the task. Phone: it's open again.
   await mac.goto("/desk");
   await mac.getByRole("button", tickFor("Two Gantt charts: FCFS and Round Robin")).click();
-  await expect(mac.getByText("0/2 done")).toBeVisible();
+  await expect(mac.getByText("done 0/2")).toBeVisible();
   await phone.goto("/desk");
   await waitForLaunch(phone);
   await expect(phone.getByRole("button", tickFor("Two Gantt charts: FCFS and Round Robin"))).toHaveAttribute("aria-pressed", "false");

@@ -13,13 +13,36 @@ import type { StudyFile } from "@/lib/studyFiles";
 export type PinResult = { ok: true } | { ok: false; need: number; left: number };
 
 /**
+ * What the browser says this device can still take, from its last estimate. Infinity until it
+ * answers, and where it can't: then a download that doesn't fit fails with why.
+ */
+let room = Infinity;
+
+/** Ask the browser again: when the app starts, and after each round of downloads. */
+export async function measureRoom(): Promise<void> {
+  let next = Infinity;
+  try {
+    const { quota, usage } = await navigator.storage.estimate();
+    if (quota !== undefined) next = Math.max(0, quota - (usage ?? 0));
+  } catch {
+    // No estimate in this browser.
+  }
+  room = next;
+}
+void measureRoom();
+
+/**
  * Pin files, a course's at once, and start keeping them. All or none: refused, with the numbers,
- * when they don't fit the budget.
+ * when they don't fit the room this device has left.
+ *
+ * A pin also asks the browser to keep the site's storage when the device runs short, so iOS
+ * doesn't clear pinned files to make space.
  */
 export function pinFiles(files: StudyFile[]): PinResult {
-  const res = addPins(currentPins(), files);
+  const res = addPins(currentPins(), files, Date.now(), room);
   if (!res.ok) return res;
   writePins(res.pins);
+  void navigator.storage?.persist?.()?.catch(() => {});
   void keepPins();
   return { ok: true };
 }
@@ -109,5 +132,6 @@ export async function keepPins(): Promise<void> {
     }
   } finally {
     running = false;
+    void measureRoom();
   }
 }

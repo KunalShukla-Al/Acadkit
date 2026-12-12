@@ -29,23 +29,38 @@ export function JumpPills({
   onJump?: (id: string) => void;
   className?: string;
 }) {
-  const timer = useRef<number | null>(null);
-  useEffect(() => () => {
-    if (timer.current) window.clearTimeout(timer.current);
-  }, []);
+  const frame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
   if (pills.length < 2) return null;
 
   const jump = (id: string) => {
     onJump?.(id);
+    cancelAnimationFrame(frame.current);
     // After the card has had a frame to open, so it lands where it ends up.
-    requestAnimationFrame(() => {
+    frame.current = requestAnimationFrame(() => {
       const el = document.getElementById(jumpTargetId(prefix, id));
       if (!el) return;
       const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
       el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-      el.setAttribute("data-jumped", "");
-      if (timer.current) window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => el.removeAttribute("data-jumped"), 1400);
+
+      // The card flashes once it has stopped moving, so the flash marks where it landed.
+      const start = performance.now();
+      let last = NaN;
+      let still = 0;
+      const watch = () => {
+        const top = el.getBoundingClientRect().top;
+        still = Math.abs(top - last) < 1 ? still + 1 : 0;
+        last = top;
+        if (still < 3 && performance.now() - start < 1500) {
+          frame.current = requestAnimationFrame(watch);
+          return;
+        }
+        el.removeAttribute("data-jumped");
+        void el.offsetWidth;
+        el.setAttribute("data-jumped", "");
+        el.addEventListener("animationend", () => el.removeAttribute("data-jumped"), { once: true });
+      };
+      frame.current = requestAnimationFrame(watch);
     });
   };
 

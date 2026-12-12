@@ -2,12 +2,13 @@ import { MarkHabitsCard } from "@/components/insights/habits-card";
 import { useMemo, useState, type CSSProperties } from "react";
 import { jumpTargetId } from "@/lib/jump";
 import { motion } from "motion/react";
-import { Plus, Target, TrendingUp } from "lucide-react";
+import { Plus, Target } from "lucide-react";
 import { ShareImageButton } from "@/components/share-image-button";
 import { Badge, Dot, Skeleton } from "@/components/ui/misc";
 import { SgpaDial } from "@/components/viz/sgpa-dial";
 import { GradeBadge } from "@/components/viz/grade-badge";
 import { RollingNumber } from "@/components/primitives/rolling-number";
+import { SubjectTicker } from "@/components/viz/subject-ticker";
 import { MarkSheet } from "@/components/sheets/mark-sheet";
 import {
   useAttendance,
@@ -120,26 +121,29 @@ function SubjectMarksCard({
         )}
       </div>
 
-      {/* Internals so far, raw, and the total they put you on pace for. */}
-      <div className="mt-3">
-        <div className="mb-1.5 flex items-baseline justify-between gap-3 text-xs font-semibold">
-          <span className="tabular">
-            <span className="text-muted">Internals so far</span>{" "}
-            <RollingNumber value={floorMarks(marks.internalObtained)} decimals={2} trim />
-            <span className="text-muted"> / {marks.internalMax}</span>
+      {/* Internals so far, as the ticker's headline (a plain line before any), and the total they're on pace for, kept small. */}
+      <SubjectTicker
+        tests={marks.internalComponents}
+        color={subject.color_hex}
+        obtained={floorMarks(marks.internalObtained)}
+        max={marks.internalMax}
+      />
+      {marks.internalComponents.length === 0 && (
+        <p className="mt-3 flex items-baseline justify-between gap-3 text-xs font-semibold tabular">
+          <span>
+            <span className="text-muted">Internals so far</span> 0<span className="text-muted"> / {marks.internalMax}</span>
           </span>
-          {marks.hasAnyMarks ? (
-            <span className="flex items-center gap-1 tabular">
-              <TrendingUp className="h-3.5 w-3.5 text-accent" />
-              <span className="text-muted">On pace</span>
-              <RollingNumber value={floorTotal(marks.predictedTotal)} decimals={2} trim />
-              <span className="text-muted">/ 100</span>
-            </span>
-          ) : (
-            <span className="text-muted">{COPY.noInternals()}</span>
-          )}
-        </div>
+          <span className="text-muted">{COPY.noInternals()}</span>
+        </p>
+      )}
+      <div className="mt-2">
         <Bar value={marks.internalObtained} max={marks.internalMax} color={subject.color_hex} />
+        {marks.hasAnyMarks && (
+          <p className="mt-1 text-right text-[11px] font-semibold text-muted tabular">
+            on pace for <RollingNumber value={floorTotal(marks.predictedTotal)} decimals={2} trim />
+            /100
+          </p>
+        )}
       </div>
 
       {/* One tile per component. On a wide card they share one row; on a narrow

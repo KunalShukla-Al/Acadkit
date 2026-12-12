@@ -12,7 +12,7 @@ test("Study's offline meter counts the pins, and removing them frees the space a
   await page.goto("/files");
   await waitForLaunch(page);
   const meter = page.getByRole("meter", { name: "Offline storage used" });
-  await expect(meter).toHaveAttribute("aria-valuetext", /^[\d.]+ (B|KB) of 500 MB$/);
+  await expect(meter).toHaveAttribute("aria-valuetext", /^[\d.]+ (B|KB) of [\d.]+ (B|KB|MB)$/);
   const before = Number(await meter.getAttribute("aria-valuenow"));
   expect(before).toBeGreaterThan(0);
   await expect(page.getByText("Offline · 3 files")).toBeVisible();

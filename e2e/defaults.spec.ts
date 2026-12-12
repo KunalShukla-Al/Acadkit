@@ -18,7 +18,7 @@ test("an account whose saved theme was retired is put right, and OLED still pick
   await expect.poll(async () => (await serverRows<{ theme: string }>(page.request, "settings"))[0].theme).toBe("brutalist");
 
   await page.goto("/settings");
-  await page.getByRole("tab", { name: "OLED" }).click();
+  await page.getByRole("radio", { name: "OLED" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "oled");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "oled");
@@ -26,7 +26,7 @@ test("an account whose saved theme was retired is put right, and OLED still pick
 
 test("old home-screen bookmarks land on their pages", async ({ signedIn: page }) => {
   for (const [from, to] of [
-    ["/insights", "/skips"],
+    ["/insights", "/attendance"],
     ["/you#notifications", "/settings#notifications"],
     ["/plan", "/calendar"],
     ["/files", "/study"],
@@ -42,7 +42,7 @@ test("a theme picked just before a reload stays picked, though its publish was c
   await page.goto("/settings");
   // The publish never reaches the account, as when the app is closed or reloaded mid-request.
   await page.route("**/rest/v1/settings**", (route) => (route.request().method() === "PATCH" ? route.abort() : route.continue()));
-  await page.getByRole("tab", { name: "OLED" }).click();
+  await page.getByRole("radio", { name: "OLED" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "oled");
   await page.unroute("**/rest/v1/settings**");
   await page.reload();

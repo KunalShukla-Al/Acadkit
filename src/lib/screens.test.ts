@@ -9,7 +9,7 @@ describe("the five tabs", () => {
   });
 
   it("light no tab for what the corner and the top bar open", () => {
-    expect(["/desk", "/desk/2026-11-20", "/desk/event/3", "/desk/practice", "/calendar", "/skips", "/settings", "/history", "/wrapped", "/electives"].map(screenOf)).toEqual(Array(10).fill(null));
+    expect(["/desk", "/desk/2026-11-20", "/desk/event/3", "/desk/practice", "/calendar", "/settings", "/history", "/wrapped", "/electives"].map(screenOf)).toEqual(Array(9).fill(null));
   });
 
   it("put the study folder on Study", () => {
@@ -20,7 +20,7 @@ describe("the five tabs", () => {
   it("take an old link to the page it was on, the rest of its query and its hash kept", () => {
     expect(movedTo("/grades")).toBe("/attendance");
     expect(movedTo("/grades", "?show=marks")).toBe("/marks");
-    expect(movedTo("/grades", "?from=reminder&show=skips")).toBe("/skips?from=reminder");
+    expect(movedTo("/grades", "?from=reminder&show=skips")).toBe("/attendance?from=reminder");
     expect(movedTo("/plan")).toBe("/calendar");
     expect(movedTo("/plan", "?show=runup")).toBe("/desk");
     expect(movedTo("/runup")).toBe("/desk");
@@ -29,7 +29,8 @@ describe("the five tabs", () => {
     expect(movedTo("/plan", "?show=deadlines")).toBe("/deadlines");
     expect(movedTo("/you", "", "#notifications")).toBe("/settings#notifications");
     expect(movedTo("/you", "?show=history")).toBe("/history");
-    expect(movedTo("/survival")).toBe("/skips");
+    expect(movedTo("/survival")).toBe("/attendance");
+    expect(movedTo("/skips")).toBe("/attendance");
     expect(movedTo("/files", "?dir=Operating_Systems")).toBe("/study?dir=Operating_Systems");
   });
 

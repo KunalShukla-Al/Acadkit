@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { CircleCheck, Loader2, Pin, TriangleAlert } from "lucide-react";
-import { toast } from "sonner";
 import { Line } from "@/components/primitives/line";
 import { Sheet } from "@/components/primitives/sheet";
-import { removeOffline } from "@/components/study/offline-actions";
+import { noRoom, removeOffline } from "@/components/study/offline-actions";
 import { PinMark } from "@/components/study/pin-button";
 import { useOfflinePins } from "@/hooks/useOfflinePins";
 import { confirmTap } from "@/lib/haptics";
-import { batchStatus, PIN_BUDGET, type BatchStatus } from "@/lib/offlinePins";
+import { batchStatus, type BatchStatus } from "@/lib/offlinePins";
 import { pinFiles, retryPins } from "@/lib/pinKeeper";
 import { baseName, formatSize, type StudyFile } from "@/lib/studyFiles";
 
@@ -36,9 +35,7 @@ export function CoursePin({ files }: { files: StudyFile[] }) {
   const pinAll = () => {
     const res = pinFiles(files);
     if (res.ok) return confirmTap(10);
-    toast.error("Not enough room for offline files", {
-      description: `This course needs ${formatSize(res.need)}; ${formatSize(res.left)} of ${formatSize(PIN_BUDGET)} is left.`,
-    });
+    noRoom(res, "This course");
   };
 
   return (

@@ -25,7 +25,6 @@ export const JUMP_PAGES: JumpItem[] = [
   { id: "page:/desk/practice", label: "Practice", hint: "Desk", to: "/desk/practice" },
   { id: "page:/calendar", label: "Calendar", to: "/calendar" },
   { id: "page:/deadlines", label: "Deadlines", to: "/deadlines" },
-  { id: "page:/skips", label: "Skips", to: "/skips" },
   { id: "page:/history", label: "History", to: "/history" },
   { id: "page:/settings", label: "Settings", to: "/settings" },
 ];

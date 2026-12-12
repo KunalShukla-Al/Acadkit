@@ -14,10 +14,11 @@ three use one store, the file cache (`src/lib/fileCache.ts`, Cache Storage).
 | Store | Limit | When it's full |
 |---|---|---|
 | Unpinned copies | 400 MB (`CAP_BYTES`), one file at most 100 MB | The least recently opened go |
-| Pins | 500 MB (`PIN_BUDGET`) | A new pin is refused before anything downloads |
+| Pins | No cap of their own: the room the browser says the device has left (`navigator.storage.estimate()`) | A new pin is refused before anything downloads |
 
 The cache's cap counts only unpinned copies, so pins never push opened files out, and opened files
-never push pins out.
+never push pins out. Pinning asks the browser for persistent storage (`navigator.storage.persist()`),
+so iOS doesn't clear pinned files when the phone runs short of space.
 
 ## Pins
 
@@ -45,8 +46,8 @@ never push pins out.
   failure it says how many failed, and its sheet lists each file's result, with Try again.
 - **File rows.** A small mark beside the size for a pinned file. Holding a row (or right-clicking
   it) opens its menu, whose first action keeps it offline or takes it off.
-- **Study's offline meter.** Under the storage meter while there are pins: how much of the 500 MB
-  they take, and how many files. Tapped, it lists every pinned file with a Remove button, and
+- **Study's offline meter.** Under the storage meter while there are pins: how much of the uploaded
+  folder they keep on this device, and how many files. A full bar is the whole folder offline. Tapped, it lists every pinned file with a Remove button, and
   Remove all.
 
 ## Removing

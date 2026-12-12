@@ -43,6 +43,34 @@ test("adding marks shows them on the subject and saves them", async ({ signedIn:
     .toEqual(["13/15"]);
 });
 
+test("on a touch screen the sheet's own pad types the marks, so no keyboard opens", async ({ signedIn: page, request, isMobile }) => {
+  test.skip(!isMobile, "The pad stands in for a touch keyboard only");
+  await makeRoom(request, "Assignment 1");
+  await page.goto("/marks");
+  const card = page.locator("section").filter({ hasText: "Operating Systems" }).last();
+  await card.getByRole("button", { name: "Add marks" }).click();
+
+  const sheet = page.getByRole("dialog");
+  const pad = sheet.getByRole("group", { name: "Number pad" });
+  const tap = async (...keys: string[]) => {
+    for (const key of keys) await pad.getByRole("button", { name: key, exact: true }).click();
+  };
+  await expect(sheet.getByLabel("Obtained")).toHaveAttribute("inputmode", "none");
+  await tap("1", "2", "Point", "5");
+  await expect(sheet.getByLabel("Obtained")).toHaveValue("12.5");
+  await sheet.getByLabel("Out of").click();
+  await tap("1", "6", "Delete", "5");
+  await expect(sheet.getByLabel("Out of")).toHaveValue("15");
+
+  // The label takes the keyboard, and the pad steps aside for it.
+  await sheet.getByLabel("Label").click();
+  await expect(pad).toHaveCount(0);
+
+  await sheet.getByRole("button", { name: "Add marks" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(card.getByRole("button", { name: /12\.5\/15/ })).toBeVisible();
+});
+
 test("once every internal is marked, Add marks goes, and a mark still opens to edit", async ({ signedIn: page, request }) => {
   await page.goto("/marks");
   const card = page.locator("section").filter({ hasText: "Operating Systems" }).last();

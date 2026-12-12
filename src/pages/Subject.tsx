@@ -34,6 +34,7 @@ import type { SubjectTopics } from "@/lib/examPrep";
 import { courseProgress, unitsWithoutNotes, type CourseUnits } from "@/lib/units";
 import { FILE_KINDS, pastPaperGroups, type StudyFile } from "@/lib/studyFiles";
 import { cn } from "@/lib/utils";
+import { MiniTicker } from "@/components/viz/subject-ticker";
 
 const norm = (code: string) => code.replace(/\s/g, "").toUpperCase();
 
@@ -114,8 +115,8 @@ function SubjectInner() {
     );
   }
 
-  const got = subjectMarks.reduce((n, m) => n + m.marks_obtained, 0);
-  const outOf = subjectMarks.reduce((n, m) => n + m.max_marks, 0);
+  // The internals, as the Marks page's ticker reads them.
+  const internals = subjectMarks.filter((m) => !m.is_external);
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -144,10 +145,14 @@ function SubjectInner() {
           </Link>
           <Link to="/marks" className="card p-3 transition-colors hover:bg-surface-2/60">
             <GraduationCap className="h-4 w-4 text-muted" />
-            <p className="mt-1.5 text-lg font-extrabold tabular">{outOf > 0 ? `${got}/${outOf}` : "—"}</p>
-            <p className="text-[11px] font-semibold text-muted">
-              {subjectMarks.length} mark{subjectMarks.length === 1 ? "" : "s"} in
-            </p>
+            {internals.length > 0 ? (
+              <MiniTicker tests={internals} color={subject.color_hex} />
+            ) : (
+              <>
+                <p className="mt-1.5 text-lg font-extrabold tabular">—</p>
+                <p className="text-[11px] font-semibold text-muted">no marks in</p>
+              </>
+            )}
           </Link>
           <Link to="/deadlines" className="card p-3 transition-colors hover:bg-surface-2/60">
             <p className="eyebrow text-muted">Next</p>

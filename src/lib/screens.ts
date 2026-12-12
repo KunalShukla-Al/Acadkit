@@ -1,6 +1,6 @@
 /**
  * The five tabs, and the tab each route belongs to: what the bar and the
- * sidebar light up. Everything else opens from the corner (Calendar, Skips,
+ * sidebar light up. Everything else opens from the corner (Calendar,
  * Settings, History) or the top bar (the Desk), and lights no tab.
  */
 
@@ -29,11 +29,12 @@ const OWNERS: [prefix: string, screen: ScreenId][] = [
 
 /** Old screens and pages, by the tab (`?show=`) they were on: where each now lives. */
 const MOVED: Record<string, (show: string | null) => string> = {
-  "/grades": (show) => (show === "marks" ? "/marks" : show === "skips" ? "/skips" : "/attendance"),
+  "/grades": (show) => (show === "marks" ? "/marks" : "/attendance"),
   "/plan": (show) => ({ runup: "/desk", timetable: "/timetable", deadlines: "/deadlines" })[show ?? ""] ?? "/calendar",
   "/you": (show) => (show === "history" ? "/history" : "/settings"),
-  "/survival": () => "/skips",
-  "/insights": () => "/skips",
+  "/survival": () => "/attendance",
+  "/insights": () => "/attendance",
+  "/skips": () => "/attendance",
   "/files": () => "/study",
 };
 

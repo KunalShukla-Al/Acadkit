@@ -31,12 +31,6 @@ export const COPY = {
   freeDaySpent: (n: number) => (n === 1 ? "That uses a free day" : `That uses ${n} free days`),
   /** `n` free days remain after the loss. */
   freeDayLeft: (n: number) => (n === 0 ? "No skippable days left." : `${n} skippable ${plural(n, "day")} left.`),
-  planIntro: (free: number, total: number) => `${free} of the next ${total} class days can be missed without dropping a subject.`,
-  planDeadline: (date: string) => `From ${date}, every class counts.`,
-  planNoDeadline: () => "No class is compulsory yet.",
-  planLost: (n: number) => `${n} ${plural(n, "subject")} can no longer reach the attendance bar.`,
-  dayFree: () => "Free",
-  dayRequired: (n: number) => `${n} required`,
   heatmapEmptyBody: () => "Every day you mark paints this grid green, amber or red.",
   absentEmptyBody: () => "Classes you miss show here.",
 

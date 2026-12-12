@@ -31,7 +31,6 @@ const Attendance = lazy(() => import("@/pages/Attendance"));
 const Marks = lazy(() => import("@/pages/Marks"));
 const Deadlines = lazy(() => import("@/pages/Deadlines"));
 const Calendar = lazy(() => import("@/pages/Calendar"));
-const Skips = lazy(() => import("@/pages/Survival"));
 const Settings = lazy(() => import("@/pages/Settings"));
 const History = lazy(() => import("@/pages/History"));
 const AbsentLog = lazy(() => import("@/pages/AbsentLog"));
@@ -130,7 +129,6 @@ function AppRoutes() {
             <Route path=":date" element={<DeskToday />} />
           </Route>
           <Route path="/calendar" element={<Calendar />} />
-          <Route path="/skips" element={<Skips />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/history" element={<History />} />
           {/* The old screens (/grades, /plan, /you) have no route: the shell sends their links on (movedTo). */}

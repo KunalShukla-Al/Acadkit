@@ -34,8 +34,7 @@ papers that are about the same thing.
 The **Desk** is a chip in the top bar that counts the day's targets. It opens the day-by-day plan
 to the exams, the topics each test is likely to ask, and practice from every past paper, with
 Claude on the Mac a tap away ([docs/desk.md](docs/desk.md)). The **corner**, a lime quarter-disc above the tab bar showing today's Day Order, opens the
-calendar in one tap; held, or from More in the top bar, it opens the days I can skip, past semesters
-and settings. Today leads with the next thing that carries marks.
+calendar in one tap; held, or from More in the top bar, it opens past semesters and settings. Today leads with the next thing that carries marks.
 
 ## On the Mac
 

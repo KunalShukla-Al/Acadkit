@@ -4,22 +4,23 @@ import { Sheet } from "@/components/primitives/sheet";
 import { removeOffline } from "@/components/study/offline-actions";
 import { PinMark } from "@/components/study/pin-button";
 import { useOfflinePins } from "@/hooks/useOfflinePins";
-import { PIN_BUDGET, pinnedBytes } from "@/lib/offlinePins";
+import { pinnedBytes } from "@/lib/offlinePins";
 import { baseName, formatSize, prettyName } from "@/lib/studyFiles";
-import { cn } from "@/lib/utils";
 
 /**
- * Under Study's storage: what the offline pins take of their budget on this device. Tapped, every
+ * Under Study's storage: how much of the uploaded folder (`of`, the storage meter's figure) is
+ * kept on this device. Pins have no cap, so a full bar is the whole folder offline. Tapped, every
  * pinned file, each with a way to remove it, or all of them.
  */
-export function OfflineMeter() {
+export function OfflineMeter({ of }: { of?: number }) {
   const pins = useOfflinePins();
   const [open, setOpen] = useState(false);
   const paths = Object.keys(pins).sort();
   if (!paths.length) return null;
   const used = pinnedBytes(pins);
-  const label = `${formatSize(used)} of ${formatSize(PIN_BUDGET)}`;
-  const full = used / PIN_BUDGET;
+  // The Mac measures the folder only when it syncs, so a fresh pin can run ahead of it.
+  const total = Math.max(used, of ?? used);
+  const label = of ? `${formatSize(used)} of ${formatSize(total)}` : formatSize(used);
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className="block w-full rounded-xl px-1 text-left">
@@ -31,12 +32,12 @@ export function OfflineMeter() {
           role="meter"
           aria-label="Offline storage used"
           aria-valuemin={0}
-          aria-valuemax={PIN_BUDGET}
+          aria-valuemax={total}
           aria-valuenow={used}
           aria-valuetext={label}
           className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-surface-2"
         >
-          <span className={cn("block h-full rounded-full", full > 0.9 ? "bg-warn" : "bg-good")} style={{ width: `${Math.min(100, full * 100)}%` }} />
+          <span className="block h-full rounded-full bg-good" style={{ width: `${(used / total) * 100}%` }} />
         </span>
       </button>
       <Sheet

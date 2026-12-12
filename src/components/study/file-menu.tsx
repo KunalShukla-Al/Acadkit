@@ -3,10 +3,9 @@ import { Laptop, Loader2, Pin, PinOff, Share, Trash2, TriangleAlert, type Lucide
 import { toast } from "sonner";
 import { askMacToOpen, fetchStudyBlob } from "@/api/studyFiles";
 import { Sheet } from "@/components/primitives/sheet";
-import { removeOffline } from "@/components/study/offline-actions";
+import { noRoom, removeOffline } from "@/components/study/offline-actions";
 import { usePin } from "@/hooks/useData";
 import { useOfflinePins } from "@/hooks/useOfflinePins";
-import { PIN_BUDGET } from "@/lib/offlinePins";
 import { pinFile, retryPin } from "@/lib/pinKeeper";
 import { shareFile } from "@/lib/saveFile";
 import { baseName, formatSize, prettyName, type StudyFile } from "@/lib/studyFiles";
@@ -70,11 +69,7 @@ export function FileMenu({ file, open, onOpenChange, onDelete }: {
     if (kept?.state === "failed") return retryPin(file.path);
     if (kept) return void removeOffline([file.path]);
     const res = pinFile(file);
-    if (!res.ok) {
-      toast.error("Not enough room for offline files", {
-        description: `It needs ${formatSize(res.need)}; ${formatSize(res.left)} of ${formatSize(PIN_BUDGET)} is left.`,
-      });
-    }
+    if (!res.ok) noRoom(res);
   };
 
   const openOnMac = () => {

@@ -11,7 +11,7 @@ test("opens on today, with its targets and yesterday's unfinished work carried o
   await expect(page.getByText("Scheduling numericals")).toBeVisible();
   await expect(page.getByText("Two Gantt charts: FCFS and Round Robin")).toBeVisible();
   await expect(page.getByText("Pandas groupby, five snippets by hand")).toBeVisible();
-  await expect(page.getByText("0/2 done")).toBeVisible();
+  await expect(page.getByText("done 0/2")).toBeVisible();
   // Carried: both of Tuesday's tasks, each saying when it was planned.
   await expect(page.getByText("Carried from earlier · 2")).toBeVisible();
   await expect(page.getByText("Sketch the three thread models")).toBeVisible();
@@ -19,8 +19,8 @@ test("opens on today, with its targets and yesterday's unfinished work carried o
   await expect(page.getByText("planned Tue, 6 Oct").first()).toBeVisible();
   // A task's file opens in the viewer.
   await expect(page.getByRole("link", { name: /Unit 2 scheduling notes/ }).first()).toHaveAttribute("href", /\/view\?path=/);
-  // The day's classes come from the timetable.
-  await expect(page.getByRole("heading", { name: "Classes" })).toBeVisible();
+  // Classes live on Today, not the Desk.
+  await expect(page.getByRole("heading", { name: "Classes" })).toHaveCount(0);
 });
 
 test("a tick saves for the account, survives a reload and can be undone", async ({ signedIn: page, request }) => {
@@ -29,7 +29,7 @@ test("a tick saves for the account, survives a reload and can be undone", async 
   await expect(tick).toHaveAttribute("aria-pressed", "false");
   await tick.click();
   await expect(tick).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("1/2 done")).toBeVisible();
+  await expect(page.getByText("done 1/2")).toBeVisible();
   await expect.poll(async () => (await serverRows<{ task_id: string }>(request, "plan_ticks")).map((r) => r.task_id)).toEqual(["t3"]);
 
   await page.reload();
@@ -38,7 +38,7 @@ test("a tick saves for the account, survives a reload and can be undone", async 
 
   await page.getByRole("button", tickFor("Two Gantt charts: FCFS and Round Robin")).click();
   await expect.poll(async () => (await serverRows(request, "plan_ticks")).length).toBe(0);
-  await expect(page.getByText("0/2 done")).toBeVisible();
+  await expect(page.getByText("done 0/2")).toBeVisible();
 });
 
 test("a task carries its video and the past questions to write, each with its own tick", async ({ signedIn: page, request }) => {
@@ -59,13 +59,13 @@ test("a task carries its video and the past questions to write, each with its ow
   await expect(task.getByText("1/2 written")).toBeVisible();
   await expect.poll(async () => (await serverRows<{ task_id: string }>(request, "plan_ticks")).map((r) => r.task_id)).toEqual(["t3>jul-2025-b22a"]);
   // The task itself is still to do: the day's count hasn't moved.
-  await expect(page.getByText("0/2 done")).toBeVisible();
+  await expect(page.getByText("done 0/2")).toBeVisible();
   await expect(page.getByRole("button", tickFor("Two Gantt charts: FCFS and Round Robin"))).toHaveAttribute("aria-pressed", "false");
 });
 
 test("a tick made offline lands once the network is back", async ({ signedIn: page, context, request }) => {
   await page.goto("/desk");
-  await expect(page.getByText("0/2 done")).toBeVisible();
+  await expect(page.getByText("done 0/2")).toBeVisible();
   await context.setOffline(true);
   await page.getByRole("button", tickFor("Pandas groupby, five snippets by hand")).click();
   await expect(page.getByRole("button", tickFor("Pandas groupby, five snippets by hand"))).toHaveAttribute("aria-pressed", "true");
@@ -95,7 +95,7 @@ test("ticking carried work clears it from today", async ({ signedIn: page }) => 
   await page.getByRole("link", { name: "Previous day" }).click();
   await expect(page).toHaveURL(/\/desk\/2026-10-06$/);
   await expect(page.getByRole("button", tickFor("Sketch the three thread models"))).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("1/2 done")).toBeVisible();
+  await expect(page.getByText("done 1/2")).toBeVisible();
 });
 
 test("moves between days, and only today carries work", async ({ signedIn: page, isMobile }) => {

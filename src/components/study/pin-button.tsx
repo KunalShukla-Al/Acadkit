@@ -1,12 +1,12 @@
 import { useEffect, useRef } from "react";
 import { CircleCheck, Loader2, Pin, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
-import { removeOffline } from "@/components/study/offline-actions";
+import { noRoom, removeOffline } from "@/components/study/offline-actions";
 import { useOfflinePins } from "@/hooks/useOfflinePins";
 import { confirmTap } from "@/lib/haptics";
-import { PIN_BUDGET, type OfflinePin } from "@/lib/offlinePins";
+import type { OfflinePin } from "@/lib/offlinePins";
 import { pinFile, retryPin } from "@/lib/pinKeeper";
-import { formatSize, type StudyFile } from "@/lib/studyFiles";
+import type { StudyFile } from "@/lib/studyFiles";
 import { cn } from "@/lib/utils";
 
 /** What a pin's state says, read aloud and as its tip. */
@@ -36,9 +36,7 @@ export function PinButton({ file }: { file: StudyFile }) {
     if (pin) return void removeOffline([file.path]);
     const res = pinFile(file);
     if (res.ok) return confirmTap(10);
-    toast.error("Not enough room for offline files", {
-      description: `It needs ${formatSize(res.need)}; ${formatSize(res.left)} of ${formatSize(PIN_BUDGET)} is left.`,
-    });
+    noRoom(res);
   };
 
   return (

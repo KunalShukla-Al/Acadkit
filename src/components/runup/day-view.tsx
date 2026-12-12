@@ -1,13 +1,12 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, BookOpenCheck, CalendarOff, ChevronLeft, ChevronRight, Sunrise, Trophy } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Sunrise, Trophy } from "lucide-react";
 import { TaskRow } from "@/components/runup/task-row";
-import { caption, EventRow, SubjectTag, TargetText } from "@/components/runup/shared";
+import { caption, SubjectTag, TargetText } from "@/components/runup/shared";
 import { useRunupTarget, useSubjectByCode } from "@/components/runup/lookup";
-import { useSettings, useSubjects, useTimetable } from "@/hooks/useData";
-import { useSurvivalPlan } from "@/hooks/useSurvivalPlan";
+import { useSettings } from "@/hooks/useData";
 import { getDayInfo, semesterWindow } from "@acadkit/core/calendar";
-import { formatDateLong, formatTime } from "@acadkit/core/dates";
+import { formatDateLong } from "@acadkit/core/dates";
 import {
   dayProgress,
   eventsOn,
@@ -16,42 +15,20 @@ import {
   phase,
   relativeDay,
   totalMinutes,
-  undatedEvents,
-  upcomingEvents,
   type RunupData,
 } from "@/lib/runup";
-import { subjectShort } from "@acadkit/core/subjectShort";
 import { cn } from "@/lib/utils";
 
-/** What the calendar says about a day: its Day Order and classes, or why there are none. */
-function useDayClasses(date: string) {
+/** What the calendar says about a day: its Day Order, or why there is none. */
+function useDayInfo(date: string) {
   const { data: settings } = useSettings();
-  const { data: timetable } = useTimetable();
-  const { data: subjects } = useSubjects();
-  const survival = useSurvivalPlan();
   const declared = settings?.declared_holidays;
   const semStart = settings?.sem_start ?? null;
   const semEnd = settings?.sem_end ?? null;
-  return useMemo(() => {
-    const info = getDayInfo(date, declared ?? [], semesterWindow({ sem_start: semStart, sem_end: semEnd }));
-    const required = new Set(
-      (survival?.days.find((d) => d.date === date)?.classes ?? [])
-        .filter((c) => c.required)
-        .map((c) => `${c.slot.subject_id}|${c.slot.start_time}`)
-    );
-    const classes =
-      info.dayOrder === null
-        ? []
-        : (timetable ?? [])
-            .filter((s) => s.day_order === info.dayOrder)
-            .sort((a, b) => a.start_time.localeCompare(b.start_time))
-            .map((slot) => ({
-              slot,
-              subject: subjects?.find((s) => s.id === slot.subject_id) ?? null,
-              required: required.has(`${slot.subject_id}|${slot.start_time}`),
-            }));
-    return { info, classes };
-  }, [date, declared, semStart, semEnd, timetable, subjects, survival]);
+  return useMemo(
+    () => getDayInfo(date, declared ?? [], semesterWindow({ sem_start: semStart, sem_end: semEnd })),
+    [date, declared, semStart, semEnd]
+  );
 }
 
 export function DayView({
@@ -73,16 +50,13 @@ export function DayView({
 }) {
   const subjectByCode = useSubjectByCode();
   const targetFor = useRunupTarget();
-  const { info, classes } = useDayClasses(date);
+  const info = useDayInfo(date);
   const day = plan.days.find((d) => d.date === date);
   const { planned, carried } = itemsFor(plan, date, done, today);
   const progress = dayProgress(plan, date, done);
   const events = eventsOn(plan, date);
-  const coming = upcomingEvents(plan, date > today ? date : today, 4).filter((e) => e.date !== date);
-  const undated = undatedEvents(plan);
   const minutes = formatMinutes(totalMinutes([...planned, ...carried].filter((i) => !i.done)));
   const where = phase(plan, today);
-  const mustAttend = classes.filter((c) => c.required).length;
 
   const dayLine =
     info.kind === "working"
@@ -147,22 +121,31 @@ export function DayView({
         </Link>
       ))}
 
+      {/* A board checklist: the count and a thin lime bar on top, a lime tick and a strikethrough per task done. */}
       <section className="card overflow-hidden p-0" aria-labelledby="runup-tasks">
-        <div className="flex items-center gap-3 border-b px-4 py-3">
-          <BookOpenCheck className="h-4 w-4 shrink-0 text-accent" aria-hidden />
-          <h2 id="runup-tasks" className="min-w-0 flex-1 text-sm font-bold">
-            Targets for the day
-          </h2>
-          <span className="text-xs font-semibold text-muted tabular">
-            {progress.total > 0 ? `${progress.done}/${progress.total} done` : "nothing planned"}
-            {minutes && ` · ${minutes} left`}
-          </span>
-        </div>
-        {progress.total > 0 && (
-          <div className="h-1 bg-surface-2" aria-hidden>
-            <div className="h-full bg-good transition-all" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
+        <div className="border-b px-4 pb-3 pt-4">
+          <div className="flex items-end justify-between gap-3">
+            <h2 id="runup-tasks" className={caption}>
+              Targets for the day
+            </h2>
+            {progress.total > 0 ? (
+              <p className="flex shrink-0 items-baseline gap-1.5">
+                <span className={caption}>done</span>{" "}
+                <span className="text-lg font-extrabold leading-none tabular">
+                  {progress.done}/{progress.total}
+                </span>
+              </p>
+            ) : (
+              <span className="text-xs font-semibold text-muted">nothing planned</span>
+            )}
           </div>
-        )}
+          {progress.total > 0 && (
+            <div className="mt-3 h-1 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+              <div className="h-full bg-brand transition-[width]" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
+            </div>
+          )}
+          {minutes && <p className="mt-1.5 text-right text-[11px] font-semibold text-muted tabular">{minutes} left</p>}
+        </div>
         {planned.length > 0 ? (
           <ul className="divide-y">
             {planned.map((item) => (
@@ -187,49 +170,6 @@ export function DayView({
           </>
         )}
       </section>
-
-      <section className="card overflow-hidden p-0" aria-labelledby="runup-classes">
-        <div className="flex items-center gap-3 border-b px-4 py-3">
-          <CalendarOff className="h-4 w-4 shrink-0 text-accent" aria-hidden />
-          <h2 id="runup-classes" className="min-w-0 flex-1 text-sm font-bold">
-            Classes
-          </h2>
-          {mustAttend > 0 && <span className="text-xs font-bold text-bad-deep">{mustAttend} you can't miss</span>}
-        </div>
-        {classes.length > 0 ? (
-          <ul className="divide-y">
-            {classes.map(({ slot, subject, required }) => (
-              <li key={slot.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
-                <span className="w-16 shrink-0 text-xs font-semibold text-muted tabular">{formatTime(slot.start_time)}</span>
-                <span className="min-w-0 flex-1 truncate font-semibold">
-                  {subject ? subjectShort(subject) : "Class"}
-                  {slot.slot_type === "lab" && <span className="text-muted"> · lab</span>}
-                </span>
-                {required && (
-                  <span className="rounded-full bg-bad/15 px-2 py-0.5 text-[11px] font-bold text-bad-deep">must attend</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="px-4 py-3 text-sm text-muted">No classes - a full day for the plan.</p>
-        )}
-      </section>
-
-      {/* The phone shows what's coming under the day; the desktop has it in its side column. */}
-      {(coming.length > 0 || undated.length > 0) && (
-        <section className="card divide-y overflow-hidden p-0 lg:hidden" aria-labelledby="runup-coming">
-          <h2 id="runup-coming" className={cn(caption, "px-4 py-3")}>
-            Coming up
-          </h2>
-          {coming.map((e) => (
-            <EventRow key={e.id} event={e} today={today} subject={subjectByCode(e.subject_code)} target={targetFor(e)} />
-          ))}
-          {undated.map((e) => (
-            <EventRow key={e.id} event={e} today={today} subject={subjectByCode(e.subject_code)} target={targetFor(e)} />
-          ))}
-        </section>
-      )}
     </div>
   );
 }

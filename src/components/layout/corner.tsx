@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { CalendarDays, MoreHorizontal, Star } from "lucide-react";
 import { useToday } from "@/hooks/useToday";
@@ -7,9 +7,12 @@ import { cornerBox } from "@/components/layout/corner-shape";
 import { cn, haptic } from "@/lib/utils";
 
 // The menu and the calendar load on their own; a finger on the corner starts both downloads.
-const loadMenu = () => import("@/components/layout/corner-menu");
+const importMenu = () => import("@/components/layout/corner-menu");
+type MenuComponent = Awaited<ReturnType<typeof importMenu>>["default"];
+/** The menu once its code is in, so every later open is immediate. */
+let menuComponent: MenuComponent | null = null;
+const loadMenu = () => importMenu().then((m) => (menuComponent = m.default));
 const loadCalendar = () => import("@/pages/Calendar");
-const CornerMenu = lazy(loadMenu);
 
 /** What the More buttons send the corner, which owns the menu. */
 const OPEN_MORE = "acadkit:open-more";
@@ -22,8 +25,8 @@ const HOLD_MS = 450;
  * above the tab bar on a phone (`--nav-h`, which the bar keeps), carrying
  * today's Day Order (a star on a day without classes) under a calendar
  * glyph, which says what a tap opens: the calendar, the page I open most. Held, or from More in the Mac's sidebar,
- * it grows into a card of the pages used now and then (Skips, History,
- * Settings; `corner-menu.tsx`), and it turns into that card's close button.
+ * it grows into a card of the pages used now and then (History, Settings;
+ * `corner-menu.tsx`), and it turns into that card's close button.
  * The Desk hides it, since its own controls sit in that corner; the menu
  * still opens there from the Mac's More.
  */
@@ -33,17 +36,25 @@ export function Corner() {
   const { today } = useToday();
   const dayOrder = today.kind === "working" ? today.dayOrder : null;
   const [open, setOpen] = useState(false);
-  // Mounted from the first open on, so closing can play out.
-  const [menu, setMenu] = useState(false);
+  // The menu, once its code is in; it stays mounted from then on, so closing can play out.
+  const [Menu, setMenu] = useState<MenuComponent | null>(null);
   const corner = useRef<HTMLButtonElement>(null);
   const hold = useRef<number | undefined>(undefined);
   // Set when a hold opened the menu, so the click that ends the press doesn't also open the calendar.
   const held = useRef(false);
 
+  /**
+   * The corner hides only once the menu is ready to draw over it in the same frame. With nothing
+   * under a held finger, a phone takes the hold for the page behind: it selects text or taps a button.
+   */
   function openMenu() {
     haptic();
-    setMenu(true);
-    setOpen(true);
+    const show = (loaded: MenuComponent) => {
+      setMenu(() => loaded);
+      setOpen(true);
+    };
+    if (menuComponent) show(menuComponent);
+    else void loadMenu().then(show);
   }
 
   useEffect(() => {
@@ -69,7 +80,7 @@ export function Corner() {
       <button
         ref={corner}
         type="button"
-        aria-label={`${dayOrder ? `Day Order ${dayOrder}. ` : ""}Calendar. Hold for skips, history and settings`}
+        aria-label={`${dayOrder ? `Day Order ${dayOrder}. ` : ""}Calendar. Hold for history and settings`}
         // While the menu is open its own close button sits exactly here.
         aria-hidden={open || undefined}
         tabIndex={open ? -1 : undefined}
@@ -119,21 +130,19 @@ export function Corner() {
         </CornerMark>
       </button>
 
-      {menu && (
-        <Suspense fallback={null}>
-          <CornerMenu
-            open={open}
-            onClose={() => {
-              setOpen(false);
-              corner.current?.focus();
-            }}
-            onPick={(to) => {
-              haptic();
-              setOpen(false);
-              navigate(to);
-            }}
-          />
-        </Suspense>
+      {Menu && (
+        <Menu
+          open={open}
+          onClose={() => {
+            setOpen(false);
+            corner.current?.focus();
+          }}
+          onPick={(to) => {
+            haptic();
+            setOpen(false);
+            navigate(to);
+          }}
+        />
       )}
     </>
   );
@@ -144,7 +153,7 @@ export function MoreButton() {
   return (
     <button
       type="button"
-      aria-label="More: skips, history and settings"
+      aria-label="More: history and settings"
       onPointerDown={() => void loadMenu()}
       onClick={() => window.dispatchEvent(new Event(OPEN_MORE))}
       className="flex w-full items-center gap-2 rounded-2xl bg-surface-2/70 px-3.5 py-2.5 text-sm font-bold text-ink transition-colors hover:bg-surface-2"

@@ -1,17 +1,41 @@
 import { isNonGraded } from "@acadkit/core/grades";
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronDown, ClipboardPaste, Pencil, Plus, RefreshCw } from "lucide-react";
+import {
+  Bell,
+  CalendarRange,
+  CheckCheck,
+  ChevronRight,
+  ClipboardPaste,
+  CloudDownload,
+  Database,
+  Globe,
+  HeartPulse,
+  Library,
+  LogOut,
+  Monitor,
+  Moon,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Sun,
+  Target,
+  Vibrate,
+  type LucideIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
-import { Dot } from "@/components/ui/misc";
+import { Disclosure } from "@/components/ui/disclosure";
+import { Stepper } from "@/components/ui/stepper";
+import { Dot, Glyph } from "@/components/ui/misc";
 import { Switch } from "@/components/ui/switch";
 import { SubjectSheet } from "@/components/sheets/subject-sheet";
 import { PortalPasteSheet } from "@/components/sheets/portal-paste-sheet";
-import { DataCard } from "@/components/settings/data-card";
+import { DataActions } from "@/components/settings/data-actions";
+import { ThemePicker } from "@/components/settings/theme-picker";
 import { usePush } from "@/hooks/usePush";
 import { useSession } from "@/hooks/useSession";
 import { useResetOn } from "@/hooks/useResetOn";
@@ -34,26 +58,34 @@ import { formatSize } from "@/lib/studyFiles";
 import { useSyncHealth } from "@/hooks/useSyncHealth";
 import { parseTomorrow, savedTomorrow, TOMORROW_EVENT, tomorrowLine } from "@/lib/tomorrow";
 import type { ThemeName } from "@/lib/themes";
-import { cn, haptic } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { canTap } from "@/lib/haptics";
 import { semesterWindow } from "@acadkit/core/calendar";
 import { relativeDay, formatDate } from "@acadkit/core/dates";
 import { useAppStore, type ColorMode } from "@/store/app";
 import type { Subject } from "@acadkit/core/types";
 
-function SectionTitle({ children }: { children: ReactNode }) {
-  return <h2 className="px-1 eyebrow text-muted">{children}</h2>;
+const SPRING = { type: "spring", stiffness: 380, damping: 32 } as const;
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-3">
+      <h2 className="px-1 eyebrow text-muted">{title}</h2>
+      {children}
+    </section>
+  );
 }
 
 /** A section's settings, one row each, in one card. */
 function Group({ children }: { children: ReactNode }) {
-  return <section className="card divide-y overflow-hidden p-0">{children}</section>;
+  return <div className="card divide-y overflow-hidden p-0">{children}</div>;
 }
 
-/** One setting: its name (and a short hint where the choice isn't obvious), and its control on the right. */
-function Row({ label, hint, children }: { label: string; hint?: ReactNode; children?: ReactNode }) {
+/** One setting: its icon, its name (and a short hint where the choice isn't obvious), and its control on the right. */
+function Row({ icon, label, hint, children }: { icon: LucideIcon; label: string; hint?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 px-5 py-3.5">
+    <div className="flex items-center gap-3 px-4 py-3.5">
+      <Glyph icon={icon} />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-bold">{label}</p>
         {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
@@ -63,47 +95,14 @@ function Row({ label, hint, children }: { label: string; hint?: ReactNode; child
   );
 }
 
-/** A short text or number field with Save beside it once it changes. */
-function SaveField({
-  label,
-  hint,
-  value,
-  onChange,
-  dirty,
-  onSave,
-  ...input
-}: {
-  label: string;
-  hint?: ReactNode;
-  value: string;
-  onChange: (v: string) => void;
-  dirty: boolean;
-  onSave: () => void;
-} & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
-  return (
-    <Row label={label} hint={hint}>
-      <Input
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && dirty && onSave()}
-        className="h-10 w-28 text-right"
-        {...input}
-      />
-      {dirty && (
-        <Button size="sm" onClick={onSave}>
-          Save
-        </Button>
-      )}
-    </Row>
-  );
-}
-
-function NameRow() {
+/** Who's signed in: an initial, the name edited in place (it's on the marks card you share), and the email. */
+function ProfileCard() {
   const pin = useAppStore((s) => s.pin)!;
   const localName = useAppStore((s) => s.name);
   const setName = useAppStore((s) => s.setName);
   const { data: settings } = useSettings();
+  const { session } = useSession();
+  const email = session?.user?.email ?? "";
   const stored = settings?.name ?? localName;
   const [input, setInput] = useState(stored);
 
@@ -111,6 +110,9 @@ function NameRow() {
   useResetOn(settings?.name || null, (name) => {
     if (input === "") setInput(name);
   });
+
+  const dirty = input.trim() !== (stored ?? "");
+  const initial = (input.trim() || email || "?").charAt(0).toUpperCase();
 
   function save() {
     const name = input.trim();
@@ -121,39 +123,56 @@ function NameRow() {
   }
 
   return (
-    <SaveField
-      label="Name"
-      hint="On the marks card you share"
-      value={input}
-      onChange={setInput}
-      dirty={input.trim() !== (stored ?? "")}
-      onSave={save}
-      placeholder="Your name"
-      maxLength={30}
-      className="h-10 w-36"
-    />
+    <div className="card flex items-center gap-4 p-4">
+      <span aria-hidden className="display flex h-14 w-14 shrink-0 items-center justify-center rounded-[20px] bg-brand text-2xl font-bold text-brand-ink">
+        {initial}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <label className="flex min-w-0 flex-1 items-center gap-1.5">
+            <input
+              aria-label="Name"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && dirty && save()}
+              placeholder="Your name"
+              maxLength={30}
+              className="display -ml-1.5 h-9 min-w-0 flex-1 rounded-lg bg-transparent px-1.5 text-xl font-bold outline-none placeholder:text-muted focus:bg-surface-2"
+            />
+            {!dirty && <Pencil aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted" />}
+          </label>
+          <AnimatePresence initial={false}>
+            {dirty && (
+              <motion.span key="save" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={SPRING}>
+                <Button size="sm" onClick={save}>
+                  Save
+                </Button>
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </div>
+        <p className="truncate text-xs text-muted">{dirty ? "On the marks card you share" : email || "—"}</p>
+      </div>
+    </div>
   );
 }
 
-function SignedInRow() {
-  const { session } = useSession();
+function SignOutButton() {
   const [busy, setBusy] = useState(false);
   return (
-    <Row label="Signed in" hint={session?.user?.email ?? "—"}>
-      <Button
-        variant="secondary"
-        size="sm"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          // The session, this device's reminders and the local cache go; the data stays on the account.
-          await signOut();
-          setBusy(false);
-        }}
-      >
-        Sign out
-      </Button>
-    </Row>
+    <Button
+      variant="secondary"
+      className="w-full"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        // The session, this device's reminders and the local cache go; the data stays on the account.
+        await signOut();
+        setBusy(false);
+      }}
+    >
+      <LogOut className="h-4 w-4" /> Sign out
+    </Button>
   );
 }
 
@@ -182,6 +201,7 @@ function PortalGroup() {
   return (
     <Group>
       <Row
+        icon={Globe}
         label="Portal data"
         hint={
           health.state === "never" ? (
@@ -201,10 +221,13 @@ function PortalGroup() {
           <RefreshCw className={cn("h-4 w-4", busy && "animate-spin")} />
         </button>
       </Row>
-      <button type="button" onClick={() => setPasteOpen(true)} className="flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-surface-2/50">
-        <ClipboardPaste className="h-4 w-4 shrink-0 text-accent" />
-        <span className="min-w-0 flex-1 text-sm font-bold">Paste a portal page</span>
-        <span className="text-xs text-muted">attendance</span>
+      <button type="button" onClick={() => setPasteOpen(true)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-2/50">
+        <Glyph icon={ClipboardPaste} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold">Paste a portal page</span>
+          <span className="mt-0.5 block text-xs text-muted">Brings in attendance</span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
       </button>
       <PortalPasteSheet open={pasteOpen} onClose={() => setPasteOpen(false)} />
     </Group>
@@ -213,41 +236,27 @@ function PortalGroup() {
 
 function TargetSgpaRow() {
   const { data: settings } = useSettings();
-  const updateSettings = useUpdateSettings();
+  const { mutate } = useUpdateSettings();
   const stored = settings?.target_sgpa ?? 8.5;
-  const [value, setValue] = useState(String(stored));
-  useResetOn(String(stored), () => setValue(String(stored)));
+  const [value, setValue] = useState(stored);
+  useResetOn(stored, setValue);
 
-  const parsed = Number(value);
-  // Below 5 is an F average, above 10 is off the scale: neither is a goal.
-  const invalid = !value || Number.isNaN(parsed) || parsed < 5 || parsed > 10;
-
-  function save() {
-    if (invalid) {
-      toast.error("Pick a target between 5.0 and 10.0");
-      return;
-    }
-    updateSettings.mutate({ target_sgpa: parsed });
-    toast.success(`Aiming at ${parsed.toFixed(1)} SGPA`);
-  }
+  // One write a moment after the last step, so holding + sends one, not thirty.
+  useEffect(() => {
+    if (value === stored) return;
+    const t = window.setTimeout(() => mutate({ target_sgpa: value }), 600);
+    return () => window.clearTimeout(t);
+  }, [value, stored, mutate]);
 
   return (
-    <SaveField
-      label="Target SGPA"
-      value={value}
-      onChange={setValue}
-      dirty={!invalid && parsed !== stored}
-      onSave={save}
-      type="number"
-      inputMode="decimal"
-      step="0.1"
-      min="5"
-      max="10"
-    />
+    <Row icon={Target} label="Target SGPA" hint={`Every "what you need" aims at it`}>
+      <Stepper value={value} onChange={setValue} min={5} max={10} step={0.1} decimals={1} label="Target SGPA" />
+    </Row>
   );
 }
 
-function SemesterDatesRow() {
+/** Set once a semester, so it stays folded: the row says the dates, and opens to change them. */
+function SemesterRow() {
   const { data: settings } = useSettings();
   const updateSettings = useUpdateSettings();
   // The two fields, not the settings object: React Query hands back a new object on every refetch.
@@ -256,7 +265,6 @@ function SemesterDatesRow() {
   const defaults = useMemo(() => semesterWindow({ sem_start: semStart, sem_end: semEnd }), [semStart, semEnd]);
   const [start, setStart] = useState(defaults.start);
   const [end, setEnd] = useState(defaults.end);
-  const [open, setOpen] = useState(false);
   useResetOn(`${defaults.start} ${defaults.end}`, () => {
     setStart(defaults.start);
     setEnd(defaults.end);
@@ -274,42 +282,25 @@ function SemesterDatesRow() {
     toast.success("Semester dates updated - day orders recalculated everywhere");
   }
 
-  // Set once a semester, so it stays folded: the row says the dates, and opens to change them.
   return (
-    <div>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-surface-2/50"
-      >
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-bold">Semester</span>
-          <span className="block text-xs text-muted">
-            {formatDate(defaults.start)} to {formatDate(defaults.end)}
-          </span>
-        </span>
-        <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted transition-transform", open && "rotate-180")} />
-      </button>
-      {open && (
-    <div className="space-y-3 px-5 pb-3.5">
-      {/* iOS won't shrink a native date field below its own width, so two across overflow on a phone. */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label="Classes start">
-          <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} className="h-10" />
-        </Field>
-        <Field label="Semester ends">
-          <Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} className="h-10" />
-        </Field>
+    <Disclosure icon={<Glyph icon={CalendarRange} />} title="Semester" detail={`${formatDate(defaults.start)} to ${formatDate(defaults.end)}`}>
+      <div className="space-y-3 px-4 pb-4">
+        {/* iOS won't shrink a native date field below its own width, so two across overflow on a phone. */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="Classes start">
+            <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} className="h-10" />
+          </Field>
+          <Field label="Semester ends">
+            <Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} className="h-10" />
+          </Field>
+        </div>
+        {dirty && (
+          <Button onClick={save} disabled={invalid} size="sm" className="w-full">
+            Save semester dates
+          </Button>
+        )}
       </div>
-      {dirty && (
-        <Button onClick={save} disabled={invalid} size="sm" className="w-full">
-          Save semester dates
-        </Button>
-      )}
-    </div>
-      )}
-    </div>
+    </Disclosure>
   );
 }
 
@@ -327,6 +318,7 @@ function MedicalLeaveRow() {
 
   return (
     <Row
+      icon={HeartPulse}
       label="Medical leave"
       hint={
         !on && some.length > 0 ? (
@@ -351,65 +343,89 @@ function AutoMarkedRow() {
   if (pending.length === 0 && autoCount === 0) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-2 px-5 py-3.5">
-      <span className="min-w-0 flex-1 text-xs text-muted">{describePending(pending)}</span>
-      {pending.length > 0 && (
-        <Button variant="secondary" size="sm" disabled={autoMark.isPending} onClick={() => autoMark.mutate(pending)}>
-          {autoMark.isPending ? "Marking…" : "Catch up now"}
-        </Button>
-      )}
-      {autoCount > 0 && (
-        <Button variant="ghost" size="sm" disabled={clearAuto.isPending} onClick={() => clearAuto.mutate()}>
-          Undo {autoCount} auto-marked
-        </Button>
-      )}
+    <div className="flex items-start gap-3 px-4 py-3.5">
+      <Glyph icon={CheckCheck} />
+      <div className="min-w-0 flex-1 space-y-2.5">
+        <p className="text-xs text-muted">{describePending(pending)}</p>
+        <div className="flex flex-wrap gap-2">
+          {pending.length > 0 && (
+            <Button variant="secondary" size="sm" disabled={autoMark.isPending} onClick={() => autoMark.mutate(pending)}>
+              {autoMark.isPending ? "Marking…" : "Catch up now"}
+            </Button>
+          )}
+          {autoCount > 0 && (
+            <Button variant="secondary" size="sm" disabled={clearAuto.isPending} onClick={() => clearAuto.mutate()}>
+              Undo {autoCount} auto-marked
+            </Button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
 
+/** The subjects' colours side by side: what the folded Subjects row holds, at a glance. */
+function DotStack({ colors }: { colors: string[] }) {
+  return (
+    <span aria-hidden className="flex -space-x-1">
+      {colors.map((c, i) => (
+        <span key={i} className="h-3 w-3 rounded-full ring-2 ring-surface" style={{ backgroundColor: c }} />
+      ))}
+    </span>
+  );
+}
+
+/** Folded to a count and their colours; open, each row edits its subject. */
 function SubjectsCard() {
   const { data: subjects } = useSubjects();
+  const list = subjects ?? [];
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<Subject | null>(null);
+  const credits = list.reduce((sum, s) => sum + s.credits, 0);
+
+  function edit(subject: Subject | null) {
+    setEditing(subject);
+    setSheetOpen(true);
+  }
 
   return (
-    <section className="card p-0">
-      <Row
-        label="Subjects"
-        hint={`${(subjects ?? []).length} subjects · ${(subjects ?? []).reduce((s, x) => s + x.credits, 0)} credits`}
+    <div className="card overflow-hidden p-0">
+      <Disclosure
+        icon={<Glyph icon={Library} />}
+        title="Subjects"
+        detail={`${list.length} subjects · ${credits} credits`}
+        aside={<DotStack colors={list.map((s) => s.color_hex)} />}
       >
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => {
-            setEditing(null);
-            setSheetOpen(true);
-          }}
-        >
-          <Plus className="h-4 w-4" /> Add
-        </Button>
-      </Row>
-      <div className="space-y-0.5 px-2 pb-2">
-        {(subjects ?? []).map((s) => (
-          <button
-            key={s.id}
-            onClick={() => {
-              setEditing(s);
-              setSheetOpen(true);
-            }}
-            className="group flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-surface-2/70"
-          >
-            <Dot color={s.color_hex} />
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{s.name}</span>
-            <span className="text-xs font-medium text-muted">
-              {s.credits === 0 ? "audit" : isNonGraded(s.code) ? `${s.credits} cr · non-graded` : `${s.credits} cr`}
-            </span>
-            <Pencil className="h-3.5 w-3.5 text-muted opacity-0 transition-opacity group-hover:opacity-100" />
-          </button>
-        ))}
-      </div>
+        <ul className="space-y-0.5 px-2 pb-2">
+          {list.map((s, i) => (
+            <motion.li key={s.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ ...SPRING, delay: i * 0.03 }}>
+              <button
+                type="button"
+                onClick={() => edit(s)}
+                className="group flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-surface-2/70"
+              >
+                <Dot color={s.color_hex} />
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold">{s.name}</span>
+                <span className="text-xs font-medium text-muted">
+                  {s.credits === 0 ? "audit" : isNonGraded(s.code) ? `${s.credits} cr · non-graded` : `${s.credits} cr`}
+                </span>
+                <Pencil className="h-3.5 w-3.5 text-muted opacity-0 transition-opacity group-hover:opacity-100" />
+              </button>
+            </motion.li>
+          ))}
+          <li>
+            <button
+              type="button"
+              onClick={() => edit(null)}
+              className="mt-1 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed py-2.5 text-sm font-semibold text-muted transition-colors hover:text-ink"
+            >
+              <Plus className="h-4 w-4" /> Add a subject
+            </button>
+          </li>
+        </ul>
+      </Disclosure>
       <SubjectSheet open={sheetOpen} onClose={() => setSheetOpen(false)} subject={editing} />
-    </section>
+    </div>
   );
 }
 
@@ -421,34 +437,35 @@ const THEME_HINTS: Record<ThemeName, string> = {
 
 function LookGroup() {
   const themeName = useAppStore((s) => s.themeName);
-  const setThemeName = useAppStore((s) => s.setThemeName);
   const themeMode = useAppStore((s) => s.themeMode);
   const setThemeMode = useAppStore((s) => s.setThemeMode);
   return (
     <Group>
-      <div className="space-y-3 px-5 py-3.5">
+      <div className="space-y-4 p-4">
         <div>
           <p className="text-sm font-bold">Theme</p>
-          <p className="mt-0.5 text-xs text-muted">{THEME_HINTS[themeName]}</p>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.p
+              key={themeName}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.15 }}
+              className="mt-0.5 text-xs text-muted"
+            >
+              {THEME_HINTS[themeName]}
+            </motion.p>
+          </AnimatePresence>
         </div>
-        <Segmented<ThemeName>
-          layoutId="theme-name"
-          options={[
-            { value: "brutalist", label: "Brutalist" },
-            { value: "oled", label: "OLED" },
-            { value: "studio", label: "Studio" },
-          ]}
-          value={themeName}
-          onChange={setThemeName}
-        />
+        <ThemePicker />
       </div>
-      <div className="px-5 py-3.5">
+      <div className="p-4">
         <Segmented<ColorMode>
           layoutId="theme-mode"
           options={[
-            { value: "light", label: "Light" },
-            { value: "system", label: "System" },
-            { value: "dark", label: "Dark" },
+            { value: "light", label: "Light", icon: Sun },
+            { value: "system", label: "System", icon: Monitor },
+            { value: "dark", label: "Dark", icon: Moon },
           ]}
           value={themeMode}
           onChange={setThemeMode}
@@ -466,7 +483,7 @@ function RemindersRow() {
       ? "Blocked in the browser's settings for this site"
       : "Classes, deadlines and low attendance";
   return (
-    <Row label="Reminders" hint={<span className={cn(permission === "denied" && "font-semibold text-bad-deep")}>{hint}</span>}>
+    <Row icon={Bell} label="Reminders" hint={<span className={cn(permission === "denied" && "font-semibold text-bad-deep")}>{hint}</span>}>
       {supported && permission !== "denied" && (
         <Switch checked={subscribed} onChange={() => (busy ? undefined : subscribed ? disable() : enable())} label="Reminders" tone="accent" />
       )}
@@ -492,6 +509,7 @@ function TomorrowRow() {
   const kept = on && state ? tomorrowLine(state, today.date) : null;
   return (
     <Row
+      icon={CloudDownload}
       label="Tomorrow offline"
       hint={kept && state ? `${kept} · ${state.ready} file${state.ready === 1 ? "" : "s"}, ${formatSize(state.bytes)}` : "The next day's files, each evening, up to 80 MB"}
     >
@@ -506,105 +524,68 @@ function HapticsRow() {
   const setOn = useAppStore((s) => s.setHaptics);
   if (!canTap()) return null;
   return (
-    <Row label="Haptics" hint="A light tap when you mark a class, tick a task or grade an answer">
+    <Row icon={Vibrate} label="Haptics" hint="A light tap when you mark a class, tick a task or grade an answer">
       <Switch checked={on} onChange={setOn} label="Haptics" tone="accent" />
     </Row>
   );
 }
 
-/** A section that starts folded away. */
-function CollapsibleSection({ title, children }: { title: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="space-y-3">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => {
-          haptic();
-          setOpen((o) => !o);
-        }}
-        className="flex w-full items-center justify-between px-1 py-1 text-left"
-      >
-        <span className="eyebrow text-muted">{title}</span>
-        <ChevronDown className={cn("h-4 w-4 text-muted transition-transform", open && "rotate-180")} />
-      </button>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            key="body"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ type: "spring", stiffness: 300, damping: 32 }}
-            // Children have shadows and rings that would be clipped mid-animation; overflow only hides while moving.
-            className="space-y-3 overflow-hidden"
-          >
-            {children}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-/** Settings, opened from the corner: one short row per setting, grouped. */
+/** Settings, opened from the corner: who you are, then one short row per setting, the long lists folded away. */
 export default function Settings() {
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
+    <div className="mx-auto max-w-2xl space-y-6">
       <h1 className="px-1 text-2xl font-extrabold tracking-tight lg:text-3xl">Settings</h1>
 
-      <div className="space-y-3">
-        <SectionTitle>Account</SectionTitle>
-        <Group>
-          <NameRow />
-          <SignedInRow />
-        </Group>
-      </div>
+      <Section title="Account">
+        <ProfileCard />
+      </Section>
 
-      <div className="space-y-3">
-        <SectionTitle>Portal</SectionTitle>
+      <Section title="Portal">
         <PortalGroup />
-      </div>
+      </Section>
 
-      <div className="space-y-3">
-        <SectionTitle>Academics</SectionTitle>
+      <Section title="Academics">
         <Group>
           <TargetSgpaRow />
-          <SemesterDatesRow />
+          <SemesterRow />
           <MedicalLeaveRow />
           <AutoMarkedRow />
         </Group>
         <SubjectsCard />
-      </div>
+      </Section>
 
-      <div className="space-y-3">
-        <SectionTitle>Look</SectionTitle>
+      <Section title="Look">
         <LookGroup />
-      </div>
+      </Section>
 
-      <div className="space-y-3">
-        <SectionTitle>Phone and Mac</SectionTitle>
+      <Section title="Phone and Mac">
         <Group>
           <RemindersRow />
           <TomorrowRow />
           <HapticsRow />
         </Group>
-      </div>
+      </Section>
 
-      <CollapsibleSection title="Data">
-        <DataCard />
-      </CollapsibleSection>
+      <Section title="Data">
+        <div className="card overflow-hidden p-0">
+          <Disclosure icon={<Glyph icon={Database} />} title="Backup and reset" detail="Export, calendar file, import, start over">
+            <DataActions />
+          </Disclosure>
+        </div>
+      </Section>
 
-      {/* The build, for bug reports: the same tag every crash report carries. */}
-      <p className="pb-4 pt-2 text-center text-xs text-muted tabular">
-        AcadKit {VERSION}
-        {COMMIT && ` · ${COMMIT}`}
-        {" · "}
-        <a href={notesFor(VERSION)} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-ink">
-          What's new
-        </a>
-      </p>
+      <footer className="space-y-4 pb-4 pt-2">
+        <SignOutButton />
+        {/* The build, for bug reports: the same tag every crash report carries. */}
+        <p className="text-center text-xs text-muted tabular">
+          AcadKit {VERSION}
+          {COMMIT && ` · ${COMMIT}`}
+          {" · "}
+          <a href={notesFor(VERSION)} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-ink">
+            What's new
+          </a>
+        </p>
+      </footer>
     </div>
   );
 }

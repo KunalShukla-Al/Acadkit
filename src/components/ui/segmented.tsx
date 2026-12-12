@@ -1,9 +1,10 @@
 import { motion } from "motion/react";
+import type { LucideIcon } from "lucide-react";
 import { cn, haptic } from "@/lib/utils";
 
 interface SegmentedProps<T extends string | number> {
-  /** `highlight` lights up the tab's label (e.g. "today") without adding to the label text. */
-  options: Array<{ value: T; label: string; highlight?: boolean }>;
+  /** `highlight` lights up the tab's label (e.g. "today") without adding to the label text; `icon` goes before it. */
+  options: Array<{ value: T; label: string; highlight?: boolean; icon?: LucideIcon }>;
   value: T;
   onChange: (value: T) => void;
   layoutId: string;
@@ -50,7 +51,10 @@ export function Segmented<T extends string | number>({
                 transition={{ type: "spring", stiffness: 450, damping: 35 }}
               />
             )}
-            <span className="relative z-10">{opt.label}</span>
+            <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
+              {opt.icon && <opt.icon aria-hidden className="h-4 w-4" />}
+              {opt.label}
+            </span>
           </button>
         );
       })}
