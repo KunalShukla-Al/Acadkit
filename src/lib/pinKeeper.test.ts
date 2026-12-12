@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { downloadStudyKey } from "@/api/studyFiles";
 import { storeFile, verifyCached } from "@/lib/fileCache";
-import { clearPins, currentPins, readSeen } from "@/lib/offlinePins";
+import { clearPins, currentPins } from "@/lib/offlinePins";
 import { autoKeep, followFiles, keepPins, measureRoom, pinFile, pinFiles, PIN_FAILED, retryOffline, retryPin, retryPins, unpinFiles } from "@/lib/pinKeeper";
 import { storePin } from "@/lib/pin";
 import type { StudyFile } from "@/lib/studyFiles";
@@ -201,35 +201,34 @@ describe("auto-download", () => {
   const notes = file("OS/u1.pdf", "unit one notes");
   const added = file("OS/u2.pdf", "unit two notes");
 
-  it("only records the folder on its first look, then keeps what a sync adds", async () => {
+  const texts: Record<string, string> = { [notes.key]: "unit one notes", [added.key]: "unit two notes" };
+
+  it("keeps every file in the folder, the ones already there too, then each one a sync adds", async () => {
+    download.mockImplementation(async (key) => bytes(texts[key]));
     autoKeep([notes]);
     await settle();
-    expect(download).not.toHaveBeenCalled();
-    expect(currentPins()).toEqual({});
+    expect(currentPins()["OS/u1.pdf"].state).toBe("ready");
 
-    download.mockResolvedValue(bytes("unit two notes"));
     autoKeep([notes, added]);
     await settle();
-    expect(Object.keys(currentPins())).toEqual(["OS/u2.pdf"]);
+    expect(Object.keys(currentPins()).sort()).toEqual(["OS/u1.pdf", "OS/u2.pdf"]);
     expect(currentPins()["OS/u2.pdf"].state).toBe("ready");
-    expect([...readSeen()!]).toEqual(["OS/u1.pdf", "OS/u2.pdf"]);
+    expect(download).toHaveBeenCalledTimes(2);
   });
 
-  it("leaves a file that doesn't fit out of the record, to try at the next sync", async () => {
-    autoKeep([notes]);
-    await deviceRoom(5);
-    autoKeep([notes, added]);
+  it("keeps as many as fit when they don't all, in folder order, and the rest at a later sync", async () => {
+    download.mockImplementation(async (key) => bytes(texts[key]));
+    const big = { ...file("OS/big.pdf", "big"), size: 100 * MB };
+    await deviceRoom(50 * MB);
+    autoKeep([notes, big, added]);
     await settle();
-    expect(currentPins()).toEqual({});
-    expect([...readSeen()!]).toEqual(["OS/u1.pdf"]);
+    expect(Object.keys(currentPins()).sort()).toEqual(["OS/u1.pdf", "OS/u2.pdf"]);
   });
 
   it("waits while Data Saver is on", () => {
-    autoKeep([notes]);
     Object.defineProperty(navigator, "connection", { value: { saveData: true }, configurable: true });
     autoKeep([notes, added]);
     expect(currentPins()).toEqual({});
-    expect([...readSeen()!]).toEqual(["OS/u1.pdf"]);
     Object.defineProperty(navigator, "connection", { value: undefined, configurable: true });
   });
 });

@@ -289,10 +289,16 @@ export default function Viewer({ overlay = false, pane }: { overlay?: boolean; p
   );
 }
 
-/** A note's web version (md2pdf.py's build_html), filling the space under the header and reflowing to it, with the page counter over it. */
+/**
+ * A note's web version (md2pdf.py's build_html), reflowing to the width under the header, with the
+ * page counter over it. The frame stands at the note's full height in a scroll box of the app's own:
+ * iOS doesn't report a frame's own scroll, so a counter reading it stayed on page 1.
+ */
 function HtmlView({ blob, title }: { blob: Blob; title: string }) {
   const [doc, setDoc] = useState<string | null>(null);
   const [frame, setFrame] = useState<HTMLIFrameElement | null>(null);
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
+  const [height, setHeight] = useState<number>();
   const [loaded, setLoaded] = useState(0);
   const [pager, setPager] = useState<Pager | null>(null);
   useEffect(() => {
@@ -302,29 +308,43 @@ function HtmlView({ blob, title }: { blob: Blob; title: string }) {
       alive = false;
     };
   }, [blob]);
-  // Counted in screenfuls of the note. Same-origin (scripts still off) so its scroll can be read.
+  // The frame as tall as the note, again whenever the width reflows it. Same-origin (scripts still off) so it can be measured.
   useEffect(() => {
-    const win = frame?.contentWindow;
-    const page = frame?.contentDocument?.scrollingElement as HTMLElement | null | undefined;
-    if (!loaded || !win || !page) return;
-    const goTo = (n: number) => goToPage(page, null, n);
-    const stop = trackPages(page, null, (s) => setPager({ ...s, goTo }), { events: win });
+    const note = frame?.contentDocument?.documentElement;
+    if (!loaded || !frame || !note) return;
+    const fit = () => setHeight(note.offsetHeight);
+    fit();
+    void frame.contentDocument?.fonts?.ready.then(fit);
+    const ro = new ResizeObserver(fit);
+    ro.observe(frame);
+    ro.observe(note);
+    return () => ro.disconnect();
+  }, [frame, loaded]);
+  // Counted in screenfuls of the scroll box.
+  useEffect(() => {
+    if (!scroller || !frame) return;
+    const goTo = (n: number) => goToPage(scroller, null, n);
+    const stop = trackPages(scroller, null, (s) => setPager({ ...s, goTo }), { watch: [frame] });
     return () => {
       stop();
       setPager(null);
     };
-  }, [frame, loaded]);
+  }, [scroller, frame]);
   if (doc == null) return <p className="py-16 text-center text-sm font-medium text-muted">Opening…</p>;
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <iframe
-        ref={setFrame}
-        title={title}
-        srcDoc={doc}
-        onLoad={() => setLoaded((n) => n + 1)}
-        sandbox={NOTE_SANDBOX}
-        className="min-h-0 w-full flex-1 border-0 bg-[#0E1116]"
-      />
+      <div ref={setScroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-black">
+        <iframe
+          ref={setFrame}
+          title={title}
+          srcDoc={doc}
+          onLoad={() => setLoaded((n) => n + 1)}
+          sandbox={NOTE_SANDBOX}
+          scrolling="no"
+          style={{ height }}
+          className="block w-full border-0 bg-black"
+        />
+      </div>
       {pager && pager.total > 1 && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center pb-safe-b">
           <div className="pointer-events-auto mb-4 flex items-center rounded-full border bg-surface/95 px-2 py-1.5 text-sm font-bold text-muted shadow-lg backdrop-blur-sm">

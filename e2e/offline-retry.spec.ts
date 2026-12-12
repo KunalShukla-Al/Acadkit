@@ -13,7 +13,7 @@ test("Study's offline list puts a failed file first, says why, and tries it agai
 
   await page.goto("/files");
   await waitForLaunch(page);
-  await page.getByRole("button", { name: /^Offline · 3 files · 1 failed/ }).click();
+  await page.getByRole("button", { name: /^Offline · 2 of 3 files · 1 failed/ }).click();
   const sheet = page.getByRole("dialog", { name: "Kept offline" });
   const first = sheet.getByRole("listitem").first();
   await expect(first).toContainText("Lab 4 files.zip");
@@ -26,7 +26,7 @@ test("Study's offline list puts a failed file first, says why, and tries it agai
   await expect(sheet.getByRole("img", { name: "Kept offline" })).toHaveCount(3);
   await expect(sheet.getByRole("button", { name: /^Try/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(page.getByText("Offline · 3 files", { exact: true })).toBeVisible();
+  await expect(page.getByText("Offline · all 3 files", { exact: true })).toBeVisible();
 });
 
 test("files that failed for want of a connection are kept once the device is back online", async ({ signedIn: page, context }) => {

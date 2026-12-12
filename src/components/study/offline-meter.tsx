@@ -6,31 +6,41 @@ import { PinMark } from "@/components/study/pin-button";
 import { useOfflinePins } from "@/hooks/useOfflinePins";
 import { pinnedBytes } from "@/lib/offlinePins";
 import { retryPin, retryPins } from "@/lib/pinKeeper";
-import { baseName, formatSize, prettyName } from "@/lib/studyFiles";
+import { baseName, formatSize, prettyName, type StudyFile } from "@/lib/studyFiles";
+import { useAppStore } from "@/store/app";
 
 /**
- * Under Study's storage: how much of the uploaded folder (`of`, the storage meter's figure) is
- * kept on this device. Pins have no cap, so a full bar is the whole folder offline. Tapped, every
+ * Under Study's storage: how much of the folder (`files`, the manifest's) is on this device,
+ * counting only copies that have arrived, so a full bar is the whole folder offline. Tapped, every
  * pinned file, failed ones first with why and a way to try again, each with a way to remove it.
+ * Removing them all turns auto-download off, or it would bring them straight back.
  */
-export function OfflineMeter({ of }: { of?: number }) {
+export function OfflineMeter({ files }: { files?: StudyFile[] }) {
   const pins = useOfflinePins();
+  const setAutoDownload = useAppStore((s) => s.setAutoDownload);
   const [open, setOpen] = useState(false);
   const all = Object.keys(pins).sort();
   if (!all.length) return null;
   const failed = all.filter((p) => pins[p].state === "failed");
+  const coming = all.filter((p) => pins[p].state === "queued" || pins[p].state === "downloading").length;
   const paths = [...failed, ...all.filter((p) => pins[p].state !== "failed")];
-  const removeAll = () => void removeOffline(paths).then(() => setOpen(false));
-  const used = pinnedBytes(pins);
-  // The Mac measures the folder only when it syncs, so a fresh pin can run ahead of it.
-  const total = Math.max(used, of ?? used);
-  const label = of ? `${formatSize(used)} of ${formatSize(total)}` : formatSize(used);
+  const removeAll = () => {
+    setAutoDownload(false);
+    void removeOffline(paths).then(() => setOpen(false));
+  };
+  const here = all.filter((p) => pins[p].state === "ready");
+  const used = here.reduce((s, p) => s + pins[p].size, 0);
+  const count = Math.max(files?.length ?? 0, all.length);
+  const total = Math.max(used, files?.reduce((s, f) => s + f.size, 0) ?? pinnedBytes(pins));
+  const whole = here.length === count;
+  const label = whole ? formatSize(used) : `${formatSize(used)} of ${formatSize(total)}`;
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className="block w-full rounded-xl px-1 text-left">
         <span className="flex items-baseline justify-between gap-3 text-xs font-semibold text-muted">
           <span>
-            Offline · {paths.length === 1 ? "1 file" : `${paths.length} files`}
+            Offline · {whole ? (count === 1 ? "1 file" : `all ${count} files`) : `${here.length} of ${count} files`}
+            {coming > 0 && <span> · {coming} downloading</span>}
             {failed.length > 0 && <span className="text-bad-deep"> · {failed.length} failed</span>}
           </span>
           <span className="tabular">{label}</span>
