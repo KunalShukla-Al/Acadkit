@@ -91,6 +91,18 @@ export const PIN_FAILED = {
   mismatch: "The copy on this device didn't match the original. Try again.",
 } as const;
 
+const NETWORK: string[] = [PIN_FAILED.offline, PIN_FAILED.download];
+
+/**
+ * Online again, or the app opened again: try once more the pins that failed for want of a
+ * connection. A pin that failed for room or a bad copy waits for its own Try again.
+ */
+export function retryOffline() {
+  if (!navigator.onLine) return;
+  const pins = currentPins();
+  retryPins(Object.keys(pins).filter((path) => NETWORK.includes(pins[path].error ?? "")));
+}
+
 /** One pin's copy: already here and whole, or downloaded, kept and checked. */
 async function keepCopy(key: string, epoch: number): Promise<{ ok: true; size: number } | { ok: false; error: string }> {
   const here = await verifyCached(key);

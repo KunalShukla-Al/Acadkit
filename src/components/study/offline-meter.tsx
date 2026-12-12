@@ -1,22 +1,26 @@
 import { useState } from "react";
-import { X } from "lucide-react";
+import { RotateCw, X } from "lucide-react";
 import { Sheet } from "@/components/primitives/sheet";
 import { removeOffline } from "@/components/study/offline-actions";
 import { PinMark } from "@/components/study/pin-button";
 import { useOfflinePins } from "@/hooks/useOfflinePins";
 import { pinnedBytes } from "@/lib/offlinePins";
+import { retryPin, retryPins } from "@/lib/pinKeeper";
 import { baseName, formatSize, prettyName } from "@/lib/studyFiles";
 
 /**
  * Under Study's storage: how much of the uploaded folder (`of`, the storage meter's figure) is
  * kept on this device. Pins have no cap, so a full bar is the whole folder offline. Tapped, every
- * pinned file, each with a way to remove it, or all of them.
+ * pinned file, failed ones first with why and a way to try again, each with a way to remove it.
  */
 export function OfflineMeter({ of }: { of?: number }) {
   const pins = useOfflinePins();
   const [open, setOpen] = useState(false);
-  const paths = Object.keys(pins).sort();
-  if (!paths.length) return null;
+  const all = Object.keys(pins).sort();
+  if (!all.length) return null;
+  const failed = all.filter((p) => pins[p].state === "failed");
+  const paths = [...failed, ...all.filter((p) => pins[p].state !== "failed")];
+  const removeAll = () => void removeOffline(paths).then(() => setOpen(false));
   const used = pinnedBytes(pins);
   // The Mac measures the folder only when it syncs, so a fresh pin can run ahead of it.
   const total = Math.max(used, of ?? used);
@@ -25,7 +29,10 @@ export function OfflineMeter({ of }: { of?: number }) {
     <>
       <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className="block w-full rounded-xl px-1 text-left">
         <span className="flex items-baseline justify-between gap-3 text-xs font-semibold text-muted">
-          <span>Offline · {paths.length === 1 ? "1 file" : `${paths.length} files`}</span>
+          <span>
+            Offline · {paths.length === 1 ? "1 file" : `${paths.length} files`}
+            {failed.length > 0 && <span className="text-bad-deep"> · {failed.length} failed</span>}
+          </span>
           <span className="tabular">{label}</span>
         </span>
         <span
@@ -44,8 +51,13 @@ export function OfflineMeter({ of }: { of?: number }) {
         open={open}
         onOpenChange={setOpen}
         title="Kept offline"
-        description={`${label} on this device.`}
-        primary={{ label: "Remove all", danger: true, onClick: () => void removeOffline(paths).then(() => setOpen(false)) }}
+        description={failed.length ? `${label} on this device. ${failed.length} couldn't be kept.` : `${label} on this device.`}
+        primary={
+          failed.length
+            ? { label: failed.length === 1 ? "Try it again" : `Try all ${failed.length} again`, onClick: () => retryPins(failed) }
+            : { label: "Remove all", danger: true, onClick: removeAll }
+        }
+        secondary={failed.length ? { label: "Remove all", onClick: removeAll } : undefined}
       >
         <ul aria-label="Offline files" className="divide-y">
           {paths.map((path) => (
@@ -56,8 +68,19 @@ export function OfflineMeter({ of }: { of?: number }) {
                   {baseName(path)}
                 </span>
                 <span className="block truncate text-xs text-muted">{prettyName(path.split("/").slice(0, -1).join(" / "))}</span>
+                {pins[path].state === "failed" && <span className="block text-xs text-bad-deep">{pins[path].error}</span>}
               </span>
               <span className="shrink-0 text-xs text-muted tabular">{formatSize(pins[path].size)}</span>
+              {pins[path].state === "failed" && (
+                <button
+                  type="button"
+                  onClick={() => retryPin(path)}
+                  aria-label={`Try ${baseName(path)} again`}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-muted hover:text-ink"
+                >
+                  <RotateCw className="h-4 w-4" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => void removeOffline([path])}

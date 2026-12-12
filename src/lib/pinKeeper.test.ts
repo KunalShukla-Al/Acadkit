@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { downloadStudyKey } from "@/api/studyFiles";
 import { storeFile, verifyCached } from "@/lib/fileCache";
 import { clearPins, currentPins } from "@/lib/offlinePins";
-import { followFiles, keepPins, measureRoom, pinFile, pinFiles, PIN_FAILED, retryPin, retryPins, unpinFiles } from "@/lib/pinKeeper";
+import { followFiles, keepPins, measureRoom, pinFile, pinFiles, PIN_FAILED, retryOffline, retryPin, retryPins, unpinFiles } from "@/lib/pinKeeper";
 import { storePin } from "@/lib/pin";
 import type { StudyFile } from "@/lib/studyFiles";
 
@@ -102,6 +102,39 @@ describe("pinning one file", () => {
   it("says it's offline instead of trying, when it is", async () => {
     Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
     pinFile(file("OS/u1.pdf", "unit one notes"));
+    await settle();
+    expect(download).not.toHaveBeenCalled();
+    expect(currentPins()["OS/u1.pdf"]).toMatchObject({ state: "failed", error: PIN_FAILED.offline });
+  });
+
+  it("tries again on coming back online what failed for want of a connection, and only that", async () => {
+    Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+    pinFile(file("OS/u1.pdf", "unit one notes"));
+    await settle();
+    download.mockRejectedValueOnce(new Error("503"));
+    Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+    pinFile(file("OS/u2.pdf", "unit two notes"));
+    await settle();
+    vi.stubGlobal("caches", fakeCaches({ garble: true }));
+    download.mockResolvedValue(bytes("unit three notes"));
+    pinFile(file("OS/u3.pdf", "unit three notes"));
+    await settle();
+    expect(currentPins()["OS/u3.pdf"]).toMatchObject({ state: "failed", error: PIN_FAILED.mismatch });
+
+    vi.stubGlobal("caches", fakeCaches());
+    download.mockImplementation(async (key: string) => bytes(key.includes(sha("unit one notes")) ? "unit one notes" : "unit two notes"));
+    retryOffline();
+    await settle();
+    expect(currentPins()["OS/u1.pdf"].state).toBe("ready");
+    expect(currentPins()["OS/u2.pdf"].state).toBe("ready");
+    expect(currentPins()["OS/u3.pdf"]).toMatchObject({ state: "failed", error: PIN_FAILED.mismatch });
+  });
+
+  it("leaves offline failures alone while still offline", async () => {
+    Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+    pinFile(file("OS/u1.pdf", "unit one notes"));
+    await settle();
+    retryOffline();
     await settle();
     expect(download).not.toHaveBeenCalled();
     expect(currentPins()["OS/u1.pdf"]).toMatchObject({ state: "failed", error: PIN_FAILED.offline });

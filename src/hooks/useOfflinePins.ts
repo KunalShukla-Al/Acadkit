@@ -13,7 +13,8 @@ const keeper = () => import("@/lib/pinKeeper");
 
 /**
  * In the app shell, while there are pins: keep them in step with the manifest, and download what's
- * queued now and on coming back online (src/lib/pinKeeper.ts, loaded only then).
+ * queued now and on coming back online, with what failed for want of a connection
+ * (src/lib/pinKeeper.ts, loaded only then).
  */
 export function usePinKeeper() {
   const pin = usePin();
@@ -26,7 +27,13 @@ export function usePinKeeper() {
   }, [files]);
   useEffect(() => {
     if (!any) return;
-    const go = () => void keeper().then((m) => m.keepPins()).catch(() => {});
+    const go = () =>
+      void keeper()
+        .then((m) => {
+          m.retryOffline();
+          return m.keepPins();
+        })
+        .catch(() => {});
     go();
     window.addEventListener("online", go);
     return () => window.removeEventListener("online", go);
