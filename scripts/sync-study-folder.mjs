@@ -18,7 +18,6 @@ import { readCourseTitles, subjectIndex, tagFile } from "./lib/tags.mjs";
 import { checkNotices, checkProjects } from "./lib/weekly.mjs";
 import { checkRunup, splitRunup } from "./lib/runup.mjs";
 import { checkDesk, mergeDesks, splitDesk } from "./lib/desk.mjs";
-import { bridgeDesk } from "./desk-bridge.mjs";
 import { buildMoveMap, follower } from "./lib/moved.mjs";
 import { STORAGE_LIMIT, UPLOAD_CAP, bucketUse, fitUploads } from "./lib/storage.mjs";
 import { findGs, shrinkPdfs } from "./lib/shrink.mjs";
@@ -601,12 +600,6 @@ if (desk?.body) {
   } catch (err) {
     console.error(`Couldn't write the Desk: ${err.message}`);
   }
-}
-// The Mac's Study Desk app and the Desk share their progress (scripts/desk-bridge.mjs).
-try {
-  await bridgeDesk({ supabase, pin, sem4Dir: [dir, ...extras.map((x) => x.dir)].find((d) => /Sem4$/i.test(d)) ?? null });
-} catch (err) {
-  console.error(`Couldn't sync the Desk's progress with the Mac app: ${err.message}`);
 }
 
 for (const [name, checked] of [
