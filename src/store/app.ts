@@ -39,6 +39,7 @@ export function setUnsentTheme(pair: string | null) {
 
 /** "1" when Tomorrow offline is turned off on this device (src/lib/tomorrow.ts). */
 const TOMORROW_OFF_KEY = "acadkit:tomorrow-off";
+const AUTO_DOWNLOAD_KEY = "acadkit:auto-download";
 
 function resolveDark(mode: ColorMode): boolean {
   return mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
@@ -64,6 +65,8 @@ interface AppState {
   name: string;
   /** Tomorrow's files go onto this device in the evening (Settings). */
   tomorrowOffline: boolean;
+  /** Files the Mac syncs from now on are kept offline on this device (Settings, src/lib/pinKeeper.ts). */
+  autoDownload: boolean;
   /** Taps under the finger on this device (src/lib/haptics.ts). */
   haptics: boolean;
   setPin: (pin: string) => void;
@@ -72,6 +75,7 @@ interface AppState {
   setThemeMode: (mode: ColorMode) => void;
   setName: (name: string) => void;
   setTomorrowOffline: (on: boolean) => void;
+  setAutoDownload: (on: boolean) => void;
   setHaptics: (on: boolean) => void;
 }
 
@@ -84,6 +88,7 @@ export const useAppStore = create<AppState>((set) => ({
     "system",
   name: localStorage.getItem(NAME_KEY) ?? "",
   tomorrowOffline: localStorage.getItem(TOMORROW_OFF_KEY) !== "1",
+  autoDownload: localStorage.getItem(AUTO_DOWNLOAD_KEY) === "1",
   haptics: hapticsOn(),
   setPin: (pin) => {
     storePin(pin);
@@ -113,6 +118,11 @@ export const useAppStore = create<AppState>((set) => ({
     if (tomorrowOffline) localStorage.removeItem(TOMORROW_OFF_KEY);
     else localStorage.setItem(TOMORROW_OFF_KEY, "1");
     set({ tomorrowOffline });
+  },
+  setAutoDownload: (autoDownload) => {
+    if (autoDownload) localStorage.setItem(AUTO_DOWNLOAD_KEY, "1");
+    else localStorage.removeItem(AUTO_DOWNLOAD_KEY);
+    set({ autoDownload });
   },
   setHaptics: (haptics) => {
     setHapticsOn(haptics);

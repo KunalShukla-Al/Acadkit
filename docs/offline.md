@@ -47,8 +47,12 @@ so iOS doesn't clear pinned files when the phone runs short of space.
 - **File rows.** A small mark beside the size for a pinned file. Holding a row (or right-clicking
   it) opens its menu, whose first action keeps it offline or takes it off.
 - **Study's offline meter.** Under the storage meter while there are pins: how much of the uploaded
-  folder they keep on this device, and how many files. A full bar is the whole folder offline. Tapped, it lists every pinned file with a Remove button, and
-  Remove all.
+  folder they keep on this device, how many files, and how many failed. A full bar is the whole
+  folder offline. Tapped, it lists every pinned file with a Remove button, failed ones first with
+  why and a Try again. Its main action is Try all again while any failed, else Remove all.
+- **Settings → Auto-download.** Off by default. On, every file a sync adds is pinned as it
+  arrives. Its first look only records the folder, so turning it on downloads nothing already
+  there; Keep the rest on a course does that.
 
 ## Removing
 
@@ -57,8 +61,12 @@ The viewer's pin, the course sheet's Remove from offline, and the meter's list a
 another pin shares stays, and so does every file cached by opening it; those go by the usual
 least-recently-opened rule.
 
-The keeper (`src/lib/pinKeeper.ts`) runs from the app shell while there are pins. It follows each
-new manifest, and downloads what's queued at launch and when the phone comes back online.
+The keeper (`src/lib/pinKeeper.ts`) runs from the app shell while there are pins, or auto-download
+is on. It follows each new manifest, and downloads what's queued at launch and when the phone comes
+back online, trying again what failed for want of a connection. With auto-download on it checks
+for the Mac's syncs every minute anywhere in the app (`useManifestStamp`), and pins what each adds.
+A file refused for room is tried again at the next sync, and Data Saver holds it back. A web app
+can't download in the background, so a sync while AcadKit is closed lands when it next opens.
 
 ## Accounts
 

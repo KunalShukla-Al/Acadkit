@@ -16,9 +16,12 @@ import { shownFile } from "@/lib/viewer";
  *   here, then the size actually stored.
  * - Pins are the account's: saved with its PIN and read only for it, cleared at sign-out, and a
  *   write begun under an account that has since signed out is dropped.
+ * - Auto-download pins what's new from the Mac: paths missing from the last manifest it looked at
+ *   (`seen`, the account's like the pins). Its first look only records the folder.
  */
 
 const KEY = "acadkit:offline-pins";
+const SEEN_KEY = "acadkit:offline-seen";
 /** Waiting its turn, downloading, on this device, or failed (with why). */
 export type PinState = "queued" | "downloading" | "ready" | "failed";
 
@@ -198,8 +201,43 @@ export function writePins(pins: Pins, epoch = accountEpoch(), account = getStore
   return true;
 }
 
+/** Auto-download's record: the paths of the last manifest it looked at, or null before its first look. */
+export function readSeen(account = getStoredPin()): Set<string> | null {
+  if (!account) return null;
+  try {
+    const saved = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "null") as { account: string; paths: string[] } | null;
+    return saved?.account === account ? new Set(saved.paths) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Save the record for the account signed in now, as writePins does. */
+export function writeSeen(paths: string[], epoch = accountEpoch(), account = getStoredPin()): boolean {
+  if (!account || !stillCurrent(epoch)) return false;
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify({ account, paths }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The files new since auto-download last looked, leaving out any already pinned. */
+export const newFiles = <F extends { path: string }>(seen: Set<string>, files: F[], pins: Pins) => files.filter((f) => !seen.has(f.path) && !pins[f.path]);
+
+/** Forget auto-download's record: at sign-out, and when it's turned off, so turning it on again starts from the folder as it is then. */
+export function clearSeen() {
+  try {
+    localStorage.removeItem(SEEN_KEY);
+  } catch {
+    // Storage off: nothing was saved.
+  }
+}
+
 /** Forget every pin (sign-out): they were the old account's. */
 export function clearPins() {
+  clearSeen();
   try {
     localStorage.removeItem(KEY);
   } catch {

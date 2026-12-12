@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { downloadStudyKey } from "@/api/studyFiles";
 import { storeFile, verifyCached } from "@/lib/fileCache";
-import { clearPins, currentPins } from "@/lib/offlinePins";
-import { followFiles, keepPins, measureRoom, pinFile, pinFiles, PIN_FAILED, retryPin, retryPins, unpinFiles } from "@/lib/pinKeeper";
+import { clearPins, currentPins, readSeen } from "@/lib/offlinePins";
+import { autoKeep, followFiles, keepPins, measureRoom, pinFile, pinFiles, PIN_FAILED, retryOffline, retryPin, retryPins, unpinFiles } from "@/lib/pinKeeper";
 import { storePin } from "@/lib/pin";
 import type { StudyFile } from "@/lib/studyFiles";
 
@@ -107,6 +107,39 @@ describe("pinning one file", () => {
     expect(currentPins()["OS/u1.pdf"]).toMatchObject({ state: "failed", error: PIN_FAILED.offline });
   });
 
+  it("tries again on coming back online what failed for want of a connection, and only that", async () => {
+    Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+    pinFile(file("OS/u1.pdf", "unit one notes"));
+    await settle();
+    download.mockRejectedValueOnce(new Error("503"));
+    Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+    pinFile(file("OS/u2.pdf", "unit two notes"));
+    await settle();
+    vi.stubGlobal("caches", fakeCaches({ garble: true }));
+    download.mockResolvedValue(bytes("unit three notes"));
+    pinFile(file("OS/u3.pdf", "unit three notes"));
+    await settle();
+    expect(currentPins()["OS/u3.pdf"]).toMatchObject({ state: "failed", error: PIN_FAILED.mismatch });
+
+    vi.stubGlobal("caches", fakeCaches());
+    download.mockImplementation(async (key: string) => bytes(key.includes(sha("unit one notes")) ? "unit one notes" : "unit two notes"));
+    retryOffline();
+    await settle();
+    expect(currentPins()["OS/u1.pdf"].state).toBe("ready");
+    expect(currentPins()["OS/u2.pdf"].state).toBe("ready");
+    expect(currentPins()["OS/u3.pdf"]).toMatchObject({ state: "failed", error: PIN_FAILED.mismatch });
+  });
+
+  it("leaves offline failures alone while still offline", async () => {
+    Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+    pinFile(file("OS/u1.pdf", "unit one notes"));
+    await settle();
+    retryOffline();
+    await settle();
+    expect(download).not.toHaveBeenCalled();
+    expect(currentPins()["OS/u1.pdf"]).toMatchObject({ state: "failed", error: PIN_FAILED.offline });
+  });
+
   it("needs no download for a file already here", async () => {
     download.mockResolvedValue(bytes("unit one notes"));
     pinFile(file("OS/u1.pdf", "unit one notes"));
@@ -161,6 +194,43 @@ describe("pinning a course", () => {
     const files = [file("OS/a.pdf", "a"), { ...file("OS/b.pdf", "b"), size: 100 * MB }];
     expect(pinFiles(files)).toMatchObject({ ok: false });
     expect(currentPins()).toEqual({});
+  });
+});
+
+describe("auto-download", () => {
+  const notes = file("OS/u1.pdf", "unit one notes");
+  const added = file("OS/u2.pdf", "unit two notes");
+
+  it("only records the folder on its first look, then keeps what a sync adds", async () => {
+    autoKeep([notes]);
+    await settle();
+    expect(download).not.toHaveBeenCalled();
+    expect(currentPins()).toEqual({});
+
+    download.mockResolvedValue(bytes("unit two notes"));
+    autoKeep([notes, added]);
+    await settle();
+    expect(Object.keys(currentPins())).toEqual(["OS/u2.pdf"]);
+    expect(currentPins()["OS/u2.pdf"].state).toBe("ready");
+    expect([...readSeen()!]).toEqual(["OS/u1.pdf", "OS/u2.pdf"]);
+  });
+
+  it("leaves a file that doesn't fit out of the record, to try at the next sync", async () => {
+    autoKeep([notes]);
+    await deviceRoom(5);
+    autoKeep([notes, added]);
+    await settle();
+    expect(currentPins()).toEqual({});
+    expect([...readSeen()!]).toEqual(["OS/u1.pdf"]);
+  });
+
+  it("waits while Data Saver is on", () => {
+    autoKeep([notes]);
+    Object.defineProperty(navigator, "connection", { value: { saveData: true }, configurable: true });
+    autoKeep([notes, added]);
+    expect(currentPins()).toEqual({});
+    expect([...readSeen()!]).toEqual(["OS/u1.pdf"]);
+    Object.defineProperty(navigator, "connection", { value: undefined, configurable: true });
   });
 });
 

@@ -8,12 +8,15 @@ import {
   roomLeft,
   clearPins,
   followManifest,
+  newFiles,
   pinnedBytes,
   pinnedKeys,
   readPins,
+  readSeen,
   removePins,
   setPinState,
   writePins,
+  writeSeen,
   type Pins,
 } from "@/lib/offlinePins";
 import { storePin } from "@/lib/pin";
@@ -151,5 +154,33 @@ describe("pins belong to the account", () => {
     // The pinned file is the oldest and by far the largest, yet only unpinned files go, and only to fit.
     expect(evictionPlan(index, 60, keys)).toEqual(["old"]);
     expect(evictionPlan(index, 0, keys)).toEqual(["old", "recent"]);
+  });
+});
+
+describe("auto-download's record of the folder", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    storePin("1234");
+  });
+
+  it("is none before its first look, then the account's own, and goes at sign-out", () => {
+    expect(readSeen()).toBeNull();
+    expect(writeSeen(["a", "b"])).toBe(true);
+    expect([...readSeen()!]).toEqual(["a", "b"]);
+    expect(readSeen("5678")).toBeNull();
+    clearPins();
+    expect(readSeen()).toBeNull();
+  });
+
+  it("drops a write begun before a sign-out", () => {
+    const epoch = accountEpoch();
+    endAccount();
+    expect(writeSeen(["a"], epoch)).toBe(false);
+  });
+
+  it("names the files new since, leaving out any already pinned", () => {
+    const pins = (addPins({}, [file("c", 1)], 1) as { pins: Pins }).pins;
+    const files = [file("a", 1), file("b", 1), file("c", 1)];
+    expect(newFiles(new Set(["a"]), files, pins).map((f) => f.path)).toEqual(["b"]);
   });
 });

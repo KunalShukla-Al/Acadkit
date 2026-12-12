@@ -9,18 +9,22 @@ export interface SheetAction {
   danger?: boolean;
 }
 
-/** At most two actions at a sheet's foot, the main one last, where the thumb is. */
+/**
+ * At most two actions at a sheet's foot, the main one last, where the thumb is. They share the row
+ * evenly; a button never gets narrower than its label, so a long one takes more of the row, and
+ * two that can't both fit get a row each.
+ */
 export function SheetActions({ primary, secondary }: { primary?: SheetAction; secondary?: SheetAction }) {
   if (!primary && !secondary) return null;
   return (
-    <div className="flex gap-2.5 border-t pt-4">
+    <div className="flex flex-wrap gap-2.5 border-t pt-4">
       {secondary && (
-        <Button variant="secondary" size="lg" className="h-12 flex-1" onClick={secondary.onClick} disabled={secondary.disabled}>
+        <Button variant="secondary" size="lg" className="h-12 min-w-fit flex-1" onClick={secondary.onClick} disabled={secondary.disabled}>
           {secondary.label}
         </Button>
       )}
       {primary && (
-        <Button variant={primary.danger ? "danger" : "primary"} size="lg" className="h-12 flex-1" onClick={primary.onClick} disabled={primary.disabled}>
+        <Button variant={primary.danger ? "danger" : "primary"} size="lg" className="h-12 min-w-fit flex-1" onClick={primary.onClick} disabled={primary.disabled}>
           {primary.label}
         </Button>
       )}

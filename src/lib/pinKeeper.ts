@@ -1,7 +1,7 @@
 import { downloadStudyKey } from "@/api/studyFiles";
 import { accountEpoch, stillCurrent } from "@/lib/account";
 import { dropFiles, sha256, storeFile, verifyCached } from "@/lib/fileCache";
-import { addPins, currentPins, followManifest, removePins, setPinState, writePins } from "@/lib/offlinePins";
+import { addPins, currentPins, followManifest, newFiles, readSeen, removePins, setPinState, writePins, writeSeen } from "@/lib/offlinePins";
 import type { StudyFile } from "@/lib/studyFiles";
 
 /**
@@ -49,6 +49,19 @@ export function pinFiles(files: StudyFile[]): PinResult {
 
 export const pinFile = (file: StudyFile) => pinFiles([file]);
 
+/**
+ * Auto-download, at each manifest: pin the files new since the last one it looked at. The first
+ * look only records the folder, so turning it on downloads nothing already there. Files refused
+ * for room stay out of the record, to be tried at the next sync; with Data Saver on it waits.
+ */
+export function autoKeep(files: StudyFile[], epoch = accountEpoch()) {
+  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  const seen = readSeen();
+  const fresh = seen ? newFiles(seen, files, currentPins()) : [];
+  const refused = fresh.length && !pinFiles(fresh).ok ? new Set(fresh.map((f) => f.path)) : null;
+  writeSeen(files.map((f) => f.path).filter((path) => !refused?.has(path)), epoch);
+}
+
 /** Try failed pins again. */
 export function retryPins(paths: string[]) {
   let pins = currentPins();
@@ -90,6 +103,18 @@ export const PIN_FAILED = {
   room: "There wasn't room to keep it on this device.",
   mismatch: "The copy on this device didn't match the original. Try again.",
 } as const;
+
+const NETWORK: string[] = [PIN_FAILED.offline, PIN_FAILED.download];
+
+/**
+ * Online again, or the app opened again: try once more the pins that failed for want of a
+ * connection. A pin that failed for room or a bad copy waits for its own Try again.
+ */
+export function retryOffline() {
+  if (!navigator.onLine) return;
+  const pins = currentPins();
+  retryPins(Object.keys(pins).filter((path) => NETWORK.includes(pins[path].error ?? "")));
+}
 
 /** One pin's copy: already here and whole, or downloaded, kept and checked. */
 async function keepCopy(key: string, epoch: number): Promise<{ ok: true; size: number } | { ok: false; error: string }> {
