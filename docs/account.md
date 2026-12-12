@@ -28,7 +28,7 @@ Every table is keyed by `device_id` (the PIN). "App may delete" is the signed-in
 | `portal_snapshot_history` | yes | yes | only `source = 'screenshot'` rows (059) | Mac sync | 029 |
 | `forecast_log` | yes | yes | no delete policy | app | 029 |
 | `plan_ticks` | yes (`plan_ticks`) | yes | yes | app (`src/api/runup.ts`) | 043 |
-| `desk_progress` | yes (`desk_progress`) | yes | yes | app (`src/api/desk.ts`), Mac (`scripts/desk-bridge.mjs`) | 065 |
+| `desk_progress` | yes (`desk_progress`) | yes | yes | app (`src/api/desk.ts`) | 065 |
 | `syllabus_progress` | yes (`syllabus_ticks`) | yes | yes | app (`src/api/units.ts`) | 034 |
 | `active_days` | no: the app may write it but not read it | yes | insert only | app (`src/lib/activity.ts`) | 039 |
 
@@ -105,5 +105,4 @@ A backup holds no study files. They live in the Mac's study folder, and the buck
 
 ## What to know
 
-- The Mac's own Desk app keeps its progress in its own store. `scripts/desk-bridge.mjs` sends it back at the next sync, so a reset Desk refills from the Mac unless the Mac app is reset too.
 - Wrapped's new-semester clear (`clearAcademicData`) is narrower by design. When the folder moves on, the Mac's `clearOldSupabase` (`scripts/lib/semester.mjs`) removes the histories, the queues and their inbox copies, suggestions, syllabus ticks for courses that are gone, and stale chunks.

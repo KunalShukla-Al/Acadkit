@@ -256,7 +256,7 @@ The Desk (`/desk`, [docs/desk.md](docs/desk.md)) has three screens under one bar
   `_src/acadkit_desk.json`). A course with `showUntil` drops out the day after it.
 - Progress is `desk_progress` (migration 065), written as a named write (`desk.progress`) that
   carries the whole row, so offline changes queue and land in order. A trigger keeps the newer
-  row, and `scripts/desk-bridge.mjs` keeps the Mac app's progress in step at each sync.
+  row.
 - Ask Claude puts a question in the inbox; `scripts/desk-ask.mjs` on the Mac answers it with
   Claude Code and streams the answer back through the bucket. With no heartbeat from the Mac, the
   phone opens the question in Claude.

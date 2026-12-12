@@ -45,7 +45,7 @@ Passing: on the iPhone, the tab bar sits on the bottom edge with no gap under it
 
 The automated half is `e2e/desk-journey.spec.ts`: one account in a phone and a Mac-sized window at
 once, where a tick, an MCQ pick, a revision flag and an attempted mark made on one show on the
-other. This half needs the real devices, Sem 4's data and the Mac's Study Desk app.
+other. This half needs the real devices and Sem 4's data.
 
 On the iPhone, from the Home Screen:
 
@@ -62,11 +62,9 @@ On the iPhone, from the Home Screen:
 
 On the Mac:
 
-8. In AcadKit in the browser, the Desk shows the tick from 6, the MCQ pick and its flag from 4.
-9. Quit Study Desk.app, wait for a sync (or pull to sync on the phone), and open it: the same
-   tick and MCQ pick are there.
-10. In Study Desk.app, mark another question attempted. Quit it, then pull down on Study on the
-   iPhone to sync the Mac. Open that question on the Desk: it shows Attempted.
+8. In AcadKit on the Mac, the Desk shows the tick from 6, the MCQ pick and its flag from 4.
+9. Mark another question attempted on the Mac, then open it on the iPhone's Desk: it shows
+   Attempted.
 
 Passing: every step as written, with Sem 4's courses (not Sem 3's) throughout. A step that needs
 the Mac awake is retried once after waking it.

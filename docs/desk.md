@@ -1,7 +1,7 @@
 # Study Desk
 
-The Desk replaces the Run-up. It brings the Mac Study Desk's exam preparation into AcadKit as
-three screens: Today (the Run-up's day plan), Priorities and Practice. Claude is a tap away from
+The Desk replaces the Run-up and the Mac's Study Desk app, as three screens: Today (the Run-up's
+day plan), Priorities and Practice. Claude is a tap away from
 any question, and the phone and the Mac share progress. The Desk's other pages move into AcadKit's
 own: Month into the Calendar, Tests into Deadlines, and the topic and video lists into each
 Subject page. It is part of 2.0 ([v2.md](v2.md)).
@@ -104,9 +104,6 @@ Desk, whose next and shuffle buttons sit where it floats.
   - a topic is `topic:<course>:<unit>.<topic>`
   - a video is `video:<YouTube id>`
 - Writes go through the offline mutation queue (`desk.progress`). Each carries the whole row merged with what the phone already holds, so practice works offline.
-- `scripts/desk-bridge.mjs` runs at the end of every sync and keeps the Mac app's progress SQLite and the table in step.
-  - A snapshot of the last run tells a Mac change from a phone one, and the later write wins.
-  - A phone change goes into the app's file only while the app is closed, since the open app saves over it.
 
 ## Ask Claude
 
