@@ -41,7 +41,10 @@ test("auto-download keeps every file in the folder at once, then each one a sync
   sync();
   await expect.poll(ready).toContain(ADDED);
 
+  // The whole folder is here: Settings says so, and Study shows no meter.
+  await expect(page.getByRole("button", { name: /^All 4 files are on this device · / })).toBeVisible();
   await page.goto("/files");
   await waitForLaunch(page);
-  await expect(page.getByText("Offline · all 4 files", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("button", { name: "Operating Systems 4" })).toBeVisible();
+  await expect(page.getByRole("meter", { name: "Offline storage used" })).toHaveCount(0);
 });

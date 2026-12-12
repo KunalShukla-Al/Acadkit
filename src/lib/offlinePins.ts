@@ -96,6 +96,24 @@ export function batchStatus(pins: Pins, files: Pick<StudyFile, "path" | "size">[
   return { state, total: files.length, pinned, ready, failed, rest };
 }
 
+/**
+ * The pins against the folder's files (`files`, the manifest's). Sizes are the manifest's, so a
+ * finished folder fills the bar; a pin outside the folder counts only while it fails or downloads.
+ * `done` is every file here and nothing pending.
+ */
+export function offlineSummary(pins: Pins, files?: Pick<StudyFile, "path" | "size">[]) {
+  const sizes = new Map(files?.map((f) => [f.path, f.size]));
+  const all = Object.keys(pins).sort();
+  const bytes = (path: string) => sizes.get(path) ?? pins[path].size;
+  const failed = all.filter((p) => pins[p].state === "failed");
+  const coming = all.filter((p) => pins[p].state === "queued" || pins[p].state === "downloading").length;
+  const here = all.filter((p) => pins[p].state === "ready" && (!files || sizes.has(p)));
+  const used = here.reduce((s, p) => s + bytes(p), 0);
+  const count = files?.length ?? all.length;
+  const total = Math.max(used, files ? files.reduce((s, f) => s + f.size, 0) : all.reduce((s, p) => s + bytes(p), 0));
+  return { all, failed, coming, here, used, total, count, bytes, done: here.length === count && !failed.length && !coming };
+}
+
 /** Cache keys no pin in `pins` uses any more, out of `keys`. */
 const unused = (pins: Pins, keys: string[]) => {
   const kept = new Set(Object.values(pins).map((p) => p.key));

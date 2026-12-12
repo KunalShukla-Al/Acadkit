@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   extOf,
   formatSize,
+  sizePair,
   groupHits,
   closeMatch,
   CLOSE_MATCH,
@@ -112,6 +113,8 @@ describe("helpers", () => {
     expect(formatSize(500 * 1024 * 1024)).toBe("500 MB");
     expect(formatSize(1024 ** 3)).toBe("1 GB");
     expect(formatSize(1.5 * 1024 ** 3)).toBe("1.5 GB");
+    expect(sizePair(336.6 * 1024 * 1024, 397.1 * 1024 * 1024)).toBe("336.6 / 397.1 MB");
+    expect(sizePair(1024, 3 * 1024)).toBe("1 / 3 KB");
     expect(prettyName("OS_21CSC202J")).toBe("OS 21CSC202J");
   });
 });

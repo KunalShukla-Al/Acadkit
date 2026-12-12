@@ -35,9 +35,9 @@ test("the course sheet's two actions both show in full, however narrow the scree
   await expect(main.getByRole("button", { name: "All 3 files kept offline" })).toBeVisible();
 
   // One file off the device, so the sheet offers to keep the rest.
-  await page.goto("/files");
+  await page.goto("/settings");
   await waitForLaunch(page);
-  await page.getByRole("button", { name: /^Offline · all 3 files/ }).click();
+  await page.getByRole("button", { name: /^All 3 files are on this device/ }).click();
   await page.getByRole("dialog", { name: "Kept offline" }).getByRole("button", { name: "Remove Lab 4 files.zip from offline" }).click();
   await page.keyboard.press("Escape");
 
