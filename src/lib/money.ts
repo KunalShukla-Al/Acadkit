@@ -1,11 +1,11 @@
 /** How the Money page writes an entry: its name, the line under it, and the days the list groups by. */
 
-import { categoryOf, hasCategory, type CategoryRule } from "@acadkit/core/money";
+import { categoryOf, hasCategory, isMonthly, rupees, type Recurring, type Rule } from "@acadkit/core/money";
 import type { Kind } from "@acadkit/core/icici";
 import { addDays, formatDate } from "@acadkit/core/dates";
 import type { MoneyEntry } from "@/api/money";
 
-type Shown = Pick<MoneyEntry, "account" | "direction" | "kind" | "party" | "category" | "source" | "date">;
+type Shown = Pick<MoneyEntry, "account" | "direction" | "kind" | "party" | "category" | "source" | "date" | "monthly" | "one_off">;
 
 const KINDS: Record<Kind, string> = {
   upi: "UPI",
@@ -36,11 +36,17 @@ export function nameOf(e: Pick<MoneyEntry, "party">): string {
 
 const kindOf = (e: Pick<MoneyEntry, "account" | "kind">) => (e.kind === "card" && e.account === "credit" ? "Credit card" : KINDS[e.kind]);
 
-/** Under the name: a spend's category; for the rest, what it is. */
-export function lineOf(e: Shown, rules: CategoryRule[]): string {
-  if (hasCategory(e)) return categoryOf(e, rules);
-  if (e.direction === "out") return kindOf(e);
-  return e.kind === "deposit" || e.kind === "interest" || e.kind === "refund" ? KINDS[e.kind] : "Money in";
+/** Under the name: a spend's category, for the rest what it is, and whether it's monthly or a one-off. */
+export function lineOf(e: Shown, rules: Rule[]): string {
+  const what = hasCategory(e)
+    ? categoryOf(e, rules)
+    : e.direction === "out"
+      ? kindOf(e)
+      : e.kind === "deposit" || e.kind === "interest" || e.kind === "refund"
+        ? KINDS[e.kind]
+        : "Money in";
+  if (e.one_off) return `${what} · one-off`;
+  return isMonthly(e, rules) ? `${what} · monthly` : what;
 }
 
 /** "UPI · Wed, 7 Oct · from a text" */
@@ -52,7 +58,37 @@ export function describeEntry(e: Shown): string {
 export function dayLabel(date: string, today: string): string {
   if (date === today) return "Today";
   if (date === addDays(today, -1)) return "Yesterday";
-  return formatDate(date, { weekday: "short", ...(date.slice(0, 4) !== today.slice(0, 4) ? { year: "numeric" } : {}) });
+  return shortDay(date, today);
+}
+
+/** "Mon, 5 Oct", with the year when it isn't this one. */
+const shortDay = (date: string, today: string) =>
+  formatDate(date, { weekday: "short", ...(date.slice(0, 4) !== today.slice(0, 4) ? { year: "numeric" } : {}) });
+
+/** "due today", "due tomorrow", "due Tue, 20 Oct", or "was due Mon, 5 Oct" once it's passed unpaid. */
+export function dueLabel(due: string, today: string): string {
+  if (due === today) return "due today";
+  if (due === addDays(today, 1)) return "due tomorrow";
+  return `${due < today ? "was due" : "due"} ${shortDay(due, today)}`;
+}
+
+/** A mandate's ceiling in its own currency: "₹199", "$9.99". */
+function ceiling(c: { currency: string; amount: number }): string {
+  if (c.currency === "INR") return rupees(c.amount);
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: c.currency }).format(c.amount / 100);
+}
+
+/** "₹1,200 a year, ₹100 a month · due Mon, 1 Mar, 2027", or "Up to $9.99 each time" before a first payment. */
+export function recurringLine(r: Recurring, today: string): string {
+  const cost =
+    r.paid === null
+      ? r.ceiling && `Up to ${ceiling(r.ceiling)} each time`
+      : r.every === "year"
+        ? `${rupees(r.paid)} a year, ${rupees(r.perMonth!)} a month`
+        : r.every === "month"
+          ? `${rupees(r.paid)} a month`
+          : `${rupees(r.paid)} last time`;
+  return [cost, r.next && dueLabel(r.next, today)].filter(Boolean).join(" · ");
 }
 
 /** Entries grouped by day, newest day first, each day in the order given. */

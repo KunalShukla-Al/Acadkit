@@ -1,16 +1,17 @@
 import { useState } from "react";
-import { categoryOf, hasCategory, rupees, type CategoryRule } from "@acadkit/core/money";
+import { categoryOf, hasCategory, isMonthly, rupees, type Rule } from "@acadkit/core/money";
 import type { MoneyEntry } from "@/api/money";
 import { CategoryChips } from "@/components/money/category-chips";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
+import { Switch } from "@/components/ui/switch";
 import { useDialog } from "@/hooks/useDialog";
-import { useDeleteMoneyEntry, useRecategorise, useUpdateMoneyEntry } from "@/hooks/useMoney";
+import { useDeleteMoneyEntry, useRecategorise, useSetMonthly, useUpdateMoneyEntry } from "@/hooks/useMoney";
 import { useResetOn } from "@/hooks/useResetOn";
 import { describeEntry, nameOf } from "@/lib/money";
 
-/** One entry: its category, a note, and for one logged by hand, deleting it. */
+/** One entry: its category, whether it's monthly or a one-off, a note, and for one logged by hand, deleting it. */
 export function EntrySheet({
   entry,
   rules,
@@ -18,12 +19,13 @@ export function EntrySheet({
   onClose,
 }: {
   entry: MoneyEntry | null;
-  rules: CategoryRule[];
+  rules: Rule[];
   categories: string[];
   onClose: () => void;
 }) {
   const dialog = useDialog();
   const recategorise = useRecategorise();
+  const setMonthly = useSetMonthly();
   const update = useUpdateMoneyEntry();
   const remove = useDeleteMoneyEntry();
   const [note, setNote] = useState("");
@@ -62,6 +64,25 @@ export function EntrySheet({
             </div>
           )}
 
+          {entry.direction === "out" && entry.kind !== "transfer" && (
+            <div className="space-y-3">
+              {!entry.one_off && (
+                <Toggle
+                  label="Paid every month"
+                  hint={entry.source === "manual" ? "Set aside on the 1st." : `Set aside on the 1st, for every payment to ${nameOf(entry)}.`}
+                  checked={isMonthly(entry, rules)}
+                  onChange={(on) => setMonthly(entry, on)}
+                />
+              )}
+              <Toggle
+                label="One-off"
+                hint="Counts in spent, outside the budget."
+                checked={entry.one_off === true}
+                onChange={(one_off) => update.mutate({ id: entry.id, patch: { one_off } })}
+              />
+            </div>
+          )}
+
           <Field label="Note">
             <Input value={note} maxLength={280} onChange={(e) => setNote(e.target.value)} onBlur={saveNote} placeholder="What it was for" />
           </Field>
@@ -89,5 +110,17 @@ export function EntrySheet({
         </div>
       )}
     </Sheet>
+  );
+}
+
+function Toggle({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">{label}</span>
+        <span className="mt-0.5 block text-xs text-muted">{hint}</span>
+      </span>
+      <Switch checked={checked} onChange={onChange} label={label} tone="accent" />
+    </div>
   );
 }

@@ -116,7 +116,9 @@ Supabase <- src/api/<table>.ts <- src/hooks/useData.ts (React Query) <- pages
 - Money (`/money`, [docs/money.md](docs/money.md)) is ordinary synced data in five tables
   (migration 074), written by the Mac from ICICI's texts and emails and by the page. It shares the
   tracker's lock: `useLockGate` (`src/hooks/useLockGate.ts`) reads one unlocked flag for both
-  pages, which leaving them or 30 s in the background clears.
+  pages, which leaving them or 30 s in the background clears. The month's numbers (`month`,
+  `setAside` and `recurring` in `packages/core/src/money.ts`) are worked out on the page from the
+  entries, the announced payments and the rules; nothing derived is stored.
 
 ## Five tabs
 

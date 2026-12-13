@@ -48,7 +48,10 @@ export async function addMoneyEntry(pin: string, entry: Insert<"money_entries"> 
   throwIf(error);
 }
 
-export async function updateMoneyEntry(id: string, patch: Pick<Partial<MoneyEntry>, "category" | "note">): Promise<void> {
+/** What a tap can change on an entry. */
+export type EntryPatch = Pick<Partial<MoneyEntry>, "category" | "note" | "monthly" | "one_off">;
+
+export async function updateMoneyEntry(id: string, patch: EntryPatch): Promise<void> {
   const { error } = await supabase.from("money_entries").update(patch).eq("id", id);
   throwIf(error);
 }
@@ -58,11 +61,38 @@ export async function deleteMoneyEntry(id: string): Promise<void> {
   throwIf(error);
 }
 
-/** Writes each rule's category and nothing else of it: a person or monthly already set stays. */
-export async function setRuleCategories(pin: string, rows: { party_key: string; category: string }[]): Promise<void> {
+/** A rule's one taught field: its category, or whether it's monthly. */
+export type RuleRow = { party_key: string } & ({ category: string } | { monthly: boolean });
+
+/** Writes the field each row carries and nothing else of the rule: what was taught before stays. */
+export async function setRules(pin: string, rows: RuleRow[]): Promise<void> {
   const { error } = await supabase
     .from("money_rules")
     .upsert(rows.map((r) => ({ device_id: pin, ...r })), { onConflict: "device_id,party_key" });
+  throwIf(error);
+}
+
+/** Payments the bank announced, as the Mac read them. */
+export async function fetchMoneyUpcoming(pin: string): Promise<MoneyUpcoming[]> {
+  const { data, error } = await supabase.from("money_upcoming").select("key, due, amount_paise, party").eq("device_id", pin);
+  if (isMissingTable(error)) return [];
+  throwIf(error);
+  return data ?? [];
+}
+
+export async function fetchMoneySubscriptions(pin: string): Promise<MoneySubscription[]> {
+  const { data, error } = await supabase
+    .from("money_subscriptions")
+    .select("ref, party, currency, max_amount, frequency, starts, ends, ended_on")
+    .eq("device_id", pin);
+  if (isMissingTable(error)) return [];
+  throwIf(error);
+  return (data ?? []) as MoneySubscription[];
+}
+
+/** The monthly budget; null takes it away. A new row gets the table's categories. */
+export async function setMoneyBudget(pin: string, budget_paise: number | null): Promise<void> {
+  const { error } = await supabase.from("money_settings").upsert({ device_id: pin, budget_paise }, { onConflict: "device_id" });
   throwIf(error);
 }
 
@@ -71,19 +101,9 @@ export async function fetchMoneyBackup(pin: string) {
   const [entries, rules, upcoming, subscriptions, settings] = await Promise.all([
     fetchMoneyEntries(pin),
     fetchMoneyRules(pin),
-    supabase.from("money_upcoming").select("key, due, amount_paise, party").eq("device_id", pin),
-    supabase
-      .from("money_subscriptions")
-      .select("ref, party, currency, max_amount, frequency, starts, ends, ended_on")
-      .eq("device_id", pin),
+    fetchMoneyUpcoming(pin),
+    fetchMoneySubscriptions(pin),
     fetchMoneySettings(pin),
   ]);
-  for (const { error } of [upcoming, subscriptions]) if (!isMissingTable(error)) throwIf(error);
-  return {
-    money_entries: entries,
-    money_rules: rules,
-    money_upcoming: (upcoming.data ?? []) as MoneyUpcoming[],
-    money_subscriptions: (subscriptions.data ?? []) as MoneySubscription[],
-    money_settings: settings,
-  };
+  return { money_entries: entries, money_rules: rules, money_upcoming: upcoming, money_subscriptions: subscriptions, money_settings: settings };
 }

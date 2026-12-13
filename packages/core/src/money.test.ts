@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryOf, hasCategory, ruleFor, rupees, spent, teach } from "./money.ts";
+import { addMonths, asksOneOff, categoryOf, hasCategory, isMonthly, month, recurring, ruleFor, rupees, setAside, spent, teach, type MoneyRow } from "./money.ts";
 
 const rule = (party_key: string, category: string | null) => ({ party_key, category });
 
@@ -44,7 +44,7 @@ describe("ruleFor", () => {
 describe("teach", () => {
   it("writes this spelling and every spelling a rule covers that starts the same", () => {
     const rules = [rule("ZEPTO MAR", "Groceries"), rule("ZEPTO MARKETPLA", "Groceries"), rule("A CAFE", "Food out")];
-    expect(teach("VIN*Zepto", "Shopping", rules)).toEqual([
+    expect(teach("VIN*Zepto", { category: "Shopping" }, rules)).toEqual([
       { party_key: "ZEPTO", category: "Shopping" },
       { party_key: "ZEPTO MAR", category: "Shopping" },
       { party_key: "ZEPTO MARKETPLA", category: "Shopping" },
@@ -53,7 +53,7 @@ describe("teach", () => {
 
   it("leaves no older spelling outranking the new rule", () => {
     const rules = [rule("ZEPTO MARKETPLA", "Groceries")];
-    const after = [...rules.filter((r) => r.party_key !== "ZEPTO MARKETPLA"), ...teach("ZEPTO", "Shopping", rules)];
+    const after = [...rules.filter((r) => r.party_key !== "ZEPTO MARKETPLA"), ...teach("ZEPTO", { category: "Shopping" }, rules)];
     for (const party of ["ZEPTO", "ZEPTO MAR", "ZEPTO MARKETPLA"]) expect(categoryOf({ party, category: null }, after)).toBe("Shopping");
   });
 });
@@ -78,5 +78,171 @@ describe("rupees", () => {
     expect(rupees(15_000_000)).toBe("₹1,50,000");
     expect(rupees(200_360)).toBe("₹2,003.60");
     expect(rupees(5_000)).toBe("₹50");
+  });
+});
+
+/** A spend, as the Mac writes it from a text. */
+const row = (party: string, amount_paise: number, date: string, extra: Partial<MoneyRow> = {}): MoneyRow => ({
+  direction: "out",
+  kind: "upi",
+  date,
+  amount_paise,
+  party,
+  category: null,
+  monthly: null,
+  one_off: null,
+  ...extra,
+});
+
+describe("isMonthly", () => {
+  it("counts autopays, standing instructions and EMIs without being told", () => {
+    for (const kind of ["autopay", "standing", "emi"] as const) expect(isMonthly(row("AN APP", 1, "2026-10-01", { kind }), [])).toBe(true);
+    expect(isMonthly(row("A CAFE", 1, "2026-10-01"), [])).toBe(false);
+  });
+
+  it("takes the name's rule, and the entry's own mark over that", () => {
+    const rules = [{ party_key: "A LANDLORD", category: null, monthly: true }];
+    expect(isMonthly(row("A LANDLORD", 1, "2026-10-01"), rules)).toBe(true);
+    expect(isMonthly(row("A LANDLORD", 1, "2026-10-01", { monthly: false }), rules)).toBe(false);
+    expect(isMonthly(row("AN APP", 1, "2026-10-01", { kind: "autopay" }), [{ party_key: "AN APP", category: null, monthly: false }])).toBe(false);
+  });
+
+  it("never counts a transfer, money in or a one-off", () => {
+    expect(isMonthly(row("A FRIEND", 1, "2026-10-01", { kind: "transfer", monthly: true }), [])).toBe(false);
+    expect(isMonthly(row("A LENDER", 1, "2026-10-01", { kind: "emi", one_off: true }), [])).toBe(false);
+    expect(isMonthly(row("AN APP", 1, "2026-10-01", { kind: "autopay", direction: "in" }), [])).toBe(false);
+  });
+});
+
+describe("addMonths", () => {
+  it("keeps the day inside the month it lands in", () => {
+    expect(addMonths("2026-01-31", 1)).toBe("2026-02-28");
+    expect(addMonths("2026-10-05", 1)).toBe("2026-11-05");
+    expect(addMonths("2026-12-20", 1)).toBe("2027-01-20");
+    expect(addMonths("2026-10-01", -1)).toBe("2026-09-01");
+  });
+});
+
+describe("setAside", () => {
+  const rules = [{ party_key: "A LANDLORD", category: null, monthly: true }];
+  const september = [row("A LANDLORD", 800_000, "2026-09-05"), row("AN APP", 19_900, "2026-09-20", { kind: "autopay" }), row("A CAFE", 12_000, "2026-09-12")];
+
+  it("keeps back last month's monthly payments until they're paid, from the 1st", () => {
+    expect(setAside(september, [], rules, "2026-10-01")).toEqual([
+      { party: "A LANDLORD", paise: 800_000, due: "2026-10-05", announced: false },
+      { party: "AN APP", paise: 19_900, due: "2026-10-20", announced: false },
+    ]);
+  });
+
+  it("takes the announced amount and day over last month's", () => {
+    const upcoming = [{ due: "2026-10-20", amount_paise: 24_900, party: "AN APP" }];
+    expect(setAside(september, upcoming, rules, "2026-10-07")).toContainEqual({ party: "AN APP", paise: 24_900, due: "2026-10-20", announced: true });
+    expect(setAside(september, upcoming, rules, "2026-10-07")).toHaveLength(2);
+  });
+
+  it("lets a payment go once it's paid, under any spelling", () => {
+    const paid = [...september, row("A LANDLORD BAN", 800_000, "2026-10-04")];
+    expect(setAside(paid, [], rules, "2026-10-07").map((a) => a.party)).toEqual(["AN APP"]);
+    const announced = [{ due: "2026-10-20", amount_paise: 19_900, party: "AN APP" }];
+    expect(setAside([...september, row("AN APP", 19_900, "2026-10-20", { kind: "autopay" })], announced, [], "2026-10-21")).toEqual([]);
+  });
+
+  it("counts an announcement once, however many texts carry it, and only this month's", () => {
+    const upcoming = [
+      { due: "2026-10-12", amount_paise: 53_218, party: "A POWER CO" },
+      { due: "2026-10-12", amount_paise: 53_218, party: "A POWER CO LTD" },
+      { due: "2026-11-02", amount_paise: 10_000, party: "NEXT MONTH" },
+    ];
+    expect(setAside([], upcoming, [], "2026-10-07")).toEqual([{ party: "A POWER CO", paise: 53_218, due: "2026-10-12", announced: true }]);
+  });
+});
+
+describe("month", () => {
+  // Rent and an autopay from September, a one-off and a transfer in October.
+  const entries = [
+    row("A LANDLORD", 800_000, "2026-09-05"),
+    row("AN APP", 19_900, "2026-09-20", { kind: "autopay" }),
+    row("ZEPTO", 43_200, "2026-10-07"),
+    row("A CAFE", 12_000, "2026-10-07"),
+    row("A SHOP", 1_800_000, "2026-10-03", { one_off: true }),
+    row("A FRIEND", 500_000, "2026-10-06", { kind: "transfer" }),
+  ];
+  const rules = [{ party_key: "A LANDLORD", category: null, monthly: true }];
+  const upcoming = [{ due: "2026-10-20", amount_paise: 19_900, party: "AN APP" }];
+
+  it("reads a known month: rent and the autopay set aside, the one-off outside, the transfer apart", () => {
+    const m = month({ entries, upcoming, rules, budget: 1_500_000, today: "2026-10-07" });
+    expect(m).toMatchObject({ spent: 1_855_200, oneOffs: 1_800_000, setAside: 819_900, daysLeft: 25 });
+    // 15,000 - 552 - 8,199 = 6,249 left, over 25 days with today
+    expect(m.left).toBe(624_900);
+    expect(m.perDay).toBe(24_900);
+  });
+
+  it("goes over when spending passes the budget, with nothing a day", () => {
+    const m = month({ entries: entries.map((e) => ({ ...e, one_off: null })), upcoming, rules, budget: 1_500_000, today: "2026-10-07" });
+    expect(m.left).toBe(1_500_000 - 1_855_200 - 819_900);
+    expect(m.perDay).toBe(0);
+  });
+
+  it("shows what's announced for next month without setting it aside", () => {
+    const next = [...upcoming, { due: "2026-11-02", amount_paise: 50_000, party: "A GYM" }, { due: "2026-11-02", amount_paise: 50_000, party: "A GYM LTD" }];
+    const m = month({ entries, upcoming: next, rules, budget: 1_500_000, today: "2026-10-07" });
+    expect(m.later).toEqual([{ party: "A GYM", paise: 50_000, due: "2026-11-02", announced: true }]);
+    expect(m.setAside).toBe(819_900);
+  });
+
+  it("gives no left or a day without a budget, and counts the last day as one", () => {
+    expect(month({ entries, upcoming, rules, budget: null, today: "2026-10-07" })).toMatchObject({ left: null, perDay: null });
+    expect(month({ entries: [], upcoming: [], rules: [], budget: 100_000, today: "2026-10-31" })).toMatchObject({ daysLeft: 1, perDay: 100_000 });
+  });
+});
+
+describe("asksOneOff", () => {
+  it("asks once about a spend over ₹15,000 that isn't monthly", () => {
+    expect(asksOneOff(row("A SHOP", 1_500_001, "2026-10-03"), [])).toBe(true);
+    expect(asksOneOff(row("A SHOP", 1_500_000, "2026-10-03"), [])).toBe(false);
+    expect(asksOneOff(row("A SHOP", 1_800_000, "2026-10-03", { one_off: false }), [])).toBe(false);
+    expect(asksOneOff(row("A LENDER", 1_800_000, "2026-10-03", { kind: "emi" }), [])).toBe(false);
+    expect(asksOneOff(row("A FRIEND", 1_800_000, "2026-10-03", { kind: "transfer" }), [])).toBe(false);
+  });
+});
+
+describe("recurring", () => {
+  const sub = (ref: string, party: string, frequency: "monthly" | "yearly" | "as presented", extra = {}) => ({
+    ref,
+    party,
+    currency: "INR",
+    max_amount: 19_900,
+    frequency,
+    starts: null,
+    ends: null,
+    ended_on: null,
+    ...extra,
+  });
+
+  it("lists running mandates and monthly payments with their monthly cost and next due day", () => {
+    const lines = recurring({
+      subscriptions: [
+        sub("si:1", "AN APP", "monthly"),
+        sub("mandate:A CLOUD", "A CLOUD", "yearly", { max_amount: 120_000 }),
+        sub("si:2", "AN OLD APP", "monthly", { ended_on: "2026-09-01" }),
+        sub("mandate:A US APP", "A US APP", "as presented", { currency: "USD", max_amount: 999 }),
+      ],
+      entries: [
+        row("VSI*AN APP", 19_900, "2026-09-20", { kind: "standing" }),
+        row("A CLOUD", 120_000, "2026-03-01", { kind: "autopay" }),
+        row("A LANDLORD", 800_000, "2026-09-05"),
+        row("A LANDLORD", 800_000, "2026-08-05"),
+      ],
+      upcoming: [{ due: "2026-10-20", amount_paise: 19_900, party: "AN APP" }],
+      rules: [{ party_key: "A LANDLORD", category: null, monthly: true }],
+      today: "2026-10-07",
+    });
+    expect(lines).toEqual([
+      { party: "A LANDLORD", paid: 800_000, every: "month", perMonth: 800_000, next: "2026-10-05", ceiling: null },
+      { party: "AN APP", paid: 19_900, every: "month", perMonth: 19_900, next: "2026-10-20", ceiling: { currency: "INR", amount: 19_900 } },
+      { party: "A CLOUD", paid: 120_000, every: "year", perMonth: 10_000, next: "2027-03-01", ceiling: { currency: "INR", amount: 120_000 } },
+      { party: "A US APP", paid: null, every: null, perMonth: null, next: null, ceiling: { currency: "USD", amount: 999 } },
+    ]);
   });
 });

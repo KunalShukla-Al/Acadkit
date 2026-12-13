@@ -20,8 +20,8 @@ const payment = (key: string, party: string, amount_paise: number, date: string,
   ...extra,
 });
 
-async function seed(page: Page, rows: object[]) {
-  for (const data of rows) expect((await page.request.post(`${MOCK_API}/money_entries`, { data })).ok()).toBeTruthy();
+async function seed(page: Page, rows: object[], table = "money_entries") {
+  for (const data of rows) expect((await page.request.post(`${MOCK_API}/${table}`, { data })).ok()).toBeTruthy();
 }
 
 /** The button beside Today's greeting. */
@@ -107,6 +107,80 @@ test("cash takes the amount, a category and Add; it keeps a note and can be dele
   await page.getByRole("dialog", { name: "Delete this payment?" }).getByRole("button", { name: "Delete payment" }).click();
   await expect(page.getByText("Nothing yet.")).toBeVisible();
   await expect.poll(() => serverRows(page.request, "money_entries")).toEqual([]);
+});
+
+test("the month reads what's left a day, with rent and an autopay set aside and a one-off outside the budget", async ({ signedIn: page }) => {
+  await seed(page, [
+    payment("rrn:111111111111", "A LANDLORD", 800_000, "2026-09-05"),
+    payment("si:1:2026-09-20", "AN APP", 19_900, "2026-09-20", { kind: "autopay" }),
+    payment("rrn:222222222222", "ZEPTO MARKETPLA", 43_200, "2026-10-07"),
+    payment("rrn:333333333333", "A CAFE", 12_000, "2026-10-07"),
+    payment("rrn:444444444444", "A SHOP", 1_800_000, "2026-10-03"),
+    payment("rrn:555555555555", "A FRIEND", 500_000, "2026-10-06", { kind: "transfer" }),
+  ]);
+  await seed(
+    page,
+    [
+      { device_id: "1234", key: "upcoming:1", due: "2026-10-20", amount_paise: 19_900, party: "AN APP" },
+      { device_id: "1234", key: "upcoming:2", due: "2026-11-02", amount_paise: 50_000, party: "A GYM" },
+    ],
+    "money_upcoming"
+  );
+  await seed(
+    page,
+    [{ device_id: "1234", ref: "si:1", party: "AN APP", currency: "INR", max_amount: 19_900, frequency: "monthly", starts: null, ends: null, ended_on: null }],
+    "money_subscriptions"
+  );
+  await openMoney(page);
+
+  // Before a budget: what's spent, and the announced autopay already set aside.
+  const october = page.getByRole("region", { name: "October" });
+  await expect(october).toContainText("₹18,552 spent");
+  await expect(october).toContainText("₹199 set aside for 1 monthly payment");
+
+  // Over ₹15,000 asks once.
+  const asks = page.getByRole("region", { name: "One-off?" });
+  await expect(asks).toContainText("₹18,000 to A SHOP · Sat, 3 Oct");
+  await asks.getByRole("button", { name: "One-off" }).click();
+  await expect(asks).toHaveCount(0);
+  await expect(row(page, /^A SHOP Other · one-off ₹18,000$/)).toBeVisible();
+
+  // Rent, with one tap.
+  await row(page, /^A LANDLORD Other ₹8,000$/).click();
+  const rent = page.getByRole("dialog", { name: "A LANDLORD" });
+  await rent.getByRole("switch", { name: "Paid every month" }).click();
+  await expect(rent.getByRole("switch", { name: "Paid every month" })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await expect(row(page, /^A LANDLORD Other · monthly ₹8,000$/)).toBeVisible();
+
+  await october.getByRole("button", { name: "Set a budget" }).click();
+  const budget = page.getByRole("dialog", { name: "Monthly budget" });
+  await budget.getByLabel("Each month").fill("15000");
+  await budget.getByRole("button", { name: "Save ₹15,000" }).click();
+
+  // 15,000 - (18,552 - 18,000) - (8,000 + 199) = 6,249, over 25 days with today.
+  await expect(october).toContainText("₹6,249 left");
+  await expect(october).toContainText("₹249 a day for 25 days");
+  await expect(october).toContainText("Spent ₹18,552, ₹18,000 of it one-offs");
+  await expect(october).toContainText("₹8,199 set aside for 2 monthly payments");
+  await expect(october.getByRole("button", { name: "Budget ₹15,000" })).toBeVisible();
+
+  const comingUp = page.getByRole("region", { name: "Coming up" }).getByRole("listitem");
+  await expect(comingUp).toHaveText([
+    "A LANDLORDWas due Mon, 5 Oct · last month's amount₹8,000",
+    "AN APPDue Tue, 20 Oct · announced by ICICI₹199",
+    "A GYMDue Mon, 2 Nov · announced by ICICI₹500",
+  ]);
+
+  await october.getByRole("button", { name: "Subscriptions" }).click();
+  const subs = page.getByRole("dialog", { name: "Subscriptions" });
+  await expect(subs).toContainText("₹8,199 a month in all");
+  await expect(subs.getByRole("listitem")).toHaveText(["A LANDLORD₹8,000 a month · was due Mon, 5 Oct", "AN APP₹199 a month · due Tue, 20 Oct"]);
+
+  await expect.poll(() => serverRows(page.request, "money_rules")).toEqual([expect.objectContaining({ party_key: "A LANDLORD", monthly: true, category: null })]);
+  await expect.poll(() => serverRows(page.request, "money_settings")).toEqual([expect.objectContaining({ budget_paise: 1_500_000 })]);
+  const shop = (await serverRows<{ party: string; one_off: boolean | null }>(page.request, "money_entries")).find((e) => e.party === "A SHOP");
+  expect(shop?.one_off).toBe(true);
 });
 
 test.describe("on a Mac-sized window", () => {
