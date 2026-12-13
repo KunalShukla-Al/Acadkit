@@ -149,11 +149,13 @@ balances below are replaced.
 | `money_upcoming` | payments announced but not yet taken: `due`, `amount_paise`, `party`, keyed like an entry |
 | `money_subscriptions` | standing instructions and mandates: `party`, `currency`, `max_amount`, `frequency`, `starts`, `ends`, `ended_on`, `ref` |
 | `money_settings` | the monthly budget, the categories in use, whether the credit card is in use |
-| `~/.config/acadkit/money/cursor.json` | the last message id, the last email id and the statements read (Mac only) |
+| `~/.config/acadkit/money/cursor.json` | the last message and email read, the statements read, and confirmations waiting for their debit (Mac only) |
 | `~/.config/acadkit/money/unread.jsonl` | ICICI texts and emails that matched no template (Mac only) |
+| `<pin>/money-unread.json` | when each of those arrived, never the text: `send-reminders` pushes one notification each |
 
 The account export, import and reset cover the Money tables like the rest of my data. Test fixtures
-are written by hand: no real names, references or balances.
+are written by hand: no real names, references or balances. The one real fixture is ICICI's public
+TRAI broadcast, as an `attributedBody` blob.
 
 ## The numbers
 
