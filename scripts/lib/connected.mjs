@@ -25,6 +25,7 @@ import { istClock } from "./inbox.mjs";
 import { deckSlides, isDeck, meanOf } from "./decks.mjs";
 import { CACHE_DIR } from "./semester.mjs";
 import { readCourseTitles, subjectIndex, unitOf } from "./tags.mjs";
+import { readTsv } from "./tsv.mjs";
 
 export const KINDS = ["page", "slide", "question", "photo"];
 const CACHE = path.join(CACHE_DIR, "connected");
@@ -103,11 +104,6 @@ async function cachedVectors(texts, { embed, file }) {
   return texts.map((t) => cache[sha24(t)]);
 }
 
-const tsv = async (file) => {
-  const [head, ...rows] = (await readFile(file, "utf8")).trim().split("\n").map((l) => l.split("\t"));
-  return rows.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ""])));
-};
-
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** "End-sem Dec 2025" or "CT-1 Sep 2026", from a papers.tsv row. */
@@ -124,10 +120,10 @@ export function paperLabel(p) {
  */
 export async function questionItems({ datasetDir, embed = embedTexts, cacheDir }) {
   if (!existsSync(path.join(datasetDir, "questions.tsv"))) return [];
-  const papers = new Map((await tsv(path.join(datasetDir, "papers.tsv"))).map((p) => [p.paper, p]));
+  const papers = new Map((await readTsv(path.join(datasetDir, "papers.tsv"))).map((p) => [p.paper, p]));
   const folderOf = new Map([...papers].map(([id, p]) => [id, p.file?.split("/")[0]]));
-  const unitOfTopic = new Map((await tsv(path.join(datasetDir, "topics.tsv")).catch(() => [])).map((t) => [`${t.subject}:${t.topic}`, Number(t.unit) || null]));
-  const rows = (await tsv(path.join(datasetDir, "questions.tsv"))).filter((q) => letters(q.text) >= 10 && folderOf.get(q.paper));
+  const unitOfTopic = new Map((await readTsv(path.join(datasetDir, "topics.tsv")).catch(() => [])).map((t) => [`${t.subject}:${t.topic}`, Number(t.unit) || null]));
+  const rows = (await readTsv(path.join(datasetDir, "questions.tsv"))).filter((q) => letters(q.text) >= 10 && folderOf.get(q.paper));
   const vectors = await cachedVectors(rows.map((q) => q.text), { embed, file: path.join(cacheDir ?? CACHE, "questions.json") });
   return rows.map((q, i) => ({
     id: `question:${q.paper}#${q.slot}`,

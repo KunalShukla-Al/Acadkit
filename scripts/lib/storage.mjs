@@ -46,3 +46,13 @@ export function fitUploads(files, base, { cap = UPLOAD_CAP, size = (f) => f.size
   }
   return { accepted, refused, used };
 }
+
+/**
+ * The bytes under `f.key` once the sync is done, which is what the app downloads: the upload's
+ * when it goes up this run (`sent`), else what the bucket already holds. The night shift shrinks
+ * PDFs over 2 MB and the day's sync only those over 8 MB, so for a PDF between the two the bucket
+ * holds the night's shrunk copy while the day's file still names the original's size.
+ */
+export function storedSize(f, { sent, remoteSize }) {
+  return (sent.has(f.key) ? undefined : remoteSize.get(f.key)) ?? f.uploadSize ?? f.size;
+}

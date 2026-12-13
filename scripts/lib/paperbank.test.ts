@@ -25,6 +25,38 @@ describe("paperbank", () => {
     expect(pb.prereqs).toHaveLength(1);
   });
 
+  it("takes every paper the checked dataset has, class tests included, over the export", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "pb-"));
+    await mkdir(path.join(root, "_src", "pyq_dataset"), { recursive: true });
+    await writeFile(
+      path.join(root, "_src", "acadkit_paperbank.json"),
+      JSON.stringify({
+        files: { "AI/End_Sem/May_2025.pdf": { status: "current", kind: "end_sem", read: { quality: "fair" } } },
+        questions: [{ file: "AI/End_Sem/May_2025.pdf", kind: "end_sem", text: "Explain A* (as read).", options: [] }],
+      })
+    );
+    const papers = [
+      "subject\tpaper\tkind\ttest\tsession\tdate\tset\tscope\tchoice\tfile\tnote",
+      "AI\tai-es-2025-05\tend\t\tMay 2025\t2025-05\t-\tmain\t\tAI/End_Sem/May_2025.pdf\t",
+      "AI\tai-ft3-1\tct\tFT-III\t\t2025-04-03\tSet A\tmain\t\tAI/CT/FT3.pdf\ttyped from the scan",
+      "AI\tai-ft3-2\tct\tFT-III\t\t2025-04-03\tSet B\tsibling\t\tAI/CT/FT3.pdf\ttyped from the scan",
+    ].join("\n");
+    const questions = [
+      "subject\tpaper\tslot\tmarks\ttopic\ttype\ttext\tpage",
+      "AI\tai-es-2025-05\tB21a\t12\tai_astar\tT\tExplain A* search.\t2",
+      'AI\tai-ft3-1\tB11\t5\tai_minimax\tT\t"Trace ""minimax"" on the tree."\t1',
+      "AI\tai-ft3-2\tB11\t5\tai_csp\tT\tSolve SEND+MORE=MONEY.\t3",
+    ].join("\n");
+    await writeFile(path.join(root, "_src", "pyq_dataset", "papers.tsv"), papers);
+    await writeFile(path.join(root, "_src", "pyq_dataset", "questions.tsv"), questions);
+
+    const pb = await readPaperbank([{ root, prefix: "" }], { log: () => {} });
+    expect(pb.files.get("AI/End_Sem/May_2025.pdf")).toEqual({ status: "current", quality: "fair", year: 2025, kind: "end_sem" });
+    expect(pb.files.get("AI/CT/FT3.pdf")).toEqual({ status: "current", quality: null, year: 2025, kind: "ct" });
+    expect(pb.questions.get("AI/End_Sem/May_2025.pdf")).toEqual(["Explain A* search."]);
+    expect(pb.questions.get("AI/CT/FT3.pdf")).toEqual(['Trace "minimax" on the tree.', "Solve SEND+MORE=MONEY."]);
+  });
+
   it("is empty without a file", async () => {
     const pb = await readPaperbank([{ root: await mkdtemp(path.join(tmpdir(), "pb-")), prefix: "" }], { log: () => {} });
     expect(pb.files.size + pb.questions.size + pb.prereqs.length).toBe(0);

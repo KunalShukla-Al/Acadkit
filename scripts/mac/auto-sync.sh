@@ -77,11 +77,17 @@ for d in "${WATCH[@]}"; do
     fi
 done
 
+# The first of find's paths the sync would see: the watcher's rule, so build tooling in _src
+# (scripts, caches, intermediate files) starts no sync. If the filter fails, any path counts.
+first_change() {
+    node scripts/mac/first-change.mjs "${WATCH[@]}" || echo "(change filter failed)"
+}
+
 # Changed since last sync? Directories count too, because deleting a file updates its folder's time.
 if [ -n "$force" ]; then
     changed="(from the app or rendered notes)"
 elif [ -f "$STAMP" ]; then
-    changed=$(find "${WATCH[@]}" -newer "$STAMP" -not -name '.*' -not -name '~$*' 2>/dev/null | head -1)
+    changed=$(find "${WATCH[@]}" -newer "$STAMP" -not -name '.*' -not -name '~$*' 2>/dev/null | first_change)
     [ -z "$changed" ] && exit 0
 else
     changed="(first run)"
@@ -89,7 +95,7 @@ fi
 
 # Still being written? Wait for the next tick. The watcher has already seen 10 s of quiet.
 if [ -z "$force" ] && [ -z "$AUTO_SYNC_QUIET" ]; then
-    busy=$(find "${WATCH[@]}" -mmin -1 -not -name '.*' 2>/dev/null | head -1)
+    busy=$(find "${WATCH[@]}" -mmin -1 -not -name '.*' 2>/dev/null | first_change)
     [ -n "$busy" ] && { log "change seen ($changed) but files still being written; waiting"; exit 0; }
 fi
 
@@ -102,9 +108,15 @@ npm run sync:files 2>&1 | tee "$STATE/last-sync.out" \
     | sed -l "s/^/    /"
 rc=${PIPESTATUS[0]}
 if [ "$rc" -eq 0 ] && grep -q "^Synced" "$STATE/last-sync.out"; then
-    mv "$STAMP.new" "$STAMP"
     up=$(sed -n 's/^Upload \([0-9]*\).*/\1/p' "$STATE/last-sync.out")
-    log "ok (uploaded ${up:-0})"
+    # Files up but the search index cut short: keep the stamp, so the next tick finishes it.
+    if grep -q "^Search index: stopped" "$STATE/last-sync.out"; then
+        rm -f "$STAMP.new"
+        log "ok (uploaded ${up:-0}); search index stopped, finishing it next tick"
+    else
+        mv "$STAMP.new" "$STAMP"
+        log "ok (uploaded ${up:-0})"
+    fi
     if [ "${up:-0}" != "0" ]; then osascript -e "display notification \"Uploaded $up file(s) to AcadKit\" with title \"AcadKit sync\"" 2>/dev/null; fi
 else
     rm -f "$STAMP.new"

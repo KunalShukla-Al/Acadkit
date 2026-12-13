@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bucketUse, fitUploads, UPLOAD_CAP } from "./storage.mjs";
+import { bucketUse, fitUploads, storedSize, UPLOAD_CAP } from "./storage.mjs";
 
 const MB = 1024 * 1024;
 
@@ -45,5 +45,19 @@ describe("fitUploads", () => {
 
   it("refuses everything once the bucket is past the cap", () => {
     expect(fitUploads(files, 990 * MB).accepted).toEqual([]);
+  });
+});
+
+describe("storedSize", () => {
+  const remoteSize = new Map([["k/shrunk-at-night", 2 * MB], ["k/replaced", 9 * MB]]);
+  const sent = new Set(["k/replaced", "k/new"]);
+
+  it("is the bucket's copy for a file left as it was: the night's shrunk PDF, not the original", () => {
+    expect(storedSize({ key: "k/shrunk-at-night", size: 6 * MB }, { sent, remoteSize })).toBe(2 * MB);
+  });
+
+  it("is the upload's for a file going up this run", () => {
+    expect(storedSize({ key: "k/replaced", size: 12 * MB, uploadSize: 4 * MB }, { sent, remoteSize })).toBe(4 * MB);
+    expect(storedSize({ key: "k/new", size: 3 * MB }, { sent, remoteSize })).toBe(3 * MB);
   });
 });

@@ -3,12 +3,12 @@ import { chunkPages, fitPassages, titleFor } from "./chunk.mjs";
 import { coverageReport } from "./coverage.mjs";
 import { embedTexts } from "./embed.mjs";
 import { cachedText, extractText, extractable } from "./text.mjs";
+import { writeChunks } from "./write.mjs";
 
 /** Formats whose pages mean something to open at. */
 const PAGED = new Set(["pdf", "pptx"]);
 /** Passages per file, at most: a long book's are spread over all of it (fitPassages). */
 const MAX_CHUNKS_PER_FILE = 400;
-const INSERT_BATCH = 100;
 /**
  * Files indexed at once. Most files are a handful of passages, so one at
  * a time spent the run waiting on round trips: the first full index took
@@ -111,8 +111,6 @@ export async function indexStudyFolder({ supabase, pin, files, reindex = false, 
     const paged = PAGED.has(f.ext);
     const vectors = await embedTexts(chunks.map((c) => `${title}${paged ? ` (p. ${c.page})` : ""}\n${c.content}`));
 
-    const { error: delErr } = await supabase.from("study_chunks").delete().eq("device_id", pin).eq("file_key", f.key);
-    if (delErr) throw delErr;
     const rows = chunks.map((c, i) => ({
       device_id: pin,
       file_key: f.key,
@@ -121,17 +119,11 @@ export async function indexStudyFolder({ supabase, pin, files, reindex = false, 
       content: c.content,
       embedding: vectors[i],
     }));
-    try {
-      for (let i = 0; i < rows.length; i += INSERT_BATCH) {
-        const { error } = await supabase.from("study_chunks").insert(rows.slice(i, i + INSERT_BATCH));
-        if (error) throw error;
-      }
-    } catch (err) {
-      // All or nothing: a half-written file would look indexed next time.
-      await supabase.from("study_chunks").delete().eq("device_id", pin).eq("file_key", f.key);
+    const err = await writeChunks(supabase, pin, f.key, rows);
+    if (err) {
       // Bad data in one file (Postgres code 22xxx) is that file's problem,
       // not the run's; anything else - network, auth - stops the run.
-      if (!String(err?.code ?? "").startsWith("22")) throw err;
+      if (!String(err.code ?? "").startsWith("22")) throw err;
       done++;
       rejected.push(`${f.path} (${err.message})`);
       refusedKeys.add(f.key);

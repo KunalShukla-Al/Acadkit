@@ -38,13 +38,22 @@ export function watchedFolders(envText, home = homedir()) {
 }
 
 /**
- * Changes the sync never sees: hidden and Office lock files, Python's
- * caches, and top-level "_" folders other than _src (scripts/sync-study-folder.mjs).
+ * What in _src reaches the app: the acadkit_*.json exports and the notes' web copies
+ * (scripts/sync-study-folder.mjs), the past-paper dataset (scripts/lib/connected.mjs), and the
+ * Markdown notes the tick renders. The rest of _src is build tooling.
+ */
+const SRC_INPUT = /^_src\/(acadkit_[^/]+\.json|_html(\/.*)?|pyq_dataset\/(questions|papers|topics)\.tsv|.+\.md)$/;
+
+/**
+ * Changes the sync never sees: hidden and Office lock files, Python's caches,
+ * top-level "_" folders, and in _src everything but what reaches the app. The tick's
+ * changed-since-the-last-sync check uses it too (scripts/mac/first-change.mjs).
  */
 export function ignored(rel) {
   const parts = String(rel).split(path.sep);
   if (parts.some((p) => p.startsWith(".") || p.startsWith("~$") || p === "__pycache__")) return true;
-  return parts[0].startsWith("_") && parts[0] !== "_src";
+  if (parts[0] === "_src") return !SRC_INPUT.test(parts.join("/"));
+  return parts[0].startsWith("_");
 }
 
 /**
