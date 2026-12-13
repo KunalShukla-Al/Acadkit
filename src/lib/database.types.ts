@@ -490,6 +490,179 @@ export type Database = {
           },
         ];
       };
+      money_entries: {
+        Row: {
+          account: string;
+          amount_paise: number;
+          category: string | null;
+          date: string;
+          device_id: string;
+          direction: string;
+          id: string;
+          key: string;
+          kind: string;
+          logged_at: string;
+          monthly: boolean | null;
+          note: string | null;
+          one_off: boolean | null;
+          party: string;
+          reverses: string | null;
+          settles: string | null;
+          source: string;
+        };
+        Insert: {
+          account: string;
+          amount_paise: number;
+          category?: string | null;
+          date: string;
+          device_id: string;
+          direction: string;
+          id?: string;
+          key: string;
+          kind: string;
+          logged_at?: string;
+          monthly?: boolean | null;
+          note?: string | null;
+          one_off?: boolean | null;
+          party: string;
+          reverses?: string | null;
+          settles?: string | null;
+          source: string;
+        };
+        Update: {
+          account?: string;
+          amount_paise?: number;
+          category?: string | null;
+          date?: string;
+          device_id?: string;
+          direction?: string;
+          id?: string;
+          key?: string;
+          kind?: string;
+          logged_at?: string;
+          monthly?: boolean | null;
+          note?: string | null;
+          one_off?: boolean | null;
+          party?: string;
+          reverses?: string | null;
+          settles?: string | null;
+          source?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "money_entries_settles_fkey";
+            columns: ["settles"];
+            isOneToOne: false;
+            referencedRelation: "money_entries";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      money_rules: {
+        Row: {
+          category: string | null;
+          device_id: string;
+          monthly: boolean | null;
+          party_key: string;
+          person: string | null;
+        };
+        Insert: {
+          category?: string | null;
+          device_id: string;
+          monthly?: boolean | null;
+          party_key: string;
+          person?: string | null;
+        };
+        Update: {
+          category?: string | null;
+          device_id?: string;
+          monthly?: boolean | null;
+          party_key?: string;
+          person?: string | null;
+        };
+        Relationships: [];
+      };
+      money_settings: {
+        Row: {
+          budget_paise: number | null;
+          card_in_use: boolean;
+          categories: string[];
+          device_id: string;
+        };
+        Insert: {
+          budget_paise?: number | null;
+          card_in_use?: boolean;
+          categories?: string[];
+          device_id: string;
+        };
+        Update: {
+          budget_paise?: number | null;
+          card_in_use?: boolean;
+          categories?: string[];
+          device_id?: string;
+        };
+        Relationships: [];
+      };
+      money_subscriptions: {
+        Row: {
+          currency: string;
+          device_id: string;
+          ended_on: string | null;
+          ends: string | null;
+          frequency: string;
+          max_amount: number | null;
+          party: string;
+          ref: string;
+          starts: string | null;
+        };
+        Insert: {
+          currency: string;
+          device_id: string;
+          ended_on?: string | null;
+          ends?: string | null;
+          frequency: string;
+          max_amount?: number | null;
+          party: string;
+          ref: string;
+          starts?: string | null;
+        };
+        Update: {
+          currency?: string;
+          device_id?: string;
+          ended_on?: string | null;
+          ends?: string | null;
+          frequency?: string;
+          max_amount?: number | null;
+          party?: string;
+          ref?: string;
+          starts?: string | null;
+        };
+        Relationships: [];
+      };
+      money_upcoming: {
+        Row: {
+          amount_paise: number;
+          device_id: string;
+          due: string;
+          key: string;
+          party: string;
+        };
+        Insert: {
+          amount_paise: number;
+          device_id: string;
+          due: string;
+          key: string;
+          party: string;
+        };
+        Update: {
+          amount_paise?: number;
+          device_id?: string;
+          due?: string;
+          key?: string;
+          party?: string;
+        };
+        Relationships: [];
+      };
       plan_ticks: {
         Row: {
           device_id: string;
