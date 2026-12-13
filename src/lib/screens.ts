@@ -60,6 +60,11 @@ export function studyPath(dir = ""): string {
   return `/study${dir ? `?dir=${encodeURIComponent(dir)}` : ""}`;
 }
 
+/** Pages whose contents stay on this device: nothing about them is reported, not even a crash. */
+export function isDeviceOnly(pathname: string): boolean {
+  return pathname === "/tracker" || pathname.startsWith("/tracker/");
+}
+
 /** The tab a path belongs to; null for a page that opens from the corner or the top bar. */
 export function screenOf(pathname: string): ScreenId | null {
   if (pathname === "/") return "today";

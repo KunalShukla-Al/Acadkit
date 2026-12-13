@@ -43,6 +43,16 @@ existing data or installs, a minor version for new features, a patch version for
 
 ### Added
 
+- A tracker, opened from beside Today's greeting, for cutting down habits: one entry a day (Habit,
+  urges not acted on, cigarettes, soft drinks, study and walk/exercise minutes, sleep time,
+  trigger, note) with +1 / −1 buttons that keep the time of each tap. Weekly totals sit against
+  the week before, with optional weekly limits ("Habit: 14 of 20"), money spent at prices I set,
+  a weekly weight and a chart of Habit. Patterns shows a grey year heatmap, when in the day the
+  taps come, how different kinds of day compare, and the triggers written most; earlier triggers
+  come back as one-tap chips. Below the patterns sit every day logged (a tap edits one) and CSV
+  export and import. A swipe moves between Today, Week and Patterns. There's a six-week review.
+  It stays on the device: no sync, no backup, no reports. Face ID or Touch ID can lock it, and
+  asks as soon as the tracker opens.
 - Study's Mac line says when the last sync was partial: "Your Mac's last sync was partial · 2 files
   left out". Tapped, it names each file and why: over 50 MB, no room left in storage, unreadable on
   the Mac (with its last version still showing), or an Office file that wouldn't convert for a

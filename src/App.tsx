@@ -45,6 +45,10 @@ const DeskToday = lazy(() => import("@/pages/desk/Today"));
 const DeskEvent = lazy(() => import("@/pages/desk/Event"));
 const DeskPriorities = lazy(() => import("@/pages/desk/Priorities"));
 const DeskPractice = lazy(() => import("@/pages/desk/Practice"));
+const Tracker = lazy(() => import("@/pages/tracker/Tracker"));
+const TrackerDay = lazy(() => import("@/pages/tracker/Day"));
+const TrackerWeek = lazy(() => import("@/pages/tracker/Week"));
+const TrackerPatterns = lazy(() => import("@/pages/tracker/Patterns"));
 const Design = lazy(() => import("@/pages/Design"));
 const Recover = lazy(() => import("@/pages/Recover"));
 
@@ -127,6 +131,13 @@ function AppRoutes() {
             <Route path="practice" element={<DeskPractice />} />
             <Route path="event/:id" element={<DeskEvent />} />
             <Route path=":date" element={<DeskToday />} />
+          </Route>
+          {/* The tracker: kept on this device only (lib/trackerStore.ts). */}
+          <Route path="/tracker" element={<Tracker />}>
+            <Route index element={<TrackerDay />} />
+            <Route path="week" element={<TrackerWeek />} />
+            <Route path="patterns" element={<TrackerPatterns />} />
+            <Route path="day/:date" element={<TrackerDay />} />
           </Route>
           <Route path="/calendar" element={<Calendar />} />
           <Route path="/settings" element={<Settings />} />

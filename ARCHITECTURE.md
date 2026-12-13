@@ -108,6 +108,11 @@ Supabase <- src/api/<table>.ts <- src/hooks/useData.ts (React Query) <- pages
   allows about 5 MB, and the Run-up and topics alone are 2.2 MB.
 - The viewer's downloaded files and signed links are never persisted (`UNPERSISTED` in
   `App.tsx`); a Blob doesn't survive JSON.
+- The tracker (`/tracker`) is the one part of the app with no server side. Its entries live in a
+  separate IndexedDB database, `acadkit-tracker` (`src/lib/trackerStore.ts`), outside the query
+  cache, so sign-out and account reset leave it alone and nothing syncs it. Crash reports from its
+  pages are dropped (`isDeviceOnly` in `src/lib/screens.ts`), because an error's text can quote
+  what the page held.
 
 ## Five tabs
 

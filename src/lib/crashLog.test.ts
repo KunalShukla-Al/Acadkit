@@ -5,9 +5,12 @@
  * crash before sign-in (error_log is `to authenticated`, so the insert
  * is rejected) and anything that wasn't a render error.
  */
-import { describe, expect, it } from "vitest";
-import { buildReport } from "@/lib/crashLog";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { buildReport, fileReport } from "@/lib/crashLog";
 import { RELEASE } from "@/lib/release";
+
+const { insert } = vi.hoisted(() => ({ insert: vi.fn(async () => ({ error: null })) }));
+vi.mock("@/lib/supabase", () => ({ supabase: { from: () => ({ insert }) } }));
 
 describe("buildReport", () => {
   it("keeps the message and stack, bounded", () => {
@@ -45,5 +48,25 @@ describe("buildReport", () => {
   it("still produces a report when storage is unavailable", () => {
     expect(() => buildReport(new Error("e"))).not.toThrow();
     expect(buildReport(new Error("e")).device_id).toBeNull();
+  });
+});
+
+describe("fileReport", () => {
+  beforeEach(() => {
+    insert.mockClear();
+    localStorage.clear();
+  });
+
+  it("sends a crash from an ordinary page", async () => {
+    await fileReport({ ...buildReport(new Error("e")), url: "/marks" });
+    expect(insert).toHaveBeenCalledTimes(1);
+  });
+
+  /** The tracker stays on the device, and an error's text can quote an entry. */
+  it("drops a crash on the tracker, and keeps none of it for later", async () => {
+    await fileReport({ ...buildReport(new Error('Unexpected token in "bored after class"')), url: "/tracker/day/2026-12-12" });
+    await fileReport({ ...buildReport(new Error("e")), url: "/tracker" });
+    expect(insert).not.toHaveBeenCalled();
+    expect(localStorage.getItem("acadkit:pending-crashes")).toBeNull();
   });
 });
