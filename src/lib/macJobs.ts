@@ -35,7 +35,7 @@ export interface MacJobsData {
 export const JOBS: { name: JobName; label: string }[] = [
   { name: "sync", label: "Study folder sync" },
   { name: "night", label: "Night shift" },
-  { name: "money", label: "ICICI texts" },
+  { name: "money", label: "ICICI texts and emails" },
 ];
 
 /** A day without a sync: the Mac has been off, asleep or away. */

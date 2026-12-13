@@ -42,7 +42,7 @@ for template in "$REPO"/scripts/mac/com.acadkit.*.plist; do
 done
 
 [ -f "$REPO/scripts/mac/auto-sync.sh" ] || bad "auto-sync.sh is missing"
-[ -x "$REPO/scripts/mac/money-texts.sh" ] || bad "money-texts.sh is missing or not executable"
+[ -x "$REPO/scripts/mac/money.sh" ] || bad "money.sh is missing or not executable"
 flow="$OUT/document.wflow"
 render "$REPO/scripts/mac/send-to-phone.workflow/Contents/document.wflow" "$flow"
 plutil -lint "$flow" >/dev/null || bad "the Quick Action doesn't parse"

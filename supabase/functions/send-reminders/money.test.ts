@@ -4,13 +4,13 @@ import { unreadMessages } from "./money.ts";
 const NOW = Date.parse("2026-12-13T20:00:00+05:30");
 
 describe("unreadMessages", () => {
-  it("says when each unread text came, and nothing of what it said", () => {
+  it("says when each unread message came, and nothing of what it said", () => {
     expect(unreadMessages("1234", { version: 1, at: ["2026-12-13T08:35:00.000Z"] }, NOW)).toEqual([
       {
         device_id: "1234",
         kind: "money_unread",
         ref: "money_unread|2026-12-13T08:35:00.000Z",
-        title: "A text from ICICI wasn't read",
+        title: "A message from ICICI wasn't read",
         body: "It came at 14:05, so no payment was logged from it. It's kept on your Mac.",
         url: "/",
       },

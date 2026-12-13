@@ -3,7 +3,8 @@
  * docs/money.md). ICICI reports one payment up to three times: a text, an email, a statement row.
  * Each copy carries the same key, and a key already stored is skipped, so the first copy stays.
  */
-import { entryKey, parseText, partyKey } from "../../packages/core/src/icici.ts";
+import { entryKey, parseEmail, parseText, partyKey } from "../../packages/core/src/icici.ts";
+import { readEmlx } from "./emlx.mjs";
 import { appleTime, messageText } from "./messages.mjs";
 
 /** The day in India for an ISO moment. */
@@ -150,7 +151,7 @@ export async function uploadEvents({ supabase, pin, items, source }) {
 }
 
 /**
- * New rows from Messages (scripts/mac/money-texts.sh) as upload items, the texts no template
+ * New rows from Messages (scripts/mac/money.sh) as upload items, the texts no template
  * matches, and the newest row read. A row without text is one I can't read either.
  */
 export function readTexts(rows) {
@@ -166,6 +167,26 @@ export function readTexts(rows) {
     else unknown.push({ at, text });
   }
   return { items, unknown, last };
+}
+
+/**
+ * New emails, as .emlx bytes, as upload items and the ones no template matches. Gmail's inbox and
+ * All Mail hold one email twice in Mail's store: the second copy, by Message-ID, is skipped.
+ */
+export function readEmails(files, now = new Date().toISOString()) {
+  const items = [];
+  const unknown = [];
+  const seen = new Set();
+  for (const file of files) {
+    const mail = readEmlx(file);
+    if (mail.messageId && seen.has(mail.messageId)) continue;
+    seen.add(mail.messageId);
+    const at = mail.at ?? now;
+    const event = parseEmail(mail.subject, mail.body);
+    if (event) items.push({ event, at });
+    else unknown.push({ at, text: `${mail.subject} | ${mail.body}` });
+  }
+  return { items, unknown };
 }
 
 /** Confirmations wait two days for their debit: past that, the statement fills in what's missing. */
