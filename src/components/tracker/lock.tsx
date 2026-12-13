@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useDialog } from "@/hooks/useDialog";
-import { canLock, makeLock, unlock, type DeviceLock } from "@/lib/trackerLock";
+import { canLock, makeLock, unlockOnce, type DeviceLock } from "@/lib/trackerLock";
 import { trackerStore } from "@/lib/trackerStore";
 
 /** Erasing is the way past a lock that won't open: nothing else can reach the entries. */
@@ -21,11 +21,28 @@ function useErase(onErased: () => void) {
   };
 }
 
-/** The section, locked: Face ID or Touch ID opens it. The device asks only after a tap. */
+/**
+ * The section, locked: Face ID or Touch ID opens it. The device asks as soon
+ * as the screen shows (or already has, from the tap that opened it). If it
+ * can't ask without a tap, or the ask is dismissed, Unlock asks again.
+ */
 export function LockScreen({ lock, onOpen }: { lock: DeviceLock; onOpen: () => void }) {
   const [failed, setFailed] = useState(false);
-  const [checking, setChecking] = useState(false);
+  const [checking, setChecking] = useState(true);
   const erase = useErase(onOpen);
+  const opened = useEffectEvent(onOpen);
+
+  useEffect(() => {
+    let live = true;
+    void unlockOnce(lock).then((ok) => {
+      if (!live) return;
+      if (ok) opened();
+      else setChecking(false);
+    });
+    return () => {
+      live = false;
+    };
+  }, [lock]);
 
   return (
     <div className="mx-auto max-w-sm space-y-4 pt-8">
@@ -44,7 +61,7 @@ export function LockScreen({ lock, onOpen }: { lock: DeviceLock; onOpen: () => v
           disabled={checking}
           onClick={async () => {
             setChecking(true);
-            const ok = await unlock(lock);
+            const ok = await unlockOnce(lock);
             setChecking(false);
             if (ok) return onOpen();
             setFailed(true);

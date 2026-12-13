@@ -50,7 +50,8 @@ existing data or installs, a minor version for new features, a patch version for
   a weekly weight and a chart of Habit. Patterns shows a grey year heatmap, when in the day the
   taps come, how different kinds of day compare, and the triggers written most; earlier triggers
   come back as one-tap chips. There's a six-week review, a history to edit, and CSV export and
-  import. It stays on the device: no sync, no backup, no reports. Face ID or Touch ID can lock it.
+  import. It stays on the device: no sync, no backup, no reports. Face ID or Touch ID can lock it, and
+  asks as soon as the tracker opens.
 - Study's Mac line says when the last sync was partial: "Your Mac's last sync was partial · 2 files
   left out". Tapped, it names each file and why: over 50 MB, no room left in storage, unreadable on
   the Mac (with its last version still showing), or an Office file that wouldn't convert for a

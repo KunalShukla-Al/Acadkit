@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { canLock, makeLock, shouldRelock, unlock } from "./trackerLock";
+import { canLock, makeLock, shouldRelock, unlock, unlockOnce } from "./trackerLock";
 
 /** authenticatorData: 32 bytes of rpIdHash, the flags byte, then a 4-byte counter. */
 const authData = (flags: number) => {
@@ -53,6 +53,21 @@ describe("the tracker's Face ID / Touch ID lock", () => {
     expect(await unlock({ credentialId: "-_8B" })).toBe(false);
     device({ get: async () => Promise.reject(new DOMException("cancelled", "NotAllowedError")) });
     expect(await unlock({ credentialId: "-_8B" })).toBe(false);
+  });
+
+  it("asks once at a time: the tap's ask and the lock screen's share one answer", async () => {
+    let answer: (value: unknown) => void = () => {};
+    const { get } = device({ get: () => new Promise((resolve) => (answer = resolve)) });
+    const lock = { credentialId: "-_8B" };
+    const fromTap = unlockOnce(lock);
+    const fromScreen = unlockOnce(lock);
+    expect(get).toHaveBeenCalledTimes(1);
+    answer({ response: { authenticatorData: authData(0x05) } });
+    expect(await Promise.all([fromTap, fromScreen])).toEqual([true, true]);
+
+    // Once answered, the next ask is a new one.
+    void unlockOnce(lock);
+    expect(get).toHaveBeenCalledTimes(2);
   });
 
   it("locks again after 30 seconds away", () => {

@@ -123,13 +123,15 @@ test("a day logged in the tracker stays after a restart, adds up by week, shows 
   expect(sent.filter((s) => /bored after class|tracker/i.test(s))).toEqual([]);
 });
 
-test("Face ID or Touch ID locks the tracker, and only a verified face or finger opens it", async ({ signedIn: page, browserName }) => {
+test("Face ID or Touch ID locks the tracker, asks on the way in, and only a verified face or finger opens it", async ({ signedIn: page, browserName }) => {
   test.skip(browserName !== "chromium", "The stand-in for Face ID is Chromium's virtual authenticator");
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("WebAuthn.enable");
   const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
     options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
   });
+  const verified = (isUserVerified: boolean) => cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified });
+  const unlockButton = page.getByRole("button", { name: "Unlock", exact: true });
 
   await openTracker(page);
   await page.getByRole("tab", { name: "History" }).click();
@@ -137,18 +139,29 @@ test("Face ID or Touch ID locks the tracker, and only a verified face or finger 
   // Turning it on from inside keeps the section open.
   await expect(page.getByRole("button", { name: "Turn off the lock" })).toBeVisible();
 
+  // The device asks as the lock screen shows; a refusal leaves Unlock to ask again, quietly.
+  await verified(false);
   await page.reload();
+  await expect(unlockButton).toBeEnabled();
   await expect(page.getByRole("tab", { name: "History" })).toHaveCount(0);
-  await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: false });
-  await page.getByRole("button", { name: "Unlock", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await unlockButton.click();
   await expect(page.getByRole("alert")).toHaveText("That didn't unlock it. Try again.");
 
-  await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: true });
-  await page.getByRole("button", { name: "Unlock", exact: true }).click();
+  // A verified face opens it with no tap on Unlock.
+  await verified(true);
+  await page.reload();
   await expect(page.getByRole("button", { name: "Turn off the lock" })).toBeVisible();
 
-  // Leaving the section locks it again.
+  // Leaving locks it; the Tracker button asks on the tap that opens it.
   await bar(page).getByRole("link", { name: "Today" }).click();
   await openTracker(page);
-  await expect(page.getByRole("button", { name: "Unlock", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Today" })).toBeVisible();
+  await expect(unlockButton).toHaveCount(0);
+
+  await bar(page).getByRole("link", { name: "Today" }).click();
+  await verified(false);
+  await openTracker(page);
+  await expect(unlockButton).toBeEnabled();
+  await expect(page.getByRole("tab", { name: "Today" })).toHaveCount(0);
 });

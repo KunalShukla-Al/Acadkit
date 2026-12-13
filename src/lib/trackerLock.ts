@@ -77,6 +77,20 @@ export async function unlock(lock: DeviceLock): Promise<boolean> {
   }
 }
 
+let asking: Promise<boolean> | null = null;
+
+/**
+ * unlock(), one at a time: a second ask while the device is still asking
+ * gets the same answer. So a tap on the way in can start the check (Safari
+ * shows Face ID only from a tap) and the lock screen can wait on it.
+ */
+export function unlockOnce(lock: DeviceLock): Promise<boolean> {
+  asking ??= unlock(lock).finally(() => {
+    asking = null;
+  });
+  return asking;
+}
+
 /** Whether coming back after `hiddenAt` should lock the section again. */
 export function shouldRelock(hiddenAt: number | null, now: number, after = RELOCK_AFTER_MS): boolean {
   return hiddenAt !== null && now - hiddenAt >= after;
