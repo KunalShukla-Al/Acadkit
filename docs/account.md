@@ -7,7 +7,7 @@ Settings → Data has two buttons that cover the account:
 
 This page records what each one reaches, and what a restore brings back. It closes blocker 9 with the all-or-nothing import, and PR slice 5 in [v2.md](v2.md).
 
-As of 13 Dec 2026: migrations through `074`. Policies were read from the live database on 27 Nov, and Money's from migration 074.
+As of 14 Dec 2026: migrations through `074`. Policies were read from the live database on 27 Nov, and Money's from migration 074.
 
 ## Tables
 
@@ -31,7 +31,7 @@ Every table is keyed by `device_id` (the PIN). "App may delete" is the signed-in
 | `desk_progress` | yes (`desk_progress`) | yes | yes | app (`src/api/desk.ts`) | 065 |
 | `syllabus_progress` | yes (`syllabus_ticks`) | yes | yes | app (`src/api/units.ts`) | 034 |
 | `active_days` | no: the app may write it but not read it | yes | insert only | app (`src/lib/activity.ts`) | 039 |
-| `money_entries`, `money_rules`, `money_upcoming`, `money_subscriptions`, `money_settings` | not yet: they join with the Money page ([money.md](money.md)) | yes | yes | Mac (`scripts/lib/money.mjs`), app | 074 |
+| `money_entries`, `money_rules`, `money_upcoming`, `money_subscriptions`, `money_settings` | yes, under the same names (export version 3) | yes | yes | Mac (`scripts/lib/money.mjs`), app (`src/api/money.ts`) | 074 |
 
 ### Kept by reset, left out of export
 
@@ -98,6 +98,7 @@ The tracker is outside all of this. Its entries never reach Supabase, so the JSO
 | Deadlines | Deadlines | The backup's, in place of B's, each with the file it was read from |
 | Past semesters | Past semesters | The backup's, except a name B already has |
 | Holidays, semester dates | Holidays & semester dates | The backup's |
+| Money | Money | The backup's entries, rules, upcoming payments and subscriptions, merged: a row B already has keeps B's. A credit still settles its payment. Settings arrive only if B has none |
 | Day-plan, Desk and syllabus progress | Study progress | The backup's, merged: an item B has keeps B's state |
 | Other settings | none | B's own. Name, semester, target SGPA, minimum attendance and theme come from onboarding and Settings. |
 | Active days | none | Not in the backup: the app can't read them |

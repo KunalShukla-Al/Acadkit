@@ -10,7 +10,7 @@ import { expect, MOCK_API, openSignIn, serverRows, test, waitForLaunch } from ".
 const PAGES = [
   "/", "/timetable", "/attendance", "/marks", "/study", "/desk", "/deadlines", "/calendar", "/settings", "/history",
   "/desk/2026-10-08", "/desk/event/os-ft2", "/desk/priorities", "/desk/practice", "/log", "/wrapped", "/electives",
-  "/tracker", "/tracker/week", "/tracker/patterns",
+  "/tracker", "/tracker/week", "/tracker/patterns", "/money",
 ];
 
 async function audit(page: Page) {

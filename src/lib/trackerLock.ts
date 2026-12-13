@@ -1,10 +1,12 @@
 /**
  * The tracker's optional lock: Face ID or Touch ID, through a passkey this
- * device keeps for the app (WebAuthn, platform authenticator). Opening asks
- * the device to confirm it's you; nothing goes to a server, so the lock
- * keeps the section closed to someone holding the unlocked phone, and the
- * entries underneath are not encrypted.
+ * device keeps for the app (WebAuthn, platform authenticator). It closes
+ * Tracker and Money both. Opening asks the device to confirm it's you;
+ * nothing goes to a server, so the lock keeps them closed to someone holding
+ * the unlocked phone, and the data underneath is not encrypted.
  */
+
+import { useSyncExternalStore } from "react";
 
 export interface DeviceLock {
   /** The passkey's id, base64url. */
@@ -94,4 +96,25 @@ export function unlockOnce(lock: DeviceLock): Promise<boolean> {
 /** Whether coming back after `hiddenAt` should lock the section again. */
 export function shouldRelock(hiddenAt: number | null, now: number, after = RELOCK_AFTER_MS): boolean {
   return hiddenAt !== null && now - hiddenAt >= after;
+}
+
+// ---------- open or locked ----------
+
+let unlocked = false;
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+
+/** Opens Tracker and Money, or locks them again: one unlock opens both. */
+export function setUnlocked(value: boolean): void {
+  if (unlocked === value) return;
+  unlocked = value;
+  for (const listener of listeners) listener();
+}
+
+/** Whether the lock is open right now. */
+export function useUnlocked(): boolean {
+  return useSyncExternalStore(subscribe, () => unlocked);
 }

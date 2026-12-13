@@ -12,7 +12,10 @@ export function isMissingTable(error: { code?: string } | null): boolean {
 }
 
 /** Delete rows by id, a hundred at a time: every id rides in the URL. */
-export async function deleteIds(table: "subjects" | "timetable_slots" | "attendance" | "marks" | "deadlines" | "semester_archives", ids: string[]): Promise<void> {
+export async function deleteIds(
+  table: "subjects" | "timetable_slots" | "attendance" | "marks" | "deadlines" | "semester_archives" | "money_entries",
+  ids: string[]
+): Promise<void> {
   for (let i = 0; i < ids.length; i += 100) {
     const { error } = await supabase.from(table).delete().in("id", ids.slice(i, i + 100));
     throwIf(error);

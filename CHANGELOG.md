@@ -43,6 +43,12 @@ existing data or installs, a minor version for new features, a patch version for
 
 ### Added
 
+- Money, opened from beside Today's greeting next to the tracker: every payment by day, logged
+  from ICICI's texts and emails, which the Mac reads every minute. Each day shows what was spent;
+  transfers and money in have lines of their own. A tap files a payment under a category, and
+  every payment to that merchant moves with it, however ICICI spells the name. Cash takes the
+  amount, a category and Add. Any payment keeps a note. The tracker's Face ID lock closes Money
+  too, and one unlock opens both. The data export and import carry Money (export version 3).
 - A tracker, opened from beside Today's greeting, for cutting down habits: one entry a day (Habit,
   urges not acted on, cigarettes, soft drinks, study and walk/exercise minutes, sleep time,
   trigger, note) with +1 / −1 buttons that keep the time of each tap. Weekly totals sit against
