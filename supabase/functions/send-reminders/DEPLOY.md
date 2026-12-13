@@ -57,6 +57,8 @@ then **Settings → Reminders → Turn on reminders** and allow notifications.
 - **Each class**: 15–20 min before it, whether it can be skipped and how many are left to spare.
 - **Deadline due**: 8 AM, for anything due within 24 h.
 - **Mark attendance**: 6 PM, if any of today's classes are still unmarked.
+- **An ICICI text Money couldn't read**: on the first run after the Mac says so, with when it came
+  and never what it said.
 
 The day order comes from `classes.ts`, which mirrors the app's calendar; `classes.test.ts` checks
 the two agree, holidays that cancel in place and class Saturdays included.

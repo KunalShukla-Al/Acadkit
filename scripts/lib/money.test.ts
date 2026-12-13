@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, Event } from "../../packages/core/src/icici.ts";
-import { matchConfirm, planUpload, shiftDay } from "./money.mjs";
+import { keepWaiting, matchConfirm, planUpload, readTexts, shiftDay, unreadTimes } from "./money.mjs";
 
 const AT = "2026-12-13T08:00:00.000Z";
 
@@ -100,5 +100,52 @@ describe("shiftDay", () => {
   it("crosses months and years", () => {
     expect(shiftDay("2026-12-31", 1)).toBe("2027-01-01");
     expect(shiftDay("2026-03-01", -1)).toBe("2026-02-28");
+  });
+});
+
+describe("readTexts", () => {
+  // 13 Dec 2026, 13:30 in India, as Messages counts it: nanoseconds from 2001.
+  const DATE = 818_841_600_000_000_000;
+  const RENT = "ICICI Bank Acct XX000 debited for Rs 17250.00 on 01-Dec-26; A LANDLORD credited. UPI:111111111111. Call 1800XXXX for dispute.";
+
+  it("parses each new text, keeps the ones it can't, and gives the newest row", () => {
+    const { items, unknown, last } = readTexts([
+      { id: 41, date: DATE, text: RENT, body: "" },
+      { id: 42, date: DATE, text: "ICICI Bank: a wording nobody has seen", body: "" },
+      { id: 44, date: DATE, text: null, body: "" },
+    ]);
+    expect(items).toEqual([
+      {
+        at: "2026-12-13T08:00:00.000Z",
+        event: {
+          type: "entry",
+          entry: { account: "savings", direction: "out", kind: "upi", date: "2026-12-01", paise: 1_725_000, party: "A LANDLORD", ref: "rrn:111111111111" },
+        },
+      },
+    ]);
+    expect(unknown).toEqual([
+      { at: "2026-12-13T08:00:00.000Z", text: "ICICI Bank: a wording nobody has seen" },
+      { at: "2026-12-13T08:00:00.000Z", text: null },
+    ]);
+    expect(last).toBe(44);
+  });
+
+  it("reads nothing from no rows", () => {
+    expect(readTexts([])).toEqual({ items: [], unknown: [], last: 0 });
+  });
+});
+
+describe("keepWaiting", () => {
+  it("drops a confirmation two days old", () => {
+    const now = Date.parse("2026-12-13T12:00:00Z");
+    const waiting = [{ at: "2026-12-11T13:00:00Z" }, { at: "2026-12-11T11:00:00Z" }];
+    expect(keepWaiting(waiting, now)).toEqual([{ at: "2026-12-11T13:00:00Z" }]);
+  });
+});
+
+describe("unreadTimes", () => {
+  it("keeps the latest 20 arrival times and no text", () => {
+    const lines = Array.from({ length: 25 }, (_, i) => ({ at: `t${i}`, text: "secret", source: "text" }));
+    expect(unreadTimes(lines)).toEqual(lines.slice(5).map((l) => l.at));
   });
 });
