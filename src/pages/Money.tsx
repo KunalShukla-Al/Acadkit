@@ -5,6 +5,7 @@ import { todayISO } from "@acadkit/core/dates";
 import type { MoneyEntry } from "@/api/money";
 import { BudgetSheet } from "@/components/money/budget-sheet";
 import { ByHandSheet } from "@/components/money/by-hand-sheet";
+import { LedgerDay, MonthGauge, MonthLedger, MonthNumber } from "@/components/money/looks";
 import { EntrySheet } from "@/components/money/entry-sheet";
 import { ComingUp, MonthCard, OneOffQuestions } from "@/components/money/month";
 import { PeopleSheet } from "@/components/money/people-sheet";
@@ -26,6 +27,12 @@ import { cn } from "@/lib/utils";
 
 /** Days the list shows at first, and adds each time it's asked for more. */
 const DAYS_SHOWN = 30;
+
+/** The look to show, while one is being picked (src/components/money/looks.tsx). */
+function useLook() {
+  const look = new URLSearchParams(window.location.search).get("look");
+  return look === "number" || look === "gauge" || look === "ledger" ? look : "now";
+}
 
 /**
  * Money (docs/money.md): the month against the budget, then every payment by day, logged from
@@ -50,6 +57,7 @@ function Entries() {
   const [sheet, setSheet] = useState<"by hand" | "budget" | "subscriptions" | "people" | null>(null);
   const [shown, setShown] = useState(DAYS_SHOWN);
   const today = todayISO();
+  const look = useLook();
   const all = useMemo(() => entries.data ?? [], [entries.data]);
   const days = useMemo(() => byDay(all), [all]);
   const roles = useMemo(() => rolesOf(all, rules), [all, rules]);
@@ -71,14 +79,33 @@ function Entries() {
 
       {!entries.isPending && (
         <>
-          <MonthCard
-            month={thisMonth}
-            budget={budget}
-            today={today}
-            onBudget={() => setSheet("budget")}
-            onSubscriptions={() => setSheet("subscriptions")}
-            onPeople={() => setSheet("people")}
-          />
+          {look === "now" ? (
+            <MonthCard
+              month={thisMonth}
+              budget={budget}
+              today={today}
+              onBudget={() => setSheet("budget")}
+              onSubscriptions={() => setSheet("subscriptions")}
+              onPeople={() => setSheet("people")}
+            />
+          ) : (
+            (() => {
+              const Card = look === "number" ? MonthNumber : look === "gauge" ? MonthGauge : MonthLedger;
+              return (
+                <Card
+                  month={thisMonth}
+                  budget={budget}
+                  today={today}
+                  entries={all}
+                  rules={rules}
+                  roles={roles}
+                  onBudget={() => setSheet("budget")}
+                  onSubscriptions={() => setSheet("subscriptions")}
+                  onPeople={() => setSheet("people")}
+                />
+              );
+            })()
+          )}
           <OneOffQuestions entries={asks} today={today} />
           <ComingUp items={[...thisMonth.aside, ...thisMonth.later]} today={today} />
         </>
@@ -91,7 +118,10 @@ function Entries() {
           Nothing yet. Payments show here once the Mac reads ICICI's texts, emails and statements, and what you pay by hand once you add it.
         </p>
       ) : (
-        days.slice(0, shown).map((day) => <Day key={day.date} {...day} today={today} rules={rules} roles={roles} back={back} onOpen={setOpenId} />)
+        days.slice(0, shown).map((day) => {
+          const Shown = look === "ledger" ? LedgerDay : Day;
+          return <Shown key={day.date} {...day} today={today} rules={rules} roles={roles} back={back} onOpen={setOpenId} />;
+        })
       )}
 
       {days.length > shown && (
