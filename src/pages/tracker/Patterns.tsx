@@ -1,9 +1,13 @@
 import { useState } from "react";
+import { useOutletContext } from "react-router-dom";
+import { DayList } from "@/components/tracker/day-list";
 import { Heatmap } from "@/components/tracker/heatmap";
+import { PrivacyCard } from "@/components/tracker/lock";
 import { compare, COUNTS, hours, METRICS, MIN_DAYS, PATTERN_DAYS, spanLabel, triggers, type CountKey, type Metric, type TrackerData } from "@/lib/tracker";
 import { useTracker } from "@/lib/trackerStore";
 import { cn } from "@/lib/utils";
 import { addDays, todayISO } from "@acadkit/core/dates";
+import type { TrackerOutlet } from "@/pages/tracker/Tracker";
 
 /** Triggers listed, at most. */
 const TOP_TRIGGERS = 5;
@@ -76,11 +80,13 @@ function GoesWith({ data, metric, label, unit, from, to }: { data: TrackerData; 
 }
 
 /**
- * The longer view: a year of days, and over the last 12 weeks when the
- * taps came, what kind of days go with more, and the triggers written most.
+ * The longer view: a year of days; over the last 12 weeks when the taps
+ * came, what kind of days go with more, and the triggers written most; then
+ * every day logged, the CSV, and the lock.
  */
 export default function TrackerPatterns() {
-  const { data } = useTracker();
+  const { data, lock } = useTracker();
+  const { keepOpen } = useOutletContext<TrackerOutlet>();
   const [metric, setMetric] = useState<Metric>("habit");
   const today = todayISO();
   const from = addDays(today, 1 - PATTERN_DAYS);
@@ -130,6 +136,9 @@ export default function TrackerPatterns() {
           </ul>
         )}
       </section>
+
+      <DayList data={data} today={today} />
+      <PrivacyCard lock={lock} onLockSet={keepOpen} />
     </div>
   );
 }

@@ -130,7 +130,7 @@ export default function TrackerDay() {
             const ok = await dialog.confirm({ title: `Delete ${formatDate(date, { weekday: "short" })}?`, body: "This day's entry is removed.", confirmLabel: "Delete", destructive: true });
             if (!ok) return;
             save((d) => removeDay(d, date));
-            navigate("/tracker/history");
+            navigate("/tracker/patterns");
           }}
         >
           Delete this day

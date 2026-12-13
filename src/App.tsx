@@ -49,7 +49,6 @@ const Tracker = lazy(() => import("@/pages/tracker/Tracker"));
 const TrackerDay = lazy(() => import("@/pages/tracker/Day"));
 const TrackerWeek = lazy(() => import("@/pages/tracker/Week"));
 const TrackerPatterns = lazy(() => import("@/pages/tracker/Patterns"));
-const TrackerHistory = lazy(() => import("@/pages/tracker/History"));
 const Design = lazy(() => import("@/pages/Design"));
 const Recover = lazy(() => import("@/pages/Recover"));
 
@@ -138,7 +137,6 @@ function AppRoutes() {
             <Route index element={<TrackerDay />} />
             <Route path="week" element={<TrackerWeek />} />
             <Route path="patterns" element={<TrackerPatterns />} />
-            <Route path="history" element={<TrackerHistory />} />
             <Route path="day/:date" element={<TrackerDay />} />
           </Route>
           <Route path="/calendar" element={<Calendar />} />

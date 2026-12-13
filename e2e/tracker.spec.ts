@@ -90,7 +90,7 @@ test("a day logged in the tracker stays after a restart, adds up by week, shows 
   await page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Urges" }).click();
   await expect(page.getByText(/^Urges each day\. 2 days logged/)).toBeAttached();
 
-  await page.getByRole("tab", { name: "History" }).click();
+  // Every day logged sits below the patterns.
   const days = page.getByRole("list", { name: "Days logged" }).getByRole("listitem");
   await expect(days).toHaveCount(2);
   await expect(days.first()).toContainText("Habit 2 · Urges 1 · Cigarettes 1 · Soft drinks 0 · Study 90 min · Walk 30 min · slept 23:40");
@@ -115,10 +115,11 @@ test("a day logged in the tracker stays after a restart, adds up by week, shows 
   await expect(days).toHaveCount(3);
   await expect(days.nth(1)).toContainText("Habit 4 ·");
 
-  // Opening a day from History edits it.
+  // Opening a day from the list edits it, on Today's page.
   await days.nth(1).click();
   await expect(page).toHaveURL("/tracker/day/2026-10-05");
   await expect(page.getByRole("textbox", { name: "Habit" })).toHaveValue("4");
+  await expect(page.getByRole("tab", { name: "Today" })).toHaveAttribute("aria-selected", "true");
 
   expect(sent.filter((s) => /bored after class|tracker/i.test(s))).toEqual([]);
 });
@@ -134,7 +135,7 @@ test("Face ID or Touch ID locks the tracker, asks on the way in, and only a veri
   const unlockButton = page.getByRole("button", { name: "Unlock", exact: true });
 
   await openTracker(page);
-  await page.getByRole("tab", { name: "History" }).click();
+  await page.getByRole("tab", { name: "Patterns" }).click();
   await page.getByRole("button", { name: "Lock with Face ID or Touch ID" }).click();
   // Turning it on from inside keeps the section open.
   await expect(page.getByRole("button", { name: "Turn off the lock" })).toBeVisible();
@@ -143,7 +144,7 @@ test("Face ID or Touch ID locks the tracker, asks on the way in, and only a veri
   await verified(false);
   await page.reload();
   await expect(unlockButton).toBeEnabled();
-  await expect(page.getByRole("tab", { name: "History" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Patterns" })).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await unlockButton.click();
   await expect(page.getByRole("alert")).toHaveText("That didn't unlock it. Try again.");
@@ -164,4 +165,33 @@ test("Face ID or Touch ID locks the tracker, asks on the way in, and only a veri
   await openTracker(page);
   await expect(unlockButton).toBeEnabled();
   await expect(page.getByRole("tab", { name: "Today" })).toHaveCount(0);
+});
+
+/** A finger dragged sideways across the tracker's page by `dx` pixels (a mouse doesn't swipe). */
+async function swipePage(page: Page, dx: number) {
+  await page.locator("[data-swipe]:not(nav)").evaluate((el, dx) => {
+    const r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + 40;
+    const at = (type: string, clientX: number) =>
+      el.dispatchEvent(new PointerEvent(type, { pointerType: "touch", pointerId: 9, isPrimary: true, clientX, clientY: y, bubbles: true }));
+    at("pointerdown", x);
+    at("pointerup", x + dx);
+  }, dx);
+}
+
+test("swiping walks the tracker's pages in order, and stops at the ends", async ({ signedIn: page }) => {
+  const lit = page.getByRole("tab", { selected: true });
+  await openTracker(page);
+  await swipePage(page, 120);
+  await expect(page).toHaveURL("/tracker");
+  for (const [tab, url] of [["Week", "/tracker/week"], ["Patterns", "/tracker/patterns"]]) {
+    await swipePage(page, -120);
+    await expect(page).toHaveURL(url);
+    await expect(lit).toHaveText(tab);
+  }
+  await swipePage(page, -120);
+  await expect(page).toHaveURL("/tracker/patterns");
+  await swipePage(page, 120);
+  await expect(page).toHaveURL("/tracker/week");
 });
