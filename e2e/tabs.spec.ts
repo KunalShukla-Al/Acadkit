@@ -109,7 +109,7 @@ test("holding the corner opens the pages used now and then, and the phone's top 
   await corner(page).click({ button: "right" });
   const menu = page.getByRole("dialog", { name: "More" });
   await expect(menu.getByRole("button", { name: "Close" })).toBeFocused();
-  await expect(menu.getByRole("button").filter({ hasText: /\w/ })).toHaveText([/history/i, /settings/i]);
+  await expect(menu.getByRole("button").filter({ hasText: /\w/ })).toHaveText([/history/i, /tracker/i, /settings/i]);
 
   await menu.getByRole("button", { name: /^settings$/i }).click();
   await expect(page).toHaveURL("/settings");

@@ -2,6 +2,7 @@ import { supabase } from "@/lib/supabase";
 import { getStoredPin } from "@/lib/pin";
 import { isStaleChunkError, recoverFromStaleChunk } from "@/lib/staleChunk";
 import { RELEASE } from "@/lib/release";
+import { isDeviceOnly } from "@/lib/screens";
 
 /** Best-effort crash reporting. */
 
@@ -77,6 +78,8 @@ function holdReport(report: CrashReport): void {
  * on a failure path.
  */
 export async function fileReport(report: CrashReport): Promise<void> {
+  // An error's text can quote what the page held.
+  if (isDeviceOnly(report.url)) return;
   try {
     const { error } = await supabase.from("error_log").insert(report);
     if (error) holdReport(report);

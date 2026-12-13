@@ -40,9 +40,10 @@ const local: AsyncStore = {
   },
 };
 
-function openIdb(): Promise<AsyncStore> {
+/** A key-value store in the IndexedDB database `name`. */
+export function openIdb(name = DB): Promise<AsyncStore> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1);
+    const req = indexedDB.open(name, 1);
     req.onupgradeneeded = () => req.result.createObjectStore(STORE);
     req.onerror = () => reject(req.error);
     req.onsuccess = () => {
