@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(9);
+select plan(10);
 
 insert into auth.users (id, aud, role, email) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'authenticated', 'authenticated', 'a@reset.test'),
@@ -15,7 +15,8 @@ insert into device_owners (device_id, user_id) values
   ('rst-a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
   ('rst-b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 
--- each PIN: settings, a subject with a class, a portal history row, a forecast, Desk and plan progress
+-- each PIN: settings, a subject with a class, a portal history row, a forecast, Desk and plan
+-- progress, and a payment
 insert into settings (device_id) values ('rst-a'), ('rst-b');
 insert into subjects (id, device_id, code, name, credits, type) values
   ('11111111-1111-4111-8111-111111111111', 'rst-a', '21CSC202J', 'OS', 4, 'theory'),
@@ -29,6 +30,11 @@ insert into forecast_log (device_id, week_start, scope, model) values
   ('rst-a', '2026-11-02', 'sgpa', 't'), ('rst-b', '2026-11-02', 'sgpa', 't');
 insert into desk_progress (device_id, item_key) values ('rst-a', 'OS/q1'), ('rst-b', 'OS/q1');
 insert into plan_ticks (device_id, task_id) values ('rst-a', 't1'), ('rst-b', 't1');
+insert into money_entries (device_id, key, account, direction, kind, date, amount_paise, party, source) values
+  ('rst-a', 'manual:1', 'cash', 'out', 'cash', '2026-12-13', 4000, 'Tea', 'manual'),
+  ('rst-b', 'manual:1', 'cash', 'out', 'cash', '2026-12-13', 4000, 'Tea', 'manual');
+insert into money_rules (device_id, party_key, category) values ('rst-a', 'TEA', 'Food out');
+insert into money_settings (device_id, budget_paise) values ('rst-a', 3000000);
 
 -- signed out
 set local role anon;
@@ -58,12 +64,19 @@ select is(
     + (select count(*) from settings where device_id = 'rst-a')::int,
   0, 'A''s Desk and plan progress and settings are gone'
 );
+select is(
+  (select count(*) from money_entries where device_id = 'rst-a')::int
+    + (select count(*) from money_rules where device_id = 'rst-a')::int
+    + (select count(*) from money_settings where device_id = 'rst-a')::int,
+  0, 'A''s Money is gone'
+);
 select is((select count(*) from device_owners where device_id = 'rst-a')::int, 1, 'A stays signed in');
 select is(
   (select count(*) from subjects where device_id = 'rst-b')::int
     + (select count(*) from portal_snapshot_history where device_id = 'rst-b')::int
-    + (select count(*) from desk_progress where device_id = 'rst-b')::int,
-  3, 'B''s account is untouched'
+    + (select count(*) from desk_progress where device_id = 'rst-b')::int
+    + (select count(*) from money_entries where device_id = 'rst-b')::int,
+  4, 'B''s account is untouched'
 );
 
 select * from finish();

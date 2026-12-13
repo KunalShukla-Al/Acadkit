@@ -7,6 +7,7 @@
  *
  *   sync       the study folder's sync (scripts/sync-study-folder.mjs)
  *   night      the night shift's job (scripts/night-shift.mjs)
+ *   money      ICICI's texts and emails read into Money (scripts/money.mjs)
  *
  * Each run merges what it ran into a copy kept on this Mac, and uploads it
  * at most every 10 minutes, or at once when a job's outcome changed. It

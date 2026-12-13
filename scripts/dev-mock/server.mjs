@@ -299,6 +299,12 @@ const SEED = {
   desk_progress: [],
   // Migration 062: where you're reading, for Continue.
   reading_now: [],
+  // Migration 074: Money.
+  money_entries: [],
+  money_rules: [],
+  money_upcoming: [],
+  money_subscriptions: [],
+  money_settings: [],
 };
 
 /**
@@ -328,6 +334,16 @@ const COLUMN_DEFAULTS = {
   study_file_deletions: () => ({ status: "pending", note: null, created_at: new Date().toISOString(), done_at: null }),
   // Migration 033.
   study_uploads: () => ({ status: "pending", note: null, created_at: new Date().toISOString(), done_at: null }),
+  // Migration 074.
+  money_entries: () => ({
+    reverses: null,
+    category: null,
+    monthly: null,
+    one_off: null,
+    settles: null,
+    note: null,
+    logged_at: new Date().toISOString(),
+  }),
 };
 
 /** Apply PostgREST-style `col=eq.value` / `in.(…)` filters. */

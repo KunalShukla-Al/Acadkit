@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { dispatchConfig, dispatchDeliver, needsDueCount, shouldDispatch } from "./dispatch.ts";
 import { jobsFor, notYetSent, parseMode } from "./jobq.ts";
+import { unreadMessages } from "./money.ts";
 import { vapidFor, vapidKeys } from "./vapid.ts";
 import {
   addDays,
@@ -289,6 +290,14 @@ Deno.serve(async (req) => {
         ...dayMessage(dayOrder, todaySlots[0].start_time, todaySlots.length, plan),
         url: "/attendance",
       });
+    }
+
+    // 8) A text from ICICI that Money couldn't read, on the first run after the Mac says so (money.ts).
+    const { data: unread } = await sb.storage.from("study-files").download(`${pin}/money-unread.json`);
+    try {
+      msgs.push(...unreadMessages(pin, unread ? JSON.parse(await unread.text()) : null, Date.now()));
+    } catch {
+      // cut short mid-upload: the next run reads it whole
     }
   }
 
