@@ -1,13 +1,12 @@
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
 import { LockScreen } from "@/components/tracker/lock";
 import { Skeleton } from "@/components/ui/misc";
 import { Segmented } from "@/components/ui/segmented";
+import { useLockGate } from "@/hooks/useLockGate";
 import { useSwipe } from "@/hooks/useSwipe";
 import { slideTransition, slideVariants } from "@/lib/slide";
-import { shouldRelock } from "@/lib/trackerLock";
-import { useTracker } from "@/lib/trackerStore";
 import { haptic } from "@/lib/utils";
 
 type Screen = "today" | "week" | "patterns";
@@ -28,24 +27,16 @@ function trackerScreen(pathname: string): Screen {
   return "today";
 }
 
-export interface TrackerOutlet {
-  /** Keeps the section open when the lock is turned on from inside it. */
-  keepOpen: () => void;
-}
-
 /**
  * The tracker: Today's entry, the weekly totals, and the patterns with
  * every day logged, under one bar and a swipe apart, all kept on this
  * device (lib/trackerStore.ts).
- * With the lock on it opens with Face ID or Touch ID, and locks again on
- * leaving or after 30 s in the background.
+ * With the lock on it opens with Face ID or Touch ID, as Money does (useLockGate).
  */
 export default function Tracker() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { ready, lock } = useTracker();
-  const [open, setOpen] = useState(false);
-  const locked = lock !== null && !open;
+  const { ready, lock, locked } = useLockGate();
 
   // A page slides in from the side it sits on; the first is just there.
   // Ends are walls, as on the app's other swipeable pages.
@@ -64,22 +55,8 @@ export default function Tracker() {
     () => go(-1)
   );
 
-  useEffect(() => {
-    let hiddenAt: number | null = null;
-    const onChange = () => {
-      if (document.visibilityState === "hidden") {
-        hiddenAt = Date.now();
-        return;
-      }
-      if (shouldRelock(hiddenAt, Date.now())) setOpen(false);
-      hiddenAt = null;
-    };
-    document.addEventListener("visibilitychange", onChange);
-    return () => document.removeEventListener("visibilitychange", onChange);
-  }, []);
-
   if (!ready) return <Skeleton className="mx-auto h-64 max-w-2xl" />;
-  if (locked) return <LockScreen lock={lock} onOpen={() => setOpen(true)} />;
+  if (lock && locked) return <LockScreen lock={lock} title="Tracker" />;
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -105,7 +82,7 @@ export default function Tracker() {
         {...swipe}
       >
         <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-          <Outlet context={{ keepOpen: () => setOpen(true) } satisfies TrackerOutlet} />
+          <Outlet />
         </Suspense>
       </motion.div>
     </div>

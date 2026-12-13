@@ -19,6 +19,8 @@ import type {
   SubjectType,
   TimetableSlot,
 } from "@acadkit/core/types";
+import type { Direction, Frequency, Kind } from "@acadkit/core/icici";
+import type { MoneyAccount, MoneySource } from "@acadkit/core/money";
 import type { Insert } from "@/lib/database";
 import type { DeskProgress, DeskResult, DeskStatus } from "@/lib/desk";
 import type { Tick } from "@/lib/units";
@@ -35,6 +37,7 @@ import {
   fetchSnapshotHistory,
 } from "@/api/portal";
 import { fetchDeskProgress } from "@/api/desk";
+import { fetchMoneyBackup, type MoneyEntry, type MoneyRule, type MoneySettings, type MoneySubscription, type MoneyUpcoming } from "@/api/money";
 import { fetchPlanTicks, type PlanTick } from "@/api/runup";
 import { fetchSettings, updateSettings } from "@/api/settings";
 import { fetchSubjects } from "@/api/subjects";
@@ -96,6 +99,7 @@ export async function exportAllData(pin: string) {
     planTicks,
     deskProgress,
     syllabusTicks,
+    money,
   ] = await Promise.all([
     fetchSettings(pin),
     fetchSubjects(pin),
@@ -110,9 +114,10 @@ export async function exportAllData(pin: string) {
     fetchPlanTicks(pin),
     fetchDeskProgress(pin),
     fetchTicks(pin),
+    fetchMoneyBackup(pin),
   ]);
   return {
-    acadkit_export: 2,
+    acadkit_export: 3,
     exported_at: new Date().toISOString(),
     settings,
     subjects,
@@ -129,6 +134,8 @@ export async function exportAllData(pin: string) {
     plan_ticks: planTicks,
     desk_progress: deskProgress,
     syllabus_ticks: syllabusTicks,
+    // Money (export version 3): entries, rules, upcoming payments, subscriptions, settings.
+    ...money,
   };
 }
 
@@ -147,6 +154,11 @@ export interface AcadkitExport {
   plan_ticks?: PlanTick[];
   desk_progress?: DeskProgress[];
   syllabus_ticks?: Tick[];
+  money_entries?: MoneyEntry[];
+  money_rules?: MoneyRule[];
+  money_upcoming?: MoneyUpcoming[];
+  money_subscriptions?: MoneySubscription[];
+  money_settings?: MoneySettings | null;
 }
 
 export interface ImportOptions {
@@ -156,6 +168,7 @@ export interface ImportOptions {
   holidays: boolean; // declared holidays + sem dates
   archives: boolean; // past semesters
   progress: boolean; // day-plan, Desk and syllabus progress
+  money: boolean; // payments, rules, upcoming payments, subscriptions, settings
 }
 
 export interface ImportResult {
@@ -168,6 +181,7 @@ export interface ImportResult {
   deadlines: number;
   archives: number;
   progress: number;
+  money: number;
 }
 
 const codeKey = (code: string) => code.trim().toUpperCase();
@@ -183,6 +197,18 @@ const DEADLINE_STATUSES: Record<DeadlineStatus, true> = { pending: true, done: t
 const PRIORITIES: Record<DeadlinePriority, true> = { low: true, medium: true, high: true };
 const DESK_STATUSES: Record<DeskStatus, true> = { new: true, learning: true, done: true, revise: true };
 const DESK_RESULTS: Record<DeskResult, true> = { correct: true, wrong: true, unreviewed: true };
+const MONEY_ACCOUNTS: Record<MoneyAccount, true> = { savings: true, credit: true, cash: true };
+const DIRECTIONS: Record<Direction, true> = { out: true, in: true };
+const KINDS: Record<Kind, true> = {
+  upi: true, card: true, autopay: true, standing: true, bill: true, emi: true, transfer: true, cash: true, deposit: true, interest: true, charge: true, refund: true,
+};
+const MONEY_SOURCES: Record<MoneySource, true> = { text: true, email: true, statement: true, manual: true };
+const FREQUENCIES: Record<Frequency, true> = { monthly: true, yearly: true, "as presented": true, other: true };
+/** A text column's length check, for one that may be null and one that may not. */
+const sized = (value: unknown, max: number) => typeof value === "string" && value.length >= 1 && value.length <= max;
+const sizedOrNull = (value: unknown, max: number) => value === null || sized(value, max);
+const day = (value: unknown) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+const paise = (value: unknown) => Number.isInteger(value) && (value as number) > 0;
 const allowed = (set: Record<string, true>, value: unknown) => typeof value === "string" && Object.prototype.hasOwnProperty.call(set, value);
 
 /** Values in groups of a hundred: every one rides in the URL of a delete. */
@@ -216,7 +242,7 @@ export async function importData(
   data: AcadkitExport,
   opts: ImportOptions
 ): Promise<ImportResult> {
-  const result: ImportResult = { subjects: 0, filled: 0, slots: 0, attendance: 0, marks: 0, deadlines: 0, archives: 0, progress: 0 };
+  const result: ImportResult = { subjects: 0, filled: 0, slots: 0, attendance: 0, marks: 0, deadlines: 0, archives: 0, progress: 0, money: 0 };
   const current = await fetchSubjects(pin);
   const codeToId = new Map(current.map((s) => [codeKey(s.code), s.id]));
   const importedIdToCode = new Map((data.subjects ?? []).map((s) => [s.id, codeKey(s.code)]));
@@ -439,6 +465,75 @@ export async function importData(
     topic: t.topic,
   }));
 
+  // Money (export version 3), merged: an entry, rule, upcoming payment or subscription already here
+  // keeps its own. Entries get ids here, and a credit that settles a payment points at the payment's
+  // id here, whether the payment came in with it or was here already.
+  const held = new Map<string, string>();
+  if (opts.money && data.money_entries?.length) {
+    const { data: rows, error } = await supabase.from("money_entries").select("id, key").eq("device_id", pin);
+    throwIf(error);
+    for (const r of rows ?? []) held.set(r.key, r.id);
+  }
+  const idHere = new Map<string, string>();
+  const newEntries = (opts.money ? (data.money_entries ?? []) : []).filter((e) => {
+    const here = held.get(e.key);
+    idHere.set(e.id, here ?? crypto.randomUUID());
+    return !here;
+  });
+  const moneyEntries = newEntries.map((e) => ({
+    id: idHere.get(e.id)!,
+    device_id: pin,
+    key: e.key,
+    account: e.account,
+    direction: e.direction,
+    kind: e.kind,
+    date: e.date,
+    amount_paise: e.amount_paise,
+    party: e.party,
+    reverses: e.reverses ?? null,
+    source: e.source,
+    category: e.category ?? null,
+    monthly: e.monthly ?? null,
+    one_off: e.one_off ?? null,
+    settles: e.settles ? (idHere.get(e.settles) ?? null) : null,
+    note: e.note ?? null,
+    ...(e.logged_at ? { logged_at: e.logged_at } : {}),
+  }));
+  const moneyRules = (opts.money ? (data.money_rules ?? []) : []).map((r) => ({
+    device_id: pin,
+    party_key: r.party_key,
+    category: r.category ?? null,
+    monthly: r.monthly ?? null,
+    person: r.person ?? null,
+  }));
+  const moneyUpcoming = (opts.money ? (data.money_upcoming ?? []) : []).map((u) => ({
+    device_id: pin,
+    key: u.key,
+    due: u.due,
+    amount_paise: u.amount_paise,
+    party: u.party,
+  }));
+  const moneySubscriptions = (opts.money ? (data.money_subscriptions ?? []) : []).map((m) => ({
+    device_id: pin,
+    ref: m.ref,
+    party: m.party,
+    currency: m.currency,
+    max_amount: m.max_amount ?? null,
+    frequency: m.frequency,
+    starts: m.starts ?? null,
+    ends: m.ends ?? null,
+    ended_on: m.ended_on ?? null,
+  }));
+  const moneySettings =
+    opts.money && data.money_settings
+      ? {
+          device_id: pin,
+          budget_paise: data.money_settings.budget_paise ?? null,
+          categories: data.money_settings.categories,
+          card_in_use: data.money_settings.card_in_use ?? false,
+        }
+      : null;
+
   const holidays: Partial<Settings> | null =
     opts.holidays && data.settings
       ? {
@@ -472,6 +567,47 @@ export async function importData(
           (r.note?.length ?? 0) > 2000
       )
       .map((r) => `Desk progress for "${r.item_key}"`),
+    ...moneyEntries
+      .filter(
+        (e) =>
+          !sized(e.key, 200) ||
+          !allowed(MONEY_ACCOUNTS, e.account) ||
+          !allowed(DIRECTIONS, e.direction) ||
+          !allowed(KINDS, e.kind) ||
+          !allowed(MONEY_SOURCES, e.source) ||
+          !day(e.date) ||
+          !paise(e.amount_paise) ||
+          !sized(e.party, 120) ||
+          !sizedOrNull(e.reverses, 200) ||
+          !sizedOrNull(e.category, 40) ||
+          (e.note?.length ?? 0) > 280
+      )
+      .map((e) => `the payment "${e.key}"`),
+    ...moneyRules
+      .filter((r) => !sized(r.party_key, 120) || !sizedOrNull(r.category, 40) || !sizedOrNull(r.person, 80))
+      .map((r) => `the rule for "${r.party_key}"`),
+    ...moneyUpcoming
+      .filter((u) => !sized(u.key, 200) || !day(u.due) || !paise(u.amount_paise) || !sized(u.party, 120))
+      .map((u) => `the upcoming payment "${u.key}"`),
+    ...moneySubscriptions
+      .filter(
+        (m) =>
+          !sized(m.ref, 200) ||
+          !sized(m.party, 120) ||
+          !/^[A-Z]{3}$/.test(m.currency) ||
+          !(m.max_amount === null || paise(m.max_amount)) ||
+          !allowed(FREQUENCIES, m.frequency)
+      )
+      .map((m) => `the subscription "${m.ref}"`),
+    ...(moneySettings &&
+    !(
+      Array.isArray(moneySettings.categories) &&
+      moneySettings.categories.length >= 1 &&
+      moneySettings.categories.length <= 30 &&
+      (moneySettings.budget_paise === null || paise(moneySettings.budget_paise))
+    )
+      ? ["Money's settings"]
+      : []),
   ];
   if (problems.length) {
     const more = problems.length > 3 ? `, and ${problems.length - 3} more` : "";
@@ -598,6 +734,69 @@ export async function importData(
           );
       });
       result.progress += rows.length;
+    }
+
+    if (moneyEntries.length) {
+      const { data: written, error } = await supabase
+        .from("money_entries")
+        .upsert(moneyEntries, { onConflict: "device_id,key", ignoreDuplicates: true })
+        .select("id");
+      throwIf(error);
+      const ids = (written ?? []).map((r) => r.id);
+      undo.push(() => deleteIds("money_entries", ids));
+      result.money += ids.length;
+    }
+
+    if (moneyRules.length) {
+      const { data: written, error } = await supabase
+        .from("money_rules")
+        .upsert(moneyRules, { onConflict: "device_id,party_key", ignoreDuplicates: true })
+        .select("party_key");
+      throwIf(error);
+      const keys = (written ?? []).map((r) => r.party_key);
+      undo.push(async () => {
+        for (const part of chunks(keys)) throwIf((await supabase.from("money_rules").delete().eq("device_id", pin).in("party_key", part)).error);
+      });
+      result.money += keys.length;
+    }
+
+    if (moneyUpcoming.length) {
+      const { data: written, error } = await supabase
+        .from("money_upcoming")
+        .upsert(moneyUpcoming, { onConflict: "device_id,key", ignoreDuplicates: true })
+        .select("key");
+      throwIf(error);
+      const keys = (written ?? []).map((r) => r.key);
+      undo.push(async () => {
+        for (const part of chunks(keys)) throwIf((await supabase.from("money_upcoming").delete().eq("device_id", pin).in("key", part)).error);
+      });
+      result.money += keys.length;
+    }
+
+    if (moneySubscriptions.length) {
+      const { data: written, error } = await supabase
+        .from("money_subscriptions")
+        .upsert(moneySubscriptions, { onConflict: "device_id,ref", ignoreDuplicates: true })
+        .select("ref");
+      throwIf(error);
+      const refs = (written ?? []).map((r) => r.ref);
+      undo.push(async () => {
+        for (const part of chunks(refs)) throwIf((await supabase.from("money_subscriptions").delete().eq("device_id", pin).in("ref", part)).error);
+      });
+      result.money += refs.length;
+    }
+
+    // Settings already here stay as they are.
+    if (moneySettings) {
+      const { data: written, error } = await supabase
+        .from("money_settings")
+        .upsert(moneySettings, { onConflict: "device_id", ignoreDuplicates: true })
+        .select("device_id");
+      throwIf(error);
+      if (written?.length) {
+        undo.push(async () => throwIf((await supabase.from("money_settings").delete().eq("device_id", pin)).error));
+        result.money += 1;
+      }
     }
 
     // The two histories can't be deleted under row-level security, so they're written last, once

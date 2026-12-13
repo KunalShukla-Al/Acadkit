@@ -65,6 +65,11 @@ export function isDeviceOnly(pathname: string): boolean {
   return pathname === "/tracker" || pathname.startsWith("/tracker/");
 }
 
+/** The pages the tracker's lock closes: Tracker and Money. */
+export function isBehindLock(pathname: string): boolean {
+  return /^\/(tracker|money)(\/|$)/.test(pathname);
+}
+
 /** The tab a path belongs to; null for a page that opens from the corner or the top bar. */
 export function screenOf(pathname: string): ScreenId | null {
   if (pathname === "/") return "today";

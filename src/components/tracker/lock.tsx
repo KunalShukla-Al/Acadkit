@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useDialog } from "@/hooks/useDialog";
-import { canLock, makeLock, unlockOnce, type DeviceLock } from "@/lib/trackerLock";
+import { canLock, makeLock, setUnlocked, unlockOnce, type DeviceLock } from "@/lib/trackerLock";
 import { trackerStore } from "@/lib/trackerStore";
 
 /** Erasing is the way past a lock that won't open: nothing else can reach the entries. */
@@ -21,16 +21,18 @@ function useErase(onErased: () => void) {
   };
 }
 
+const open = () => setUnlocked(true);
+
 /**
- * The section, locked: Face ID or Touch ID opens it. The device asks as soon
- * as the screen shows (or already has, from the tap that opened it). If it
- * can't ask without a tap, or the ask is dismissed, Unlock asks again.
+ * Tracker or Money, locked: Face ID or Touch ID opens it. The device asks as
+ * soon as the screen shows (or already has, from the tap that opened it). If
+ * it can't ask without a tap, or the ask is dismissed, Unlock asks again.
  */
-export function LockScreen({ lock, onOpen }: { lock: DeviceLock; onOpen: () => void }) {
+export function LockScreen({ lock, title }: { lock: DeviceLock; title: string }) {
   const [failed, setFailed] = useState(false);
   const [checking, setChecking] = useState(true);
-  const erase = useErase(onOpen);
-  const opened = useEffectEvent(onOpen);
+  const erase = useErase(open);
+  const opened = useEffectEvent(open);
 
   useEffect(() => {
     let live = true;
@@ -46,7 +48,7 @@ export function LockScreen({ lock, onOpen }: { lock: DeviceLock; onOpen: () => v
 
   return (
     <div className="mx-auto max-w-sm space-y-4 pt-8">
-      <h1 className="text-2xl font-extrabold tracking-tight">Tracker</h1>
+      <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
       <div className="card space-y-3 p-4">
         <p className="text-sm text-muted">Locked. Use Face ID or Touch ID to open it.</p>
         {failed && (
@@ -63,7 +65,7 @@ export function LockScreen({ lock, onOpen }: { lock: DeviceLock; onOpen: () => v
             setChecking(true);
             const ok = await unlockOnce(lock);
             setChecking(false);
-            if (ok) return onOpen();
+            if (ok) return open();
             setFailed(true);
           }}
         >
@@ -78,7 +80,7 @@ export function LockScreen({ lock, onOpen }: { lock: DeviceLock; onOpen: () => v
 }
 
 /** Where the entries live, the lock, and erasing everything. */
-export function PrivacyCard({ lock, onLockSet }: { lock: DeviceLock | null; onLockSet: () => void }) {
+export function PrivacyCard({ lock }: { lock: DeviceLock | null }) {
   const dialog = useDialog();
   const [lockable, setLockable] = useState<boolean | null>(null);
   const erase = useErase(() => toast("Tracker erased"));
@@ -110,7 +112,7 @@ export function PrivacyCard({ lock, onLockSet }: { lock: DeviceLock | null; onLo
             variant="secondary"
             size="sm"
             onClick={async () => {
-              if (await dialog.confirm({ title: "Turn off the lock?", body: "The tracker will open without Face ID or Touch ID.", confirmLabel: "Turn off" })) {
+              if (await dialog.confirm({ title: "Turn off the lock?", body: "Tracker and Money will open without Face ID or Touch ID.", confirmLabel: "Turn off" })) {
                 await trackerStore().setLock(null);
               }
             }}
@@ -127,9 +129,9 @@ export function PrivacyCard({ lock, onLockSet }: { lock: DeviceLock | null; onLo
                 const made = await makeLock();
                 if (!made) return void toast("The lock wasn't set");
                 // Kept open first, so turning the lock on doesn't lock you out of the page you're on.
-                onLockSet();
+                open();
                 await trackerStore().setLock(made);
-                toast("Locked with Face ID or Touch ID");
+                toast("Tracker and Money lock with Face ID or Touch ID");
               }}
             >
               Lock with Face ID or Touch ID

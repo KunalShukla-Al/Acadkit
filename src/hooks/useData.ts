@@ -65,7 +65,7 @@ function invalidate(qc: QueryClient, pin: string, roots: string[]) {
 }
 
 /** Generic optimistic mutation over a single list/object query. */
-function useOptimistic<TVars, TData>(opts: {
+export function useOptimistic<TVars, TData>(opts: {
   pin: string;
   name: MutationName;
   root: string;

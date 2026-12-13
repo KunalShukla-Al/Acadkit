@@ -113,6 +113,10 @@ Supabase <- src/api/<table>.ts <- src/hooks/useData.ts (React Query) <- pages
   cache, so sign-out and account reset leave it alone and nothing syncs it. Crash reports from its
   pages are dropped (`isDeviceOnly` in `src/lib/screens.ts`), because an error's text can quote
   what the page held.
+- Money (`/money`, [docs/money.md](docs/money.md)) is ordinary synced data in five tables
+  (migration 074), written by the Mac from ICICI's texts and emails and by the page. It shares the
+  tracker's lock: `useLockGate` (`src/hooks/useLockGate.ts`) reads one unlocked flag for both
+  pages, which leaving them or 30 s in the background clears.
 
 ## Five tabs
 

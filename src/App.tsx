@@ -49,6 +49,7 @@ const Tracker = lazy(() => import("@/pages/tracker/Tracker"));
 const TrackerDay = lazy(() => import("@/pages/tracker/Day"));
 const TrackerWeek = lazy(() => import("@/pages/tracker/Week"));
 const TrackerPatterns = lazy(() => import("@/pages/tracker/Patterns"));
+const Money = lazy(() => import("@/pages/Money"));
 const Design = lazy(() => import("@/pages/Design"));
 const Recover = lazy(() => import("@/pages/Recover"));
 
@@ -139,6 +140,8 @@ function AppRoutes() {
             <Route path="patterns" element={<TrackerPatterns />} />
             <Route path="day/:date" element={<TrackerDay />} />
           </Route>
+          {/* Money: the payments ICICI's texts and emails bring, behind the tracker's lock (docs/money.md). */}
+          <Route path="/money" element={<Money />} />
           <Route path="/calendar" element={<Calendar />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/history" element={<History />} />
