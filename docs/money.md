@@ -55,7 +55,8 @@ line tells me what I can still spend today, and the habit tracker sees what the 
 3. Node takes each text, from `text` or from the `attributedBody` blob where macOS leaves `text`
    empty, and parses it.
 4. The parsed entries go to Supabase, keyed on the payment reference, so a repeat from any source
-   is a no-op. Where a source carries no reference, the key is the amount, the day and the merchant.
+   is a no-op. Where a source carries no reference, the key is the account, direction, day, amount
+   and the merchant's first 8 letters: a text cuts `APPLESERVIC` to `APPLESERV`.
 5. A statement PDF in Downloads is read the same way. Each row that matches no entry, by UPI
    reference or by amount within a day, becomes one.
 6. Anything from ICICI that matches no template stays in a file on the Mac, and my phone gets one
@@ -82,9 +83,9 @@ balances below are replaced.
 | `ICICI Bank Acct XX… debited for Rs 647.69 on 30-Nov-26; <payee> credited. UPI:<ref>. …` | a UPI payment. The payee is a business, a person or a UPI handle, cut short by ICICI | UPI ref |
 | `Rs. 2,003.60 debited from ICICI Bank Acc XX… on 09-Dec-26 VIN*<MERCHANT> . Bal Rs. …` | a debit card payment (`VIN`), or a standing instruction (`VSI`) | message |
 | `Rs 139.00 successfully debited from ICICI Bank XX… on … towards <merchant> via UPI AutoPay mandate . RRN: <ref>`, and two older wordings ending `… Mandate AutoPay Retrieval Ref No.<ref>` and `… AutoPay, RRN <ref>-ICICI Bank.` | an autopay, monthly | RRN |
-| `We have successfully processed payment of INR 75.00 to Merchant <name>, as per Standing Instruction <id> on 02/12/2026 …`, and an older `Dear Customer, we have successfully processed the payment of …` | a standing instruction, monthly | id + date |
+| `We have successfully processed payment of INR 75.00 to Merchant <name>, as per Standing Instruction <id> on 02/12/2026 …`, and an older `Dear Customer, we have successfully processed the payment of …` | names that day's `VSI*` debit: the same payment, never a second one | |
 | `ICICI Bank Acc XX… debited Rs. 532.18 on 01-Dec-26 InfoBIL*BPAY*<code>.Avl Bal Rs. …` | a bill, named by the `<biller> bill of Rs … paid on …` text that follows | message |
-| `… InfoBIL*INFT*<code> …` with `Payment of INR … has been received on your ICICI Bank Credit Card …` the same day | an EMI | message |
+| `… InfoBIL*INFT*<code> …` | a transfer; an EMI when `Payment of INR … has been received on your ICICI Bank Credit Card …` follows that day | message |
 | `… InfoBIL*Consumer …` | a loan EMI | message |
 | `ICICI Bank Acct XX… debited with Rs … on … & Acct XX… credited.IMPS:<ref>.` | a transfer | IMPS ref |
 | `… InfoCASH PAID:SEL …`, with `… InfoTDS on Cash W …` | a transfer, and its tax as a charge | message |
@@ -116,8 +117,10 @@ balances below are replaced.
 
 ## ICICI's emails and statements
 
-- Emails: I haven't seen ICICI's alert emails yet. The first ones that arrive go to the
-  "couldn't read" file, and their templates join the parser from there, before 7 Jan 2027.
+- Emails: ICICI emails debit and credit card use, standing instructions, payments made in iMobile
+  (UPI, IMPS, NEFT), cash deposits and interest. The email's transaction ID is the same 12-digit
+  reference the text carries. A UPI payment made through Google Pay gets no email, so from 7 Jan
+  2027 one of ₹500 or less has no text and no email, and shows up only from a statement.
 - Statements: rows are `S No`, date, remarks, withdrawal, deposit and balance. Remarks carry the UPI
   reference (`UPI/<name>/<handle>/…/<bank>/<ref>/…`), the card code (`VIN/…`, `VSI/…`) or the charge
   (`POSDEC CHG`, `MABchgs`, `CashDep Chgs`, `Int.Pd`). The balance column is read only to check
@@ -138,7 +141,7 @@ balances below are replaced.
 
 | Table or file | Holds |
 | --- | --- |
-| `money_entries` | `at`, `amount_paise`, `direction` (out or in), `kind` (UPI, card, autopay, bill, EMI, charge, transfer, deposit, interest, cash), `merchant`, `person`, `category`, `monthly`, `one_off`, `settles` (the payment a credit pays back), `source` (text, email, statement or manual), `ref` (unique per user), `note` |
+| `money_entries` | `at`, `amount_paise`, `account` (savings or credit card), `direction` (out or in), `kind` (UPI, card, autopay, standing instruction, bill, EMI, transfer, cash, deposit, interest, charge, refund), `merchant`, `person`, `category`, `monthly`, `one_off`, `settles` (the payment a credit pays back), `source` (text, email, statement or manual), `ref` (unique per user), `note` |
 | `money_upcoming` | payments announced but not yet taken: `due`, `amount_paise`, `merchant`, `ref` |
 | `money_subscriptions` | standing instructions and mandates: `merchant`, `max_paise`, `frequency`, `starts`, `ends`, `ref` |
 | `money_people` | a person and the names ICICI uses for them |
@@ -168,7 +171,8 @@ are written by hand: no real names, references or balances.
 
 ## Build order, one PR each
 
-1. Parser for ICICI's texts and statement rows, tested on masked copies of every template above.
+1. Parser for ICICI's texts, emails and statement rows (`packages/core/src/icici.ts`), tested on
+   masked copies of every wording above.
 2. Tables, row-level security, upload with dedupe, and the mock API for end-to-end tests.
 3. Mac reader for Messages: the `chat.db` query, `attributedBody` decoding, the cursor and the
    unknown-text notification. Installed by `npm run mac:install`, with a Full Disk Access check.
@@ -185,8 +189,8 @@ are written by hand: no real names, references or balances.
 
 ## Tests that prove it
 
-- Parser: each template becomes the right entry, and every notice, OTP, decline and offer becomes
-  nothing.
+- Parser: each wording becomes the right entry, and every notice, OTP, decline and offer becomes
+  nothing. Checked once against every ICICI text, email and statement row on the Mac: none unread.
 - Dedupe: one payment by text, email and statement gives one entry, and re-reading adds nothing.
 - Decoder: a real `attributedBody` blob gives the right text.
 - Statement: rows that match entries add nothing; a charge row adds one charge; reading the same
