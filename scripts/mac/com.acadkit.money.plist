@@ -8,7 +8,7 @@
     <key>ProgramArguments</key>
     <array>
         <string>/bin/bash</string>
-        <string>__REPO__/scripts/mac/money-texts.sh</string>
+        <string>__REPO__/scripts/mac/money.sh</string>
     </array>
     <key>EnvironmentVariables</key>
     <dict><key>PATH</key><string>/opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string></dict>

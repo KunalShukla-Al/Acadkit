@@ -1,5 +1,5 @@
 /**
- * Rows from Messages' chat.db, as sqlite3 prints them for scripts/mac/money-texts.sh: the
+ * Rows from Messages' chat.db, as sqlite3 prints them for scripts/mac/money.sh: the
  * message's text, and when it arrived.
  */
 

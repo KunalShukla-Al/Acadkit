@@ -53,9 +53,11 @@ line tells me what I can still spend today, and the habit tracker sees what the 
 2. Every minute a launch agent reads what's new since its cursor: messages from
    `~/Library/Messages/chat.db` and ICICI's emails from Mail's store in `~/Library/Mail`. On this
    Mac only Apple binaries started by `/bin/bash` get Full Disk Access, so bash runs
-   `/usr/bin/sqlite3` read-only and node never opens either store itself.
+   `/usr/bin/sqlite3` read-only and node never opens either store itself. Bash also copies each new
+   email into `~/.config/acadkit/money` for node, which deletes the copy once read. If Mail isn't
+   running, the agent opens it hidden.
 3. Node takes each text, from `text` or from the `attributedBody` blob where macOS leaves `text`
-   empty, and parses it.
+   empty, and each email's subject and body, and parses them.
 4. The parsed entries go to Supabase, keyed on the payment reference, so a repeat from any source
    is a no-op. Where a source carries no reference, the key is the account, direction, day, amount
    and the merchant's first 8 letters: a text cuts `APPLESERVIC` to `APPLESERV`. A text that names
@@ -149,7 +151,7 @@ balances below are replaced.
 | `money_upcoming` | payments announced but not yet taken: `due`, `amount_paise`, `party`, keyed like an entry |
 | `money_subscriptions` | standing instructions and mandates: `party`, `currency`, `max_amount`, `frequency`, `starts`, `ends`, `ended_on`, `ref` |
 | `money_settings` | the monthly budget, the categories in use, whether the credit card is in use |
-| `~/.config/acadkit/money/cursor.json` | the last message and email read, the statements read, and confirmations waiting for their debit (Mac only) |
+| `~/.config/acadkit/money/cursor.json` | the last message and email read, emails Mail hasn't written to disk yet, the statements read, and confirmations waiting for their debit (Mac only) |
 | `~/.config/acadkit/money/unread.jsonl` | ICICI texts and emails that matched no template (Mac only) |
 | `<pin>/money-unread.json` | when each of those arrived, never the text: `send-reminders` pushes one notification each |
 

@@ -22,7 +22,7 @@ test("Study ends on how the Mac's jobs went, and opens when each last ran", asyn
   await expect(sheet.getByRole("listitem")).toHaveText([
     /^Study folder sync412 files\d+ min ago$/,
     /^Night shift12 files indexed, 96 MB saved by shrinking\.5 h ago$/,
-    /^ICICI texts2 payments added\d+ min ago$/,
+    /^ICICI texts and emails2 payments added\d+ min ago$/,
   ]);
 });
 

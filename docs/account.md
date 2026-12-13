@@ -72,7 +72,7 @@ Bucket `study-files` (025), one folder per PIN.
 | `manifest.json` | the file list the app reads |
 | `units.json`, `syllabi.json`, `curriculum.json`, `prereqs.json`, `prep.json`, `quiz.json` | course data the Mac builds |
 | `jobs.json`, `heartbeat.json`, `night-shift.json`, `storage.json`, `semester-switch.json` | Mac status |
-| `money-unread.json` | when each ICICI text Money couldn't read arrived, never the text ([money.md](money.md)) |
+| `money-unread.json` | when each ICICI text or email Money couldn't read arrived, never what it said ([money.md](money.md)) |
 | `inbox/` | uploads and asks from the phone |
 
 - Only the Mac writes, with the service role. The app may insert and delete under `<pin>/inbox/` and nowhere else (033).

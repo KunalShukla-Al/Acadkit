@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, Event } from "../../packages/core/src/icici.ts";
-import { keepWaiting, matchConfirm, planUpload, readTexts, shiftDay, unreadTimes } from "./money.mjs";
+import { emlx } from "./fixtures/emlx.ts";
+import { keepWaiting, matchConfirm, planUpload, readEmails, readTexts, shiftDay, unreadTimes } from "./money.mjs";
 
 const AT = "2026-12-13T08:00:00.000Z";
 
@@ -132,6 +133,38 @@ describe("readTexts", () => {
 
   it("reads nothing from no rows", () => {
     expect(readTexts([])).toEqual({ items: [], unknown: [], last: 0 });
+  });
+});
+
+describe("readEmails", () => {
+  const upi = emlx({
+    subject: "Alert for transaction through ICICI Bank iMobile",
+    plain:
+      "Dear Customer, You have successfully made a UPI payment of ₹ 630.0 using the iMobile app to A FRIEND . The payment was initiated from your ICICI bank account XXXXXXXX0000 through transaction ID 999999999999 on Aug 07, 2025 at 11:06 PM .",
+  });
+
+  it("parses each email, sent at its Date", () => {
+    expect(readEmails([upi]).items).toEqual([
+      {
+        at: "2026-12-13T08:35:00.000Z",
+        event: {
+          type: "entry",
+          entry: { account: "savings", direction: "out", kind: "upi", date: "2025-08-07", paise: 63_000, party: "A FRIEND", ref: "rrn:999999999999" },
+        },
+      },
+    ]);
+  });
+
+  it("reads Gmail's second copy of an email once", () => {
+    expect(readEmails([upi, upi]).items).toHaveLength(1);
+  });
+
+  it("keeps a payment email it can't read, with its subject", () => {
+    const odd = emlx({ subject: "Transaction alert", id: "<2@icicibank.com>", date: "not a date", plain: "A wording nobody has seen." });
+    expect(readEmails([odd], "2026-12-13T09:00:00.000Z")).toEqual({
+      items: [],
+      unknown: [{ at: "2026-12-13T09:00:00.000Z", text: "Transaction alert | A wording nobody has seen." }],
+    });
   });
 });
 

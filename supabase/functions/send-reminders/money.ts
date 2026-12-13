@@ -1,6 +1,6 @@
 /**
- * Texts from ICICI that Money couldn't read: the Mac keeps them and writes only when each arrived,
- * to <pin>/money-unread.json (scripts/money-texts.mjs). One push each, within a day of arriving,
+ * Texts and emails from ICICI that Money couldn't read: the Mac keeps them and writes only when each arrived,
+ * to <pin>/money-unread.json (scripts/money.mjs). One push each, within a day of arriving,
  * saying when and never what. No Deno or npm imports, so Vitest can load it.
  */
 
@@ -24,7 +24,7 @@ export function unreadMessages(pin: string, file: UnreadFile | null, now: number
       device_id: pin,
       kind: "money_unread",
       ref: `money_unread|${at}`,
-      title: "A text from ICICI wasn't read",
+      title: "A message from ICICI wasn't read",
       body: `It came at ${arrived(at, now)}, so no payment was logged from it. It's kept on your Mac.`,
       url: "/",
     }));
