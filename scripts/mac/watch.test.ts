@@ -16,6 +16,7 @@ describe("watchedFolders", () => {
 describe("ignored", () => {
   it("skips what the sync never sees", () => {
     for (const rel of [".DS_Store", "OS/.notes.pdf.icloud", "OS/~$Unit2.docx", "_src/__pycache__/x.pyc", "_scans/page.jpg"]) expect(ignored(rel)).toBe(true);
+    for (const rel of ["DBMS/10_Project/_sources/plan.pdf", "DBMS/10_Project/Stage_0/_theme/AcadKit.css", "DBMS/10_Project/Stage_1B.zip", "DBMS/Stage_1B/fonts/Inter.ttf"]) expect(ignored(rel)).toBe(true);
     for (const rel of ["OS/Unit_2/notes.pdf", "_src/acadkit_runup.json", "_src/_html/OS/notes.html"]) expect(ignored(rel)).toBe(false);
   });
 

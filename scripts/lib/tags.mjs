@@ -47,11 +47,17 @@ export function unitOf(text) {
   return n >= 1 && n <= 6 ? n : null;
 }
 
-/** Checked in order, folders before the file name; the first match wins. */
+/**
+ * Checked in order, folders before the file name; the first match wins.
+ * A project's folder holds everything about it, and a solved paper is an
+ * answer, not a paper to mine, so both come before past papers.
+ */
 const KINDS = [
+  ["project", /project|(?<![a-z])pbl(?![a-z])/i],
+  ["solved", /solved|solutions?|answer.?keys?/i],
   ["pyq", /pyq|past.?papers?|question.?(papers?|banks?)|important.?topics/i],
   ["syllabus", /syllab(?:us|i)|handout|course.?plan/i],
-  ["guide", /guide|test.?prep|problem.?bank/i],
+  ["guide", /guide|test.?prep|problem.?bank|practice|youtube|master.?list|repeats|prep.?map|head.?start|refresher|exam.?pattern|subject.?analysis/i],
   ["whatsapp", /whats.?app/i],
   ["lab", /lab|record|programs?|code/i],
   ["assignment", /assignment|tutorial/i],

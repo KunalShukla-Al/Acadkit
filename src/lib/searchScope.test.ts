@@ -17,6 +17,11 @@ describe("inScope", () => {
     expect(files.filter((f) => inScope(f, { subject: "AI", kind: "notes" })).map((f) => f.path)).toEqual(["ai/u1.pdf", "ai/u2.pdf"]);
     expect(files.filter((f) => inScope(f, {}))).toHaveLength(5);
   });
+
+  it("counts a kind newer than this build as other", () => {
+    const newer = file("ai/x.pdf", "AI", null, "flashcards" as StudyFile["kind"]);
+    expect(inScope(newer, { kind: "other" })).toBe(true);
+  });
 });
 
 describe("scopeKeys", () => {

@@ -11,6 +11,7 @@ import {
   pyqLabel,
   highlight,
   isReferenceFolder,
+  kindOfFile,
   listFolder,
   prettyName,
   searchFiles,
@@ -42,6 +43,14 @@ describe("past-paper notes", () => {
       { file_key: "p/blobs/b.pdf", chunk_index: 0, page: 1, content: "", similarity: 0.89 },
     ];
     expect(groupHits(hits, [old, fine]).map((g) => g.file.key)).toEqual(["p/blobs/b.pdf", "p/blobs/a.pdf"]);
+  });
+});
+
+describe("kindOfFile", () => {
+  it("keeps a kind this build knows and files the rest under other", () => {
+    expect(kindOfFile({ kind: "solved" })).toBe("solved");
+    expect(kindOfFile({})).toBe("other");
+    expect(kindOfFile({ kind: "flashcards" as StudyFile["kind"] })).toBe("other");
   });
 });
 

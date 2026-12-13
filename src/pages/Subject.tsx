@@ -32,7 +32,7 @@ import { semesterWindow } from "@acadkit/core/calendar";
 import { titleCase } from "@/lib/curriculum";
 import type { SubjectTopics } from "@/lib/examPrep";
 import { courseProgress, unitsWithoutNotes, type CourseUnits } from "@/lib/units";
-import { FILE_KINDS, pastPaperGroups, type StudyFile } from "@/lib/studyFiles";
+import { FILE_KINDS, kindOfFile, pastPaperGroups, type StudyFile } from "@/lib/studyFiles";
 import { cn } from "@/lib/utils";
 import { MiniTicker } from "@/components/viz/subject-ticker";
 
@@ -380,7 +380,7 @@ function FilesSection({ files, course, name }: { files: StudyFile[]; course: Cou
   const [openExams, setOpenExams] = useState<Set<string>>(new Set());
   const groups = useMemo(
     () =>
-      FILE_KINDS.map((g) => ({ ...g, files: files.filter((f) => (f.kind ?? "other") === g.kind) })).filter(
+      FILE_KINDS.map((g) => ({ ...g, files: files.filter((f) => kindOfFile(f) === g.kind) })).filter(
         (g) => g.files.length > 0
       ),
     [files]
