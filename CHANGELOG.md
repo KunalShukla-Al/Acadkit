@@ -55,6 +55,11 @@ existing data or installs, a minor version for new features, a patch version for
   a one-off, which counts in spent but stays outside the budget. Coming up lists each payment set
   aside and what's announced for next month; Subscriptions lists every mandate and monthly payment
   with what it costs a month.
+- Money in: a UPI reversal cancels the payment it names, and money back from a name already paid
+  is a refund that comes off spending. A credit can pay back one payment instead. A transfer stays
+  outside spent until a tap counts it as spending, and the month shows money in and transfers on a
+  line of their own. A tap says a name is a person: their payments file under People, and People
+  keeps each person's balance, with one tap to merge two of ICICI's spellings.
 - A tracker, opened from beside Today's greeting, for cutting down habits: one entry a day (Habit,
   urges not acted on, cigarettes, soft drinks, study and walk/exercise minutes, sleep time,
   trigger, note) with +1 / −1 buttons that keep the time of each tap. Weekly totals sit against

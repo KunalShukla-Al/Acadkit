@@ -49,7 +49,7 @@ export async function addMoneyEntry(pin: string, entry: Insert<"money_entries"> 
 }
 
 /** What a tap can change on an entry. */
-export type EntryPatch = Pick<Partial<MoneyEntry>, "category" | "note" | "monthly" | "one_off">;
+export type EntryPatch = Pick<Partial<MoneyEntry>, "category" | "note" | "monthly" | "one_off" | "settles">;
 
 export async function updateMoneyEntry(id: string, patch: EntryPatch): Promise<void> {
   const { error } = await supabase.from("money_entries").update(patch).eq("id", id);
@@ -61,8 +61,8 @@ export async function deleteMoneyEntry(id: string): Promise<void> {
   throwIf(error);
 }
 
-/** A rule's one taught field: its category, or whether it's monthly. */
-export type RuleRow = { party_key: string } & ({ category: string } | { monthly: boolean });
+/** A rule's one taught field: its category, whether it's monthly, or the person it is. */
+export type RuleRow = { party_key: string } & ({ category: string | null } | { monthly: boolean } | { person: string | null });
 
 /** Writes the field each row carries and nothing else of the rule: what was taught before stays. */
 export async function setRules(pin: string, rows: RuleRow[]): Promise<void> {

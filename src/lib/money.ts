@@ -1,6 +1,6 @@
 /** How the Money page writes an entry: its name, the line under it, and the days the list groups by. */
 
-import { categoryOf, hasCategory, isMonthly, rupees, type Recurring, type Rule } from "@acadkit/core/money";
+import { categoryOf, hasCategory, isMonthly, rupees, type Recurring, type Role, type Rule } from "@acadkit/core/money";
 import type { Kind } from "@acadkit/core/icici";
 import { addDays, formatDate } from "@acadkit/core/dates";
 import type { MoneyEntry } from "@/api/money";
@@ -36,15 +36,24 @@ export function nameOf(e: Pick<MoneyEntry, "party">): string {
 
 const kindOf = (e: Pick<MoneyEntry, "account" | "kind">) => (e.kind === "card" && e.account === "credit" ? "Credit card" : KINDS[e.kind]);
 
-/** Under the name: a spend's category, for the rest what it is, and whether it's monthly or a one-off. */
-export function lineOf(e: Shown, rules: Rule[]): string {
-  const what = hasCategory(e)
-    ? categoryOf(e, rules)
-    : e.direction === "out"
-      ? kindOf(e)
-      : e.kind === "deposit" || e.kind === "interest" || e.kind === "refund"
-        ? KINDS[e.kind]
-        : "Money in";
+const CREDITS: Record<Exclude<Role, "spend" | "transfer" | "cancelled">, string> = {
+  reversal: "Reversal",
+  refund: "Refund",
+  settles: "Pays back a payment",
+  person: "Money in",
+  income: "Money in",
+};
+
+/**
+ * Under the name: a spend's category, for the rest what it is, then whether it's reversed, paid
+ * back, monthly or a one-off. `back` is what credits have paid back of a payment.
+ */
+export function lineOf(e: Shown, rules: Rule[], role: Role, back = 0): string {
+  if (role === "income" && (e.kind === "deposit" || e.kind === "interest")) return KINDS[e.kind];
+  if (role !== "spend" && role !== "transfer" && role !== "cancelled") return CREDITS[role];
+  const what = hasCategory(e) ? categoryOf(e, rules) : kindOf(e);
+  if (role === "cancelled") return `${what} · reversed`;
+  if (back > 0) return `${what} · ${rupees(back)} back`;
   if (e.one_off) return `${what} · one-off`;
   return isMonthly(e, rules) ? `${what} · monthly` : what;
 }

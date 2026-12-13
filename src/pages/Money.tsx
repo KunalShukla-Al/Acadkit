@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
-import { asksOneOff, month, recurring, rupees, spent, type Rule } from "@acadkit/core/money";
+import { asksOneOff, month, paidBack, people, recurring, rolesOf, rupees, spent, type Role, type Rule } from "@acadkit/core/money";
 import { todayISO } from "@acadkit/core/dates";
 import type { MoneyEntry } from "@/api/money";
 import { BudgetSheet } from "@/components/money/budget-sheet";
 import { CashSheet } from "@/components/money/cash-sheet";
 import { EntrySheet } from "@/components/money/entry-sheet";
 import { ComingUp, MonthCard, OneOffQuestions } from "@/components/money/month";
+import { PeopleSheet } from "@/components/money/people-sheet";
 import { SubscriptionsSheet } from "@/components/money/subscriptions-sheet";
 import { LockScreen } from "@/components/tracker/lock";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ import {
   useMoneyUpcoming,
 } from "@/hooks/useMoney";
 import { byDay, dayLabel, lineOf, nameOf } from "@/lib/money";
+import { cn } from "@/lib/utils";
 
 /** Days the list shows at first, and adds each time it's asked for more. */
 const DAYS_SHOWN = 30;
@@ -45,14 +47,17 @@ function Entries() {
   const budget = useMoneySettings().data?.budget_paise ?? null;
   const categories = useMoneyCategories();
   const [openId, setOpenId] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<"cash" | "budget" | "subscriptions" | null>(null);
+  const [sheet, setSheet] = useState<"cash" | "budget" | "subscriptions" | "people" | null>(null);
   const [shown, setShown] = useState(DAYS_SHOWN);
   const today = todayISO();
   const all = useMemo(() => entries.data ?? [], [entries.data]);
   const days = useMemo(() => byDay(all), [all]);
-  const thisMonth = useMemo(() => month({ entries: all, upcoming, rules, budget, today }), [all, upcoming, rules, budget, today]);
+  const roles = useMemo(() => rolesOf(all, rules), [all, rules]);
+  const back = useMemo(() => paidBack(all, roles), [all, roles]);
+  const thisMonth = useMemo(() => month({ entries: all, upcoming, rules, budget, today, roles }), [all, upcoming, rules, budget, today, roles]);
   const lines = useMemo(() => recurring({ subscriptions, entries: all, upcoming, rules, today }), [subscriptions, all, upcoming, rules, today]);
-  const asks = all.filter((e) => e.date.slice(0, 7) === today.slice(0, 7) && asksOneOff(e, rules));
+  const persons = useMemo(() => people(all, rules, roles), [all, rules, roles]);
+  const asks = all.filter((e) => e.date.slice(0, 7) === today.slice(0, 7) && roles.get(e.id) === "spend" && asksOneOff(e, rules));
   const close = () => setSheet(null);
 
   return (
@@ -72,6 +77,7 @@ function Entries() {
             today={today}
             onBudget={() => setSheet("budget")}
             onSubscriptions={() => setSheet("subscriptions")}
+            onPeople={() => setSheet("people")}
           />
           <OneOffQuestions entries={asks} today={today} />
           <ComingUp items={[...thisMonth.aside, ...thisMonth.later]} today={today} />
@@ -85,7 +91,7 @@ function Entries() {
           Nothing yet. Payments show here once the Mac reads ICICI's texts and emails, and cash shows once you add it.
         </p>
       ) : (
-        days.slice(0, shown).map((day) => <Day key={day.date} {...day} today={today} rules={rules} onOpen={setOpenId} />)
+        days.slice(0, shown).map((day) => <Day key={day.date} {...day} today={today} rules={rules} roles={roles} back={back} onOpen={setOpenId} />)
       )}
 
       {days.length > shown && (
@@ -96,6 +102,8 @@ function Entries() {
 
       <EntrySheet
         entry={entries.data?.find((e) => e.id === openId) ?? null}
+        entries={all}
+        roles={roles}
         rules={rules}
         categories={categories}
         onClose={() => setOpenId(null)}
@@ -103,6 +111,7 @@ function Entries() {
       <CashSheet open={sheet === "cash"} categories={categories} onClose={close} />
       <BudgetSheet open={sheet === "budget"} budget={budget} onClose={close} />
       <SubscriptionsSheet open={sheet === "subscriptions"} lines={lines} today={today} onClose={close} />
+      <PeopleSheet open={sheet === "people"} persons={persons} rules={rules} onClose={close} />
     </div>
   );
 }
@@ -113,15 +122,20 @@ function Day({
   entries,
   today,
   rules,
+  roles,
+  back,
   onOpen,
 }: {
   date: string;
   entries: MoneyEntry[];
   today: string;
   rules: Rule[];
+  roles: Map<string, Role>;
+  /** What credits have paid back of each payment. */
+  back: Map<string, number>;
   onOpen: (id: string) => void;
 }) {
-  const total = spent(entries);
+  const total = spent(entries, roles);
   return (
     <section aria-labelledby={`day-${date}`} className="space-y-1.5">
       <div className="flex items-baseline gap-3 px-1">
@@ -136,9 +150,9 @@ function Day({
             <button type="button" onClick={() => onOpen(e.id)} className="flex w-full items-center gap-3 py-3 text-left">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{nameOf(e)}</span>
-                <span className="mt-0.5 block text-xs text-muted">{lineOf(e, rules)}</span>
+                <span className="mt-0.5 block text-xs text-muted">{lineOf(e, rules, roles.get(e.id)!, back.get(e.id))}</span>
               </span>
-              <span className="tabular shrink-0 text-sm font-semibold">
+              <span className={cn("tabular shrink-0 text-sm font-semibold", roles.get(e.id) === "cancelled" && "text-muted line-through")}>
                 {e.direction === "in" && "+"}
                 {rupees(e.amount_paise)}
               </span>

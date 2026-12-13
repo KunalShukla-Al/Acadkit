@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { categoryOf, hasCategory, isMonthly, rupees, type Rule } from "@acadkit/core/money";
+import { categoryOf, hasCategory, isMonthly, isTransferKind, personOf, rupees, type Role, type Rule } from "@acadkit/core/money";
+import { addDays, formatDate, todayISO } from "@acadkit/core/dates";
 import type { MoneyEntry } from "@/api/money";
 import { CategoryChips } from "@/components/money/category-chips";
 import { Button } from "@/components/ui/button";
@@ -7,18 +8,30 @@ import { Field, Input } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { useDialog } from "@/hooks/useDialog";
-import { useDeleteMoneyEntry, useRecategorise, useSetMonthly, useUpdateMoneyEntry } from "@/hooks/useMoney";
+import { useDeleteMoneyEntry, useRecategorise, useSetMonthly, useSetPerson, useUpdateMoneyEntry } from "@/hooks/useMoney";
 import { useResetOn } from "@/hooks/useResetOn";
-import { describeEntry, nameOf } from "@/lib/money";
+import { dayLabel, describeEntry, nameOf } from "@/lib/money";
 
-/** One entry: its category, whether it's monthly or a one-off, a note, and for one logged by hand, deleting it. */
+/** How far back a credit looks for the payment it pays back, and how many it offers. */
+const PAYBACK_DAYS = 31;
+const PAYBACK_SHOWN = 8;
+
+/**
+ * One entry: its category (or, for a transfer, whether it counts as spending), whether it's
+ * monthly or a one-off, whether its name is a person, the payment a credit pays back, a note,
+ * and for one logged by hand, deleting it.
+ */
 export function EntrySheet({
   entry,
+  entries,
+  roles,
   rules,
   categories,
   onClose,
 }: {
   entry: MoneyEntry | null;
+  entries: MoneyEntry[];
+  roles: Map<string, Role>;
   rules: Rule[];
   categories: string[];
   onClose: () => void;
@@ -26,11 +39,18 @@ export function EntrySheet({
   const dialog = useDialog();
   const recategorise = useRecategorise();
   const setMonthly = useSetMonthly();
+  const setPerson = useSetPerson();
   const update = useUpdateMoneyEntry();
   const remove = useDeleteMoneyEntry();
   const [note, setNote] = useState("");
+  const [asSpend, setAsSpend] = useState(false);
+  const [picking, setPicking] = useState(false);
 
-  useResetOn(entry?.id ?? null, () => setNote(entry?.note ?? ""));
+  useResetOn(entry?.id ?? null, () => {
+    setNote(entry?.note ?? "");
+    setAsSpend(false);
+    setPicking(false);
+  });
 
   const saveNote = () => {
     if (!entry || note.trim() === (entry.note ?? "")) return;
@@ -40,6 +60,9 @@ export function EntrySheet({
     saveNote();
     onClose();
   };
+
+  const role = entry ? roles.get(entry.id) : undefined;
+  const today = todayISO();
 
   return (
     <Sheet
@@ -55,16 +78,40 @@ export function EntrySheet({
             {rupees(entry.amount_paise)}
           </p>
 
-          {hasCategory(entry) && (
+          {role === "cancelled" && <p className="text-sm text-muted">ICICI reversed this payment, so it counts nowhere.</p>}
+          {role === "reversal" && <p className="text-sm text-muted">{reversalLine(entry, entries)}</p>}
+
+          {role === "transfer" &&
+            (asSpend ? (
+              <div className="space-y-2">
+                <CategoryChips categories={categories} value={null} onPick={(c) => recategorise(entry, c)} />
+                <p className="text-xs text-muted">Only this transfer: the next one to {nameOf(entry)} stays a transfer.</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-sm text-muted">A transfer stays outside spent and the budget.</p>
+                <Button type="button" variant="secondary" size="sm" onClick={() => setAsSpend(true)}>
+                  Count as spending
+                </Button>
+              </div>
+            ))}
+
+          {hasCategory(entry) && role !== "cancelled" && (
             <div className="space-y-2">
               <CategoryChips categories={categories} value={categoryOf(entry, rules)} onPick={(c) => recategorise(entry, c)} />
-              {entry.source !== "manual" && (
-                <p className="text-xs text-muted">Every payment to {nameOf(entry)} moves with it, however ICICI spells the name.</p>
+              {isTransferKind(entry) ? (
+                <Button type="button" variant="ghost" size="sm" onClick={() => recategorise(entry, null)}>
+                  Back to a transfer
+                </Button>
+              ) : (
+                entry.source !== "manual" && (
+                  <p className="text-xs text-muted">Every payment to {nameOf(entry)} moves with it, however ICICI spells the name.</p>
+                )
               )}
             </div>
           )}
 
-          {entry.direction === "out" && entry.kind !== "transfer" && (
+          {role === "spend" && (
             <div className="space-y-3">
               {!entry.one_off && (
                 <Toggle
@@ -81,6 +128,32 @@ export function EntrySheet({
                 onChange={(one_off) => update.mutate({ id: entry.id, patch: { one_off } })}
               />
             </div>
+          )}
+
+          {entry.source !== "manual" && (entry.kind === "upi" || entry.kind === "transfer") && (
+            <Toggle
+              label="A person"
+              hint="Their payments file under People, and what they send counts in their balance."
+              checked={personOf(entry.party, rules) !== null}
+              onChange={(on) => setPerson(entry, on ? nameOf(entry) : null)}
+            />
+          )}
+
+          {entry.direction === "in" && role !== "reversal" && (
+            <PaysBack
+              entry={entry}
+              settled={entry.settles ? (entries.find((e) => e.id === entry.settles) ?? null) : null}
+              candidates={entries
+                .filter((e) => roles.get(e.id) === "spend" && e.date <= entry.date && e.date >= addDays(entry.date, -PAYBACK_DAYS))
+                .sort((a, b) => b.date.localeCompare(a.date))}
+              picking={picking}
+              today={today}
+              onPick={() => setPicking(true)}
+              onSettle={(settles) => {
+                update.mutate({ id: entry.id, patch: { settles } });
+                setPicking(false);
+              }}
+            />
           )}
 
           <Field label="Note">
@@ -110,6 +183,76 @@ export function EntrySheet({
         </div>
       )}
     </Sheet>
+  );
+}
+
+/** "Cancels the ₹70 payment to A CAFE on Tue, 6 Oct." */
+function reversalLine(entry: MoneyEntry, entries: MoneyEntry[]): string {
+  const payment = entries.find((e) => e.key === entry.reverses);
+  if (!payment) return "Cancels a payment from before Money started reading.";
+  return `Cancels the ${rupees(payment.amount_paise)} payment to ${nameOf(payment)} on ${formatDate(payment.date, { weekday: "short" })}.`;
+}
+
+/** A credit that pays back one payment comes off it, and stays out of the person's balance. */
+function PaysBack({
+  entry,
+  settled,
+  candidates,
+  picking,
+  today,
+  onPick,
+  onSettle,
+}: {
+  entry: MoneyEntry;
+  settled: MoneyEntry | null;
+  candidates: MoneyEntry[];
+  picking: boolean;
+  today: string;
+  onPick: () => void;
+  onSettle: (id: string | null) => void;
+}) {
+  const label = (e: MoneyEntry) => `${nameOf(e)} · ${dayLabel(e.date, today)}`;
+
+  if (entry.settles) {
+    return (
+      <div className="flex items-center gap-3">
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">Pays back</span>
+          <span className="tabular mt-0.5 block text-xs text-muted">
+            {settled ? `${label(settled)} · ${rupees(settled.amount_paise)}` : "A payment no longer listed"}
+          </span>
+        </span>
+        <Button type="button" variant="ghost" size="sm" onClick={() => onSettle(null)}>
+          Clear
+        </Button>
+      </div>
+    );
+  }
+  if (!picking) {
+    return (
+      <Button type="button" variant="secondary" size="sm" onClick={onPick}>
+        Pays back a payment
+      </Button>
+    );
+  }
+  return (
+    <div role="group" aria-label="Pays back" className="space-y-2">
+      <p className="text-xs text-muted">It comes off that payment's spending, and out of the person's balance.</p>
+      {candidates.length === 0 ? (
+        <p className="text-sm text-muted">No payments in the month before it.</p>
+      ) : (
+        <ul className="divide-y rounded-2xl bg-surface-2 px-3">
+          {candidates.slice(0, PAYBACK_SHOWN).map((e) => (
+            <li key={e.id}>
+              <button type="button" onClick={() => onSettle(e.id)} className="flex w-full items-center gap-3 py-2.5 text-left">
+                <span className="min-w-0 flex-1 truncate text-sm">{label(e)}</span>
+                <span className="tabular shrink-0 text-sm font-semibold">{rupees(e.amount_paise)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

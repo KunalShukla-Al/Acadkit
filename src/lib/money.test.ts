@@ -24,19 +24,33 @@ describe("nameOf", () => {
 
 describe("lineOf", () => {
   it("gives a spend its category and the rest what they are", () => {
-    expect(lineOf(entry(), [])).toBe("Groceries");
-    expect(lineOf(entry({ party: "A CAFE" }), [{ party_key: "A CAFE", category: "Food out" }])).toBe("Food out");
-    expect(lineOf(entry({ kind: "transfer" }), [])).toBe("Transfer");
-    expect(lineOf(entry({ kind: "emi" }), [])).toBe("EMI · monthly");
-    expect(lineOf(entry({ kind: "charge" }), [])).toBe("Bank charge");
-    expect(lineOf(entry({ direction: "in" }), [])).toBe("Money in");
-    expect(lineOf(entry({ direction: "in", kind: "refund" }), [])).toBe("Refund");
+    expect(lineOf(entry(), [], "spend")).toBe("Groceries");
+    expect(lineOf(entry({ party: "A CAFE" }), [{ party_key: "A CAFE", category: "Food out" }], "spend")).toBe("Food out");
+    expect(lineOf(entry({ kind: "transfer" }), [], "transfer")).toBe("Transfer");
+    expect(lineOf(entry({ kind: "transfer", category: "Travel" }), [], "spend")).toBe("Travel");
+    expect(lineOf(entry({ kind: "emi" }), [], "spend")).toBe("EMI · monthly");
+    expect(lineOf(entry({ kind: "charge" }), [], "spend")).toBe("Bank charge");
   });
 
-  it("says when a spend is monthly or a one-off", () => {
-    expect(lineOf(entry({ kind: "autopay", party: "AN APP" }), [])).toBe("Other · monthly");
-    expect(lineOf(entry({ party: "A LANDLORD" }), [{ party_key: "A LANDLORD", category: null, monthly: true }])).toBe("Other · monthly");
-    expect(lineOf(entry({ party: "A SHOP", one_off: true }), [])).toBe("Other · one-off");
+  it("names what money in does", () => {
+    expect(lineOf(entry({ direction: "in" }), [], "income")).toBe("Money in");
+    expect(lineOf(entry({ direction: "in" }), [], "person")).toBe("Money in");
+    expect(lineOf(entry({ direction: "in", kind: "interest" }), [], "income")).toBe("Interest");
+    expect(lineOf(entry({ direction: "in" }), [], "refund")).toBe("Refund");
+    expect(lineOf(entry({ direction: "in", kind: "refund" }), [], "reversal")).toBe("Reversal");
+    expect(lineOf(entry({ direction: "in" }), [], "settles")).toBe("Pays back a payment");
+  });
+
+  it("says when a spend is monthly, a one-off, reversed or paid back", () => {
+    expect(lineOf(entry({ kind: "autopay", party: "AN APP" }), [], "spend")).toBe("Other · monthly");
+    expect(lineOf(entry({ party: "A LANDLORD" }), [{ party_key: "A LANDLORD", category: null, monthly: true }], "spend")).toBe("Other · monthly");
+    expect(lineOf(entry({ party: "A SHOP", one_off: true }), [], "spend")).toBe("Other · one-off");
+    expect(lineOf(entry(), [], "cancelled")).toBe("Groceries · reversed");
+    expect(lineOf(entry({ party: "A CAFE" }), [], "spend", 50_000)).toBe("Other · ₹500 back");
+  });
+
+  it("files a person's payments under People", () => {
+    expect(lineOf(entry({ party: "A FRIEND" }), [{ party_key: "A FRIEND", category: null, person: "A FRIEND" }], "spend")).toBe("People");
   });
 });
 
