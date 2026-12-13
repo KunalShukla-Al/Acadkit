@@ -67,6 +67,9 @@ existing data or installs, a minor version for new features, a patch version for
   Sunday morning asks for the week's statement.
 - Money's pushes: one when today's spend passes what "a day" allowed this morning, once a day,
   and on Sunday at 20:00 the week's spend against the week before, with where most of it went.
+- The tracker's week cards show Smokes & drinks spending and all spending from Money, in place of
+  the price × count estimate, from what the phone already holds: the tracker still makes no
+  request.
 - A tracker, opened from beside Today's greeting, for cutting down habits: one entry a day (Habit,
   urges not acted on, cigarettes, soft drinks, study and walk/exercise minutes, sleep time,
   trigger, note) with +1 / −1 buttons that keep the time of each tap. Weekly totals sit against

@@ -3,8 +3,9 @@
  * offline waits in the queue and lands when the phone is back online.
  */
 
+import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { DEFAULT_CATEGORIES, isTransferKind, teach, type Lesson } from "@acadkit/core/money";
+import { DEFAULT_CATEGORIES, isTransferKind, rolesOf, teach, type Lesson } from "@acadkit/core/money";
 import { bankRecordFor } from "@/lib/money";
 import {
   fetchMoneyEntries,
@@ -23,6 +24,19 @@ import { useOptimistic, usePin } from "@/hooks/useData";
 export function useMoneyEntries() {
   const pin = usePin();
   return useQuery({ queryKey: ["money-entries", pin], queryFn: () => fetchMoneyEntries(pin) });
+}
+
+/**
+ * Money's entries and rules as this device last fetched them, never fetching: the tracker reads
+ * them and makes no network call. Null until Money has entries here.
+ */
+export function useMoneyOnDevice() {
+  const pin = usePin();
+  const entries = useQuery({ queryKey: ["money-entries", pin], queryFn: () => fetchMoneyEntries(pin), enabled: false });
+  const rules = useQuery({ queryKey: ["money-rules", pin], queryFn: () => fetchMoneyRules(pin), enabled: false });
+  const roles = useMemo(() => (entries.data ? rolesOf(entries.data, rules.data ?? []) : null), [entries.data, rules.data]);
+  if (!entries.data?.length || !roles) return null;
+  return { entries: entries.data, rules: rules.data ?? [], roles, asOf: entries.dataUpdatedAt };
 }
 
 export function useMoneyRules() {

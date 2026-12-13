@@ -1,6 +1,21 @@
 // GENERATED FILE - DO NOT EDIT.
 // Written by scripts/gen-edge-money.mjs from packages/core/src/money.ts.
 
+//#region packages/core/src/dates.ts
+/** All app dates are local-time "YYYY-MM-DD" strings. */
+function toISODate(d) {
+	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function parseISODate(iso) {
+	const [y, m, d] = iso.split("-").map(Number);
+	return new Date(y, m - 1, d);
+}
+function addDays(iso, days) {
+	const d = parseISODate(iso);
+	d.setDate(d.getDate() + days);
+	return toISODate(d);
+}
+//#endregion
 //#region packages/core/src/party.ts
 /**
 * How ICICI's names compare. Kept apart from the parser (icici.ts), so Money's rules (money.ts)
@@ -278,12 +293,11 @@ function overPace(args) {
 		allowed
 	} : null;
 }
-/** The week to today against the week before, and where most of it went. */
-function week(entries, rules, today) {
-	const roles = rolesOf(entries, rules);
-	const day = (n) => ymd(new Date(Date.parse(today) + n * 864e5));
-	const between = (from, to) => entries.filter((e) => e.date >= from && e.date <= to);
-	const these = between(day(-6), today);
+/** The category the habit tracker reads its spending from. */
+var HABIT_CATEGORY = "Smokes & drinks";
+/** Spending from one day to another, both included, less what came back: in all, and by category. */
+function spendIn(entries, rules, roles, from, to) {
+	const these = entries.filter((e) => e.date >= from && e.date <= to);
 	const byCategory = /* @__PURE__ */ new Map();
 	for (const e of these) {
 		const role = roles.get(e.id);
@@ -292,10 +306,19 @@ function week(entries, rules, today) {
 		const category = categoryOf(role === "settles" ? entries.find((p) => p.id === e.settles) ?? e : e, rules);
 		byCategory.set(category, (byCategory.get(category) ?? 0) + sign * e.amount_paise);
 	}
-	const [top] = [...byCategory].filter(([, paise]) => paise > 0).sort((a, b) => b[1] - a[1]);
 	return {
-		spent: spent(these, roles),
-		before: spent(between(day(-13), day(-7)), roles),
+		total: spent(these, roles),
+		byCategory
+	};
+}
+/** The week to today against the week before, and where most of it went. */
+function week(entries, rules, today) {
+	const roles = rolesOf(entries, rules);
+	const these = spendIn(entries, rules, roles, addDays(today, -6), today);
+	const [top] = [...these.byCategory].filter(([, paise]) => paise > 0).sort((a, b) => b[1] - a[1]);
+	return {
+		spent: these.total,
+		before: spendIn(entries, rules, roles, addDays(today, -13), addDays(today, -7)).total,
 		top: top ? {
 			category: top[0],
 			paise: top[1]
@@ -364,4 +387,4 @@ function rupees(paise) {
 	})}`;
 }
 //#endregion
-export { ASK_OVER, CATCH_ALL, DEFAULT_CATEGORIES, addMonths, asksOneOff, categoryOf, hasCategory, isMonthly, isTransfer, isTransferKind, month, overPace, paidBack, people, personOf, recurring, rolesOf, ruleFor, rupees, setAside, spent, teach, week };
+export { ASK_OVER, CATCH_ALL, DEFAULT_CATEGORIES, HABIT_CATEGORY, addMonths, asksOneOff, categoryOf, hasCategory, isMonthly, isTransfer, isTransferKind, month, overPace, paidBack, people, personOf, recurring, rolesOf, ruleFor, rupees, setAside, spendIn, spent, teach, week };

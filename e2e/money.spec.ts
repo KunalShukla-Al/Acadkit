@@ -138,6 +138,32 @@ test("UPI by hand waits for ICICI's record, and files the record itself when it'
     ]);
 });
 
+test("the tracker's week reads Money's spending from this device, and asks the server for none of it", async ({ signedIn: page }) => {
+  await seed(page, [
+    payment("rrn:111111111111", "A WINE SHOP", 42_000, "2026-09-30", { category: "Smokes & drinks" }),
+    payment("rrn:222222222222", "A WINE SHOP", 36_000, "2026-10-06", { category: "Smokes & drinks" }),
+    payment("rrn:333333333333", "ZEPTO", 43_200, "2026-10-07"),
+  ]);
+  await openMoney(page);
+  await expect(row(page, /^ZEPTO/)).toBeVisible();
+  await bar(page).getByRole("link", { name: "Today" }).click();
+
+  const asked: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("money_")) asked.push(r.url());
+  });
+  await page.getByRole("link", { name: "Tracker" }).click();
+  await page.getByRole("tab", { name: "Week" }).click();
+  const week = page.getByRole("region", { name: "Week of 5 Oct" });
+  // Mon 5 to Wed 7 Oct, against Mon 28 Sep to Wed 30 Sep.
+  await expect(week.getByRole("listitem").filter({ hasText: /^(Smokes & drinks|All spending|Spent):/ })).toHaveText([
+    "Smokes & drinks: ₹360, down ₹60",
+    "All spending: ₹792, up ₹372",
+  ]);
+  await expect(week).toContainText(/Spending from Money, as of \d{2}:\d{2}\./);
+  expect(asked).toEqual([]);
+});
+
 test("the month reads what's left a day, with rent and an autopay set aside and a one-off outside the budget", async ({ signedIn: page }) => {
   await seed(page, [
     payment("rrn:111111111111", "A LANDLORD", 800_000, "2026-09-05"),

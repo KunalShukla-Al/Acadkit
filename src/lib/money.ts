@@ -1,6 +1,6 @@
 /** How the Money page writes an entry: its name, the line under it, and the days the list groups by. */
 
-import { categoryOf, hasCategory, isMonthly, rupees, type Recurring, type Role, type Rule } from "@acadkit/core/money";
+import { categoryOf, hasCategory, HABIT_CATEGORY, isMonthly, rupees, spendIn, type Recurring, type Role, type Rule } from "@acadkit/core/money";
 import type { Kind } from "@acadkit/core/icici";
 import { addDays, formatDate } from "@acadkit/core/dates";
 import type { MoneyEntry } from "@/api/money";
@@ -133,4 +133,27 @@ export function byDay<E extends Pick<MoneyEntry, "date">>(entries: E[]): { date:
   const days = new Map<string, E[]>();
   for (const e of entries) days.set(e.date, [...(days.get(e.date) ?? []), e]);
   return [...days].sort(([a], [b]) => b.localeCompare(a)).map(([date, list]) => ({ date, entries: list }));
+}
+
+export interface TrackerSpend {
+  /** All spending, and Smokes & drinks', less what came back. */
+  all: number;
+  habit: number;
+  /** The same for the days before, while Money has them. */
+  before: { all: number; habit: number } | null;
+}
+
+/**
+ * A tracker week's spending from Money, or null for a week before Money's first entry. This week
+ * runs to today and compares with the same days last week, as the tracker's counts do.
+ */
+export function trackerSpend(entries: MoneyEntry[], rules: Rule[], roles: Map<string, Role>, start: string, today: string): TrackerSpend | null {
+  const first = entries.reduce<string | null>((min, e) => (min === null || e.date < min ? e.date : min), null);
+  const end = addDays(start, 6) < today ? addDays(start, 6) : today;
+  if (first === null || first > end) return null;
+  const read = (from: string, to: string) => {
+    const s = spendIn(entries, rules, roles, from, to);
+    return { all: s.total, habit: s.byCategory.get(HABIT_CATEGORY) ?? 0 };
+  };
+  return { ...read(start, end), before: first <= addDays(end, -7) ? read(addDays(start, -7), addDays(end, -7)) : null };
 }

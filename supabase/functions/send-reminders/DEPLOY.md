@@ -81,8 +81,8 @@ supabase functions deploy send-reminders --no-verify-jwt
 `scripts/gen-edge-calendar.test.ts` fails the build if the generated copy drifts.
 
 Money's pushes read the same rules as the page from `money-core.generated.js`, a bundle of
-`packages/core/src/money.ts` (and `party.ts`) that `scripts/gen-edge-money.mjs` writes. Its
-`.d.ts` gives it the source's types. After editing either file, run
+`packages/core/src/money.ts` and what it imports, which `scripts/gen-edge-money.mjs` writes. Its
+`.d.ts` gives it the source's types. After editing any of them, run
 
 ```bash
 node scripts/gen-edge-money.mjs

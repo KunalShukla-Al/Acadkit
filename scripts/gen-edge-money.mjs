@@ -1,7 +1,7 @@
 /**
- * Bundles packages/core/src/money.ts and the name helpers it uses (party.ts) into the push
- * function's copy: functions deploy only what sits under supabase/functions. A test checks the
- * copy is current.
+ * Bundles packages/core/src/money.ts, with the little it imports (party.ts, dates.ts), into the
+ * push function's copy: functions deploy only what sits under supabase/functions. A test checks
+ * the copy is current.
  */
 import { writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
