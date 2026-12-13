@@ -65,6 +65,8 @@ existing data or installs, a minor version for new features, a patch version for
   added. A UPI payment paid by hand waits for ICICI's record, which takes its place and keeps its
   category and note; logging one whose record is already in files that record instead. A push on
   Sunday morning asks for the week's statement.
+- Money's pushes: one when today's spend passes what "a day" allowed this morning, once a day,
+  and on Sunday at 20:00 the week's spend against the week before, with where most of it went.
 - A tracker, opened from beside Today's greeting, for cutting down habits: one entry a day (Habit,
   urges not acted on, cigarettes, soft drinks, study and walk/exercise minutes, sleep time,
   trigger, note) with +1 / −1 buttons that keep the time of each tap. Weekly totals sit against

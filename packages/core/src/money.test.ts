@@ -8,6 +8,7 @@ import {
   isMonthly,
   isTransfer,
   month,
+  overPace,
   paidBack,
   people,
   recurring,
@@ -17,6 +18,7 @@ import {
   setAside,
   spent,
   teach,
+  week,
   type MoneyRow,
 } from "./money.ts";
 
@@ -282,6 +284,67 @@ describe("month", () => {
   it("gives no left or a day without a budget, and counts the last day as one", () => {
     expect(month({ entries, upcoming, rules, budget: null, today: "2026-10-07" })).toMatchObject({ left: null, perDay: null });
     expect(month({ entries: [], upcoming: [], rules: [], budget: 100_000, today: "2026-10-31" })).toMatchObject({ daysLeft: 1, perDay: 100_000 });
+  });
+});
+
+describe("overPace", () => {
+  // The month above, this morning: ₹6,801 left over 25 days is ₹272 a day.
+  const before = [
+    row("A LANDLORD", 800_000, "2026-09-05"),
+    row("AN APP", 19_900, "2026-09-20", { kind: "autopay" }),
+    row("A SHOP", 1_800_000, "2026-10-03", { one_off: true }),
+  ];
+  const rules = [{ party_key: "A LANDLORD", category: null, monthly: true }];
+  const upcoming = [{ due: "2026-10-20", amount_paise: 19_900, party: "AN APP" }];
+  const today = "2026-10-07";
+  const pace = (entries: MoneyRow[], budget: number | null = 1_500_000) => overPace({ entries: [...before, ...entries], upcoming, rules, budget, today });
+
+  it("passes this morning's a day once today's spend is over it", () => {
+    expect(pace([row("ZEPTO", 20_000, today)])).toBeNull();
+    expect(pace([row("ZEPTO", 20_000, today), row("A CAFE", 12_000, today)])).toEqual({ spent: 32_000, allowed: 27_200 });
+  });
+
+  it("leaves out monthly payments, EMIs, charges and one-offs, and takes off today's refunds", () => {
+    expect(
+      pace([
+        row("A LANDLORD", 800_000, today),
+        row("A LENDER", 900_000, today, { kind: "emi" }),
+        row("A BANK", 50_000, today, { kind: "charge" }),
+        row("A JEWELLER", 100_000, today, { one_off: true }),
+      ])
+    ).toBeNull();
+    expect(pace([row("ZEPTO", 32_000, today), row("ZEPTO", 10_000, today, { direction: "in", kind: "refund" })])).toBeNull();
+  });
+
+  it("says nothing without a budget", () => {
+    expect(pace([row("ZEPTO", 900_000, today)], null)).toBeNull();
+  });
+});
+
+describe("week", () => {
+  const today = "2026-10-11";
+  const entries = [
+    row("A SHOP", 100_000, "2026-10-04"),
+    row("A SHOP", 999_000, "2026-09-27"),
+    row("A FRIEND", 500_000, "2026-10-06", { kind: "transfer" }),
+    row("ZEPTO", 43_200, "2026-10-07"),
+    row("A CAFE", 12_000, "2026-10-07"),
+    row("ZOMATO", 30_000, "2026-10-10"),
+    row("ZOMATO", 10_000, "2026-10-11", { direction: "in", kind: "refund" }),
+  ];
+
+  it("totals the 7 days to today against the 7 before, transfers apart and refunds off", () => {
+    expect(week(entries, [], today)).toEqual({ spent: 75_200, before: 100_000, top: { category: "Groceries", paise: 43_200 } });
+  });
+
+  it("takes what came back off its category, a paid-back payment off the payment's", () => {
+    const dinner = row("A RESTAURANT", 90_000, "2026-10-09", { category: "Food out" });
+    const back = row("A FRIEND", 45_000, "2026-10-10", { direction: "in", settles: dinner.id });
+    expect(week([...entries, dinner, back], [], today).top).toEqual({ category: "Food out", paise: 65_000 });
+  });
+
+  it("has no top category in a week with nothing spent", () => {
+    expect(week([], [], today)).toEqual({ spent: 0, before: 0, top: null });
   });
 });
 

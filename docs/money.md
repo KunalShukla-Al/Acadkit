@@ -176,7 +176,9 @@ TRAI broadcast, as an `attributedBody` blob.
 - **People** is each person's balance since install: paid to them, less received from them.
 - **Over pace** is today's spend, without monthly payments, EMIs, charges and one-offs, passing
   what "a day" allowed this morning. The nudge goes out once that day, when a payment crosses it.
-- **Sunday summary**, at 20:00: the week's spend, against the week before, and the biggest category.
+  `send-reminders` checks every 10 minutes while a budget is set.
+- **Sunday summary**, at 20:00: the week's spend (the 7 days to Sunday, less refunds), against the
+  week before, and the biggest category.
 - **Subscriptions** are the standing instructions, mandates and payments marked monthly, each with
   its monthly cost and next due date.
 

@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { dispatchConfig, dispatchDeliver, needsDueCount, shouldDispatch } from "./dispatch.ts";
 import { jobsFor, notYetSent, parseMode } from "./jobq.ts";
-import { statementReminder, unreadMessages } from "./money.ts";
+import { LEDGER_COLUMNS, ledgerSince, paceNudge, statementReminder, unreadMessages, weekSummary, type Ledger } from "./money.ts";
 import { vapidFor, vapidKeys } from "./vapid.ts";
 import {
   addDays,
@@ -304,6 +304,22 @@ Deno.serve(async (req) => {
     if (ist.getDay() === 0) {
       const { count } = await sb.from("money_entries").select("id", { count: "exact", head: true }).eq("device_id", pin);
       msgs.push(...statementReminder(pin, date, ist.getDay(), ist.getHours(), (count ?? 0) > 0));
+    }
+
+    // 10) Today's spend past its pace (with a budget), and Sunday evening's week (money.ts).
+    const sundayEvening = ist.getDay() === 0 && ist.getHours() >= 20;
+    const { data: money } = await sb.from("money_settings").select("budget_paise").eq("device_id", pin).maybeSingle();
+    const budget = money?.budget_paise ?? null;
+    if (budget !== null || sundayEvening) {
+      const [entries, rules, upcoming] = await Promise.all([
+        sb.from("money_entries").select(LEDGER_COLUMNS).eq("device_id", pin).gte("date", ledgerSince(date)),
+        sb.from("money_rules").select("party_key, category, monthly, person").eq("device_id", pin),
+        sb.from("money_upcoming").select("due, amount_paise, party").eq("device_id", pin),
+      ]);
+      if (!entries.error && !rules.error && !upcoming.error) {
+        const ledger = { entries: entries.data, rules: rules.data, upcoming: upcoming.data, budget } as Ledger;
+        msgs.push(...paceNudge(pin, date, ledger), ...weekSummary(pin, date, ist.getDay(), ist.getHours(), ledger));
+      }
     }
   }
 

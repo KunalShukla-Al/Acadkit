@@ -80,6 +80,17 @@ supabase functions deploy send-reminders --no-verify-jwt
 
 `scripts/gen-edge-calendar.test.ts` fails the build if the generated copy drifts.
 
+Money's pushes read the same rules as the page from `money-core.generated.js`, a bundle of
+`packages/core/src/money.ts` (and `party.ts`) that `scripts/gen-edge-money.mjs` writes. Its
+`.d.ts` gives it the source's types. After editing either file, run
+
+```bash
+node scripts/gen-edge-money.mjs
+```
+
+`scripts/gen-edge-money.test.ts` fails the build if the bundle drifts. A merge to `main` deploys
+the function.
+
 ## Delivering through jobq
 
 [jobq](https://github.com/KunalShukla-Al/jobq) can deliver the pushes instead of this

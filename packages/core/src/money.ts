@@ -5,7 +5,8 @@
  * `ZEPTO MAR` and `VIN*Zepto` with it.
  */
 
-import { partyKey, sameParty, type Account, type Direction, type Frequency, type Kind } from "./icici.ts";
+import type { Account, Direction, Frequency, Kind } from "./icici.ts";
+import { partyKey, sameParty } from "./party.ts";
 
 /** The bank's two accounts, and the wallet: cash logged by hand. */
 export type MoneyAccount = Account | "cash";
@@ -338,6 +339,53 @@ export function month(args: {
     .sort((a, b) => a.due.localeCompare(b.due))
     .map((u) => ({ party: u.party, paise: u.amount_paise, due: u.due, announced: true }));
   return { spent: total, oneOffs, moneyIn: sum("income") + sum("person"), transfers: sum("transfer"), aside, setAside: kept, later, left, perDay, daysLeft };
+}
+
+// ---------- pushes ----------
+
+/** Kinds that never count against a day's pace, with monthly payments and one-offs. */
+const OFF_PACE: Kind[] = ["emi", "charge"];
+
+/**
+ * Today's spend, once it passes what "a day" allowed this morning: no monthly payments, EMIs,
+ * charges or one-offs, less what came back today. Null within pace, or without a budget.
+ */
+export function overPace(args: { entries: MoneyRow[]; upcoming: Announced[]; rules: Rule[]; budget: number | null; today: string }): { spent: number; allowed: number } | null {
+  const { entries, upcoming, rules, budget, today } = args;
+  const allowed = month({ entries: entries.filter((e) => e.date < today), upcoming, rules, budget, today }).perDay;
+  if (allowed === null) return null;
+  const counted = entries.filter((e) => e.date === today && !e.one_off && !isMonthly(e, rules) && !OFF_PACE.includes(e.kind));
+  const total = spent(counted, rolesOf(entries, rules));
+  return total > allowed ? { spent: total, allowed } : null;
+}
+
+export interface Week {
+  /** The 7 days to today, less what came back. */
+  spent: number;
+  /** The 7 days before those. */
+  before: number;
+  /** The category spent on most this week, less what came back to it. */
+  top: { category: string; paise: number } | null;
+}
+
+/** The week to today against the week before, and where most of it went. */
+export function week(entries: MoneyRow[], rules: Rule[], today: string): Week {
+  const roles = rolesOf(entries, rules);
+  const day = (n: number) => ymd(new Date(Date.parse(today) + n * 86_400_000));
+  const between = (from: string, to: string) => entries.filter((e) => e.date >= from && e.date <= to);
+  const these = between(day(-6), today);
+  const byCategory = new Map<string, number>();
+  for (const e of these) {
+    const role = roles.get(e.id);
+    const sign = role === "spend" ? 1 : role === "refund" || role === "settles" ? -1 : 0;
+    if (!sign) continue;
+    // A paid-back payment comes off the category of the payment it pays back.
+    const filed = role === "settles" ? (entries.find((p) => p.id === e.settles) ?? e) : e;
+    const category = categoryOf(filed, rules);
+    byCategory.set(category, (byCategory.get(category) ?? 0) + sign * e.amount_paise);
+  }
+  const [top] = [...byCategory].filter(([, paise]) => paise > 0).sort((a, b) => b[1] - a[1]);
+  return { spent: spent(these, roles), before: spent(between(day(-13), day(-7)), roles), top: top ? { category: top[0], paise: top[1] } : null };
 }
 
 /** Over this, a spend asks once whether it's a one-off. */

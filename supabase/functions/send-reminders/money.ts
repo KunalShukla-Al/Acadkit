@@ -1,10 +1,32 @@
 /**
- * Money's pushes. Texts and emails from ICICI that Money couldn't read: the Mac keeps them and
- * writes only when each arrived, to <pin>/money-unread.json (scripts/money.mjs); one push each,
- * within a day of arriving, saying when and never what. And on Sunday morning, a reminder to save
- * the week's statement, which fills in what texts and emails missed. No Deno or npm imports, so
- * Vitest can load it.
+ * Money's pushes (docs/money.md):
+ * - a text or email from ICICI that Money couldn't read. The Mac keeps it and writes only when it
+ *   arrived, to <pin>/money-unread.json (scripts/money.mjs): one push each, within a day of
+ *   arriving, saying when and never what;
+ * - Sunday morning, a reminder to save the week's statement;
+ * - today's spend passing its pace, once that day;
+ * - Sunday evening, the week against the week before.
+ * The numbers come from core Money's bundled copy. No Deno or npm imports, so Vitest can load it.
  */
+
+import { addMonths, overPace, rupees, week, type Announced, type MoneyRow, type Rule } from "./money-core.generated.js";
+
+/** The entry columns the numbers read. */
+export const LEDGER_COLUMNS = "id, key, account, direction, kind, date, amount_paise, party, category, monthly, one_off, reverses, settles";
+
+/** The 1st of last month: far enough back for last month's payments and the week before. */
+export const ledgerSince = (date: string) => addMonths(`${date.slice(0, 7)}-01`, -1);
+
+/** What the pace and the week read: entries from ledgerSince, and what they need. */
+export interface Ledger {
+  entries: MoneyRow[];
+  rules: Rule[];
+  upcoming: Announced[];
+  budget: number | null;
+}
+
+/** To the rupee: a push has no room for paise. */
+const whole = (paise: number) => rupees(Math.round(Math.max(paise, 0) / 100) * 100);
 
 export interface UnreadFile {
   version?: number;
@@ -42,6 +64,44 @@ export function statementReminder(pin: string, date: string, weekday: number, ho
       ref: `money_statement|${date}`,
       title: "This week's statement",
       body: "Download it in iMobile and save it to Downloads on the Mac. Money adds what texts and emails missed.",
+      url: "/money",
+    },
+  ];
+}
+
+/** Once a day, when today's spend passes what "a day" allowed this morning. */
+export function paceNudge(pin: string, date: string, ledger: Ledger) {
+  const over = overPace({ ...ledger, today: date });
+  if (!over) return [];
+  return [
+    {
+      device_id: pin,
+      kind: "money_pace",
+      ref: `money_pace|${date}`,
+      title: "Over today's pace",
+      body: over.allowed
+        ? `${whole(over.spent)} spent today, against ${whole(over.allowed)} a day.`
+        : `${whole(over.spent)} spent today, with nothing left this month.`,
+      url: "/money",
+    },
+  ];
+}
+
+/** Sunday from 20:00 IST, once: the week against the week before, and where most of it went. */
+export function weekSummary(pin: string, date: string, weekday: number, hour: number, ledger: Ledger) {
+  if (weekday !== 0 || hour < 20) return [];
+  const w = week(ledger.entries, ledger.rules, date);
+  if (w.spent <= 0 && w.before <= 0) return [];
+  const diff = Math.round(w.spent / 100) - Math.round(w.before / 100);
+  const against =
+    w.before <= 0 ? "nothing the week before" : diff === 0 ? "the same as last week" : `${whole(Math.abs(diff) * 100)} ${diff > 0 ? "more" : "less"} than last week`;
+  return [
+    {
+      device_id: pin,
+      kind: "money_week",
+      ref: `money_week|${date}`,
+      title: "This week",
+      body: `${whole(w.spent)} spent, ${against}.${w.top ? ` Most on ${w.top.category}: ${whole(w.top.paise)}.` : ""}`,
       url: "/money",
     },
   ];

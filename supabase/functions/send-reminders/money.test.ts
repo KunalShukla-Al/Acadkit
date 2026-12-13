@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { statementReminder, unreadMessages } from "./money.ts";
+import { notYetSent } from "./jobq.ts";
+import type { MoneyRow } from "./money-core.generated.js";
+import { paceNudge, statementReminder, unreadMessages, weekSummary, type Ledger } from "./money.ts";
 
 const NOW = Date.parse("2026-12-13T20:00:00+05:30");
 
@@ -47,5 +49,86 @@ describe("statementReminder", () => {
     expect(statementReminder("1234", "2026-12-20", 0, 8, true)).toEqual([]);
     expect(statementReminder("1234", "2026-12-20", 0, 12, true)).toEqual([]);
     expect(statementReminder("1234", "2026-12-20", 0, 9, false)).toEqual([]);
+  });
+});
+
+let made = 0;
+const row = (party: string, amount_paise: number, date: string, extra: Partial<MoneyRow> = {}): MoneyRow => {
+  made += 1;
+  return {
+    id: `e${made}`,
+    key: `rrn:${made}`,
+    account: "savings",
+    direction: "out",
+    kind: "upi",
+    date,
+    amount_paise,
+    party,
+    category: null,
+    monthly: null,
+    one_off: null,
+    reverses: null,
+    settles: null,
+    ...extra,
+  };
+};
+
+describe("paceNudge", () => {
+  // ₹9,300 a month and nothing spent before today: ₹300 a day for the 31 days of October.
+  const ledger = (entries: MoneyRow[], budget: number | null = 930_000): Ledger => ({ entries, rules: [], upcoming: [], budget });
+
+  it("goes once today's spend passes this morning's a day, under one ref for the day", () => {
+    expect(paceNudge("1234", "2026-10-01", ledger([row("ZEPTO", 25_000, "2026-10-01")]))).toEqual([]);
+    expect(paceNudge("1234", "2026-10-01", ledger([row("ZEPTO", 25_000, "2026-10-01"), row("A CAFE", 12_050, "2026-10-01")]))).toEqual([
+      {
+        device_id: "1234",
+        kind: "money_pace",
+        ref: "money_pace|2026-10-01",
+        title: "Over today's pace",
+        body: "₹371 spent today, against ₹300 a day.",
+        url: "/money",
+      },
+    ]);
+  });
+
+  it("sends none for a second payment that day, once the first nudge went", () => {
+    const today = [row("ZEPTO", 25_000, "2026-10-01"), row("A CAFE", 12_050, "2026-10-01")];
+    const sent = paceNudge("1234", "2026-10-01", ledger(today));
+    const later = paceNudge("1234", "2026-10-01", ledger([...today, row("A SHOP", 40_000, "2026-10-01")]));
+    expect(notYetSent(later, sent)).toEqual([]);
+    expect(notYetSent(paceNudge("1234", "2026-10-02", ledger([row("ZEPTO", 32_000, "2026-10-02")])), sent)).toHaveLength(1);
+  });
+
+  it("says when nothing is left, and nothing without a budget", () => {
+    const spree = [row("A SHOP", 930_000, "2026-09-30"), row("A SHOP", 931_000, "2026-10-01"), row("ZEPTO", 5_000, "2026-10-02")];
+    expect(paceNudge("1234", "2026-10-02", ledger(spree))[0].body).toBe("₹50 spent today, with nothing left this month.");
+    expect(paceNudge("1234", "2026-10-02", ledger(spree, null))).toEqual([]);
+  });
+});
+
+describe("weekSummary", () => {
+  const entries = [row("A SHOP", 100_000, "2026-10-04"), row("ZEPTO", 43_200, "2026-10-07"), row("ZOMATO", 30_000, "2026-10-10")];
+  const ledger: Ledger = { entries, rules: [], upcoming: [], budget: null };
+
+  it("sends the week against the last on Sunday evening, with the biggest category", () => {
+    expect(weekSummary("1234", "2026-10-11", 0, 20, ledger)).toEqual([
+      {
+        device_id: "1234",
+        kind: "money_week",
+        ref: "money_week|2026-10-11",
+        title: "This week",
+        body: "₹732 spent, ₹268 less than last week. Most on Groceries: ₹432.",
+        url: "/money",
+      },
+    ]);
+  });
+
+  it("reads a first week, and says nothing for two empty ones or before Sunday 20:00", () => {
+    expect(weekSummary("1234", "2026-10-11", 0, 21, { ...ledger, entries: entries.slice(1) })[0].body).toBe(
+      "₹732 spent, nothing the week before. Most on Groceries: ₹432."
+    );
+    expect(weekSummary("1234", "2026-10-25", 0, 20, ledger)).toEqual([]);
+    expect(weekSummary("1234", "2026-10-11", 0, 19, ledger)).toEqual([]);
+    expect(weekSummary("1234", "2026-10-10", 6, 20, ledger)).toEqual([]);
   });
 });
