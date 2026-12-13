@@ -19,7 +19,7 @@ import { checkNotices, checkProjects } from "./lib/weekly.mjs";
 import { checkRunup, splitRunup } from "./lib/runup.mjs";
 import { checkDesk, mergeDesks, splitDesk } from "./lib/desk.mjs";
 import { buildMoveMap, follower } from "./lib/moved.mjs";
-import { STORAGE_LIMIT, UPLOAD_CAP, bucketUse, fitUploads } from "./lib/storage.mjs";
+import { STORAGE_LIMIT, UPLOAD_CAP, bucketUse, fitUploads, storedSize } from "./lib/storage.mjs";
 import { findGs, shrinkPdfs } from "./lib/shrink.mjs";
 import { derivedCode, derivedFingerprint, lastDerived, recordDerived } from "./lib/derived.mjs";
 import { searchMany } from "./study-index/search.mjs";
@@ -224,8 +224,11 @@ for (const x of extras) {
     console.error(`Not mirroring ${x.dir}: ${err.code === "ENOENT" ? "no such folder" : err.message}.`);
   }
 }
-// The past-paper export's reading of the papers, where a folder has one (scripts/lib/paperbank.mjs).
+// The past papers as the export and the checked dataset read them, where a folder has them (scripts/lib/paperbank.mjs).
 const paperbank = await readPaperbank(roots);
+// Past-paper topics mine each paper's own questions (scripts/lib/paperbank.mjs) rather than its
+// split raw text, unless STUDY_PAPERBANK_QUESTIONS=0.
+const paperbankQuestions = process.env.STUDY_PAPERBANK_QUESTIONS !== "0";
 for (const { root, prefix, rels } of roots) {
   const subjects = subjectIndex(topsOf(rels), courseTitles);
   for (const rel of rels) {
@@ -467,14 +470,17 @@ if (failed) {
   process.exit(1);
 }
 
+const sent = new Set(toUpload.map((f) => f.key));
 const manifest = {
   version: 1,
   root: path.basename(dir),
   syncedAt: Date.now(),
-  // `size` is what the app downloads: a shrunk PDF's, not the original's.
-  files: files.map(({ path: p, size, uploadSize, mtime, key, subject_code, unit, kind, preview }) => {
+  // `size` is what the app downloads: the bytes under the key, a shrunk PDF's, not the original's.
+  files: files.map((f) => {
+    const { path: p, mtime, key, subject_code, unit, kind, preview } = f;
     const pyq = pyqNote(paperbank.files.get(p));
-    return { path: p, size: uploadSize ?? size, mtime, key, subject_code, unit, kind, ...(preview ? { preview } : {}), ...(pyq ? { pyq } : {}) };
+    const size = storedSize(f, { sent, remoteSize });
+    return { path: p, size, mtime, key, subject_code, unit, kind, ...(preview ? { preview } : {}), ...(pyq ? { pyq } : {}) };
   }),
 };
 {
@@ -726,7 +732,7 @@ const derived = derivedFingerprint({
   syllabi: syllabiRaw,
   code: await derivedCode([...builders, ...linkers, fileURLToPath(import.meta.url)]),
   switches: {
-    STUDY_PAPERBANK_QUESTIONS: process.env.STUDY_PAPERBANK_QUESTIONS === "1" ? JSON.stringify([...paperbank.questions]) : "",
+    STUDY_PAPERBANK_QUESTIONS: paperbankQuestions ? JSON.stringify([...paperbank.questions]) : "",
   },
 });
 const rebuild = reindex || indexChanged || derived !== (await lastDerived());
@@ -770,9 +776,7 @@ if (!noIndex && rebuild) {
   // Past-paper topics: which questions keep coming back, by how many
   // papers asked them. Written as <pin>/topics.json for Exam prep.
   try {
-    // Off unless STUDY_PAPERBANK_QUESTIONS=1: compared on Sem 3, the read questions placed more of
-    // them in the syllabus but moved topics around, so it waits until the end-sems are over.
-    const clean = process.env.STUDY_PAPERBANK_QUESTIONS === "1" ? paperbank.questions : null;
+    const clean = paperbankQuestions ? paperbank.questions : null;
     const topics = await mineTopics({ files, link: linkTopics, unitVectors, syllabi, clean });
     if (topics) {
       // An index and a file per subject (splitTopics).

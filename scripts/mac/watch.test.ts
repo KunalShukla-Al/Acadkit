@@ -18,6 +18,13 @@ describe("ignored", () => {
     for (const rel of [".DS_Store", "OS/.notes.pdf.icloud", "OS/~$Unit2.docx", "_src/__pycache__/x.pyc", "_scans/page.jpg"]) expect(ignored(rel)).toBe(true);
     for (const rel of ["OS/Unit_2/notes.pdf", "_src/acadkit_runup.json", "_src/_html/OS/notes.html"]) expect(ignored(rel)).toBe(false);
   });
+
+  it("in _src, sees only what reaches the app", () => {
+    const seen = ["_src/acadkit_desk.json", "_src/_html", "_src/pyq_dataset/questions.tsv", "_src/pyq_dataset/papers.tsv", "_src/OS/OS_Notes.md"];
+    const tooling = ["_src", "_src/build_pyq_dataset.py", "_src/build_pyq_dataset.py.2026-12-12.bak", "_src/pyq_dataset", "_src/pyq_dataset/notes.tsv", "_src/study_desk/sem4_desk.json", "_src/acadkit_desk.json.tmp/x"];
+    for (const rel of seen) expect(ignored(rel)).toBe(false);
+    for (const rel of tooling) expect(ignored(rel)).toBe(true);
+  });
 });
 
 describe("scheduler", () => {
