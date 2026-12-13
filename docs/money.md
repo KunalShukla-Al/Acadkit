@@ -47,11 +47,12 @@ one line tells me what I can still spend today, and the habit tracker sees what 
    binaries started by bash get Full Disk Access, so node never opens the database itself.
 4. Node takes each message's text, from `text` or from the `attributedBody` blob where macOS leaves
    `text` empty. It keeps ICICI's messages and parses each one.
-5. The parsed entries go to Supabase, keyed on the payment reference, so a repeat is a no-op. A text
-   that looks like a payment but doesn't parse stays in a file on the Mac, and the app shows only
-   how many there are.
-6. The phone picks the entries up on its next refresh. A nudge, when one is due, goes out through
-   AcadKit's existing push.
+5. The parsed entries go to Supabase, keyed on the payment reference, so a repeat is a no-op.
+6. An ICICI text that matches no known template, payment or not, stays in a file on the Mac, and my
+   phone gets one notification saying when it arrived, so I can find it in Messages. The text
+   itself never leaves the Mac; the parser learns it from that file.
+7. The phone picks the entries up on its next refresh. Notifications go out through AcadKit's
+   existing push.
 
 ## ICICI's texts
 
@@ -80,7 +81,7 @@ and are never kept.
 cash deposits on one day share the same `CAM` code.
 
 Still to see: a refund, the UPI AutoPay set-up text in full, and a credit card spend (from August
-2027). Until then, a text that looks like any of these goes to the "couldn't read" file.
+2027). When one arrives, it goes to the "couldn't read" file and I get the notification.
 
 ## Choices
 
@@ -102,7 +103,7 @@ Still to see: a refund, the UPI AutoPay set-up text in full, and a credit card s
 | `money_rules` | merchant → category, and whether it's monthly (rent) |
 | `money_settings` | the monthly budget, the categories in use |
 | `~/.config/acadkit/money/cursor.json` | the last message id read (Mac only) |
-| `~/.config/acadkit/money/unread.jsonl` | texts that looked like payments but didn't parse (Mac only) |
+| `~/.config/acadkit/money/unread.jsonl` | ICICI texts that matched no template (Mac only) |
 
 The account export, import and reset cover the Money tables like the rest of my data.
 
@@ -150,4 +151,6 @@ The account export, import and reset cover the Money tables like the rest of my 
   sends none.
 - End to end: a fixture `chat.db` and an agent run show the entry on `/money`, and recategorising
   it moves its merchant's other entries too.
-- Privacy: no uploaded row carries message text.
+- Unknown text: an ICICI text that matches nothing becomes no entry, lands in the file, and sends
+  one notification that carries no message text.
+- Privacy: no uploaded row or notification carries message text.
