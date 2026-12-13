@@ -24,7 +24,7 @@ const savedDays = (page: Page) =>
       })
   );
 
-test("a day logged in the tracker stays after a restart, adds up by week, exports, and never leaves the device", async ({ signedIn: page }) => {
+test("a day logged in the tracker stays after a restart, adds up by week, shows its patterns, exports and imports, and never leaves the device", async ({ signedIn: page }) => {
   // Everything the page sends past its own origin from here on, to check none of it carries an entry.
   const sent: string[] = [];
   page.on("request", (r) => {
@@ -36,6 +36,7 @@ test("a day logged in the tracker stays after a restart, adds up by week, export
   await page.getByRole("button", { name: "Habit, plus one" }).click();
   await page.getByRole("button", { name: "Habit, plus one" }).click();
   await page.getByRole("button", { name: "Habit, minus one" }).click();
+  await page.getByRole("button", { name: "Urge, didn't act, plus one" }).click();
   await page.getByRole("button", { name: "Cigarettes, plus one" }).click();
   await page.getByRole("textbox", { name: "Study, minutes" }).fill("90");
   await page.getByRole("textbox", { name: "Walk/exercise, minutes" }).fill("30");
@@ -48,6 +49,9 @@ test("a day logged in the tracker stays after a restart, adds up by week, export
   await expect(page).toHaveURL("/tracker/day/2026-10-05");
   await page.getByRole("button", { name: "Habit, plus one" }).click();
   await expect(page.getByText("Logged", { exact: true })).toBeVisible();
+  // Today's trigger comes back as a chip.
+  await page.getByRole("group", { name: "Earlier triggers" }).getByRole("button", { name: "bored after class" }).click();
+  await expect(page.getByLabel("Trigger")).toHaveValue("bored after class");
   await expect.poll(() => savedDays(page)).toEqual(["2026-10-05", "2026-10-07"]);
 
   await page.reload();
@@ -61,31 +65,60 @@ test("a day logged in the tracker stays after a restart, adds up by week, export
 
   await page.getByRole("tab", { name: "Week" }).click();
   const week = page.getByRole("region", { name: "Week of 5 Oct" });
-  await expect(week.getByRole("listitem")).toHaveText(["Habit: 3", "Cigarettes: 1", "Soft drinks: 0", "Study: 90 min", "Walk/exercise: 30 min"]);
+  await expect(week.getByRole("listitem")).toHaveText(["Habit: 3", "Urges, didn't act: 1", "Cigarettes: 1", "Soft drinks: 0", "Study: 90 min", "Walk/exercise: 30 min"]);
+  await expect(week).toContainText("Acted on 3 of 4 urges.");
+
+  // A weekly limit and a price, under this week.
+  await page.getByRole("button", { name: /Limits and prices/ }).click();
+  await page.getByRole("textbox", { name: "Habit, at most a week" }).fill("20");
+  await page.getByRole("textbox", { name: "Habit, at most a week" }).press("Enter");
+  await page.getByRole("textbox", { name: "A cigarette, price in rupees" }).fill("18");
+  await page.getByRole("textbox", { name: "A cigarette, price in rupees" }).press("Enter");
+  await expect(week.getByRole("listitem").first()).toHaveText("Habit: 3 of 20");
+  await expect(week.getByRole("listitem").last()).toHaveText("Spent: ₹18");
   await week.getByRole("textbox", { name: /^Weight/ }).fill("71.8");
   await week.getByRole("textbox", { name: /^Weight/ }).press("Enter");
   await expect(week.getByRole("textbox", { name: /^Weight/ })).toHaveValue("71.8");
   await expect(page.getByRole("img", { name: /Habit by week\. 5 Oct: 3 so far/ })).toBeVisible();
 
+  // Today's +1s kept the time they were tapped; the earlier day's has none.
+  await page.getByRole("tab", { name: "Patterns" }).click();
+  await expect(page.getByText("Habit each day. 2 days logged in the last year, the most in a day 2.")).toBeAttached();
+  await expect(page.getByText("Habit, most often 06:00–09:00: 2 of 2.")).toBeVisible();
+  await expect(page.getByText("1 more was typed in or logged later, so it has no time.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Triggers written most" })).toContainText("bored after class2 days");
+  await page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Urges" }).click();
+  await expect(page.getByText(/^Urges each day\. 2 days logged/)).toBeAttached();
+
   await page.getByRole("tab", { name: "History" }).click();
   const days = page.getByRole("list", { name: "Days logged" }).getByRole("listitem");
   await expect(days).toHaveCount(2);
-  await expect(days.first()).toContainText("Habit 2 · Cigarettes 1 · Soft drinks 0 · Study 90 min · Walk 30 min · slept 23:40");
+  await expect(days.first()).toContainText("Habit 2 · Urges 1 · Cigarettes 1 · Soft drinks 0 · Study 90 min · Walk 30 min · slept 23:40");
   await expect(days.first()).toContainText("bored after class");
 
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export CSV" }).click();
   const csv = await readFile((await (await download).path())!, "utf8");
   expect(csv.replace(/^\uFEFF/, "").split("\r\n")).toEqual([
-    "date,habit,cigarettes,soft_drinks,study_min,exercise_min,slept_at,trigger,note,week_start,week_weight_kg",
-    "2026-10-05,1,0,0,0,0,,,,2026-10-05,71.8",
-    "2026-10-07,2,1,0,90,30,23:40,bored after class,,2026-10-05,71.8",
+    "date,habit,urges_resisted,cigarettes,soft_drinks,study_min,exercise_min,slept_at,trigger,note,habit_times,urge_times,cigarette_times,soft_drink_times,week_start,week_weight_kg",
+    "2026-10-05,1,0,0,0,0,0,,bored after class,,,,,,2026-10-05,71.8",
+    "2026-10-07,2,1,1,0,90,30,23:40,bored after class,,07:30 07:30,07:30,07:30,,2026-10-05,71.8",
     "",
   ]);
 
+  // The same file back, with one day changed and one added.
+  const edited = csv.replace("2026-10-05,1,", "2026-10-05,4,") + "2026-10-01,6,0,0,0,0,0,,,,,,,,2026-09-28,\r\n";
+  await page.getByLabel("CSV to import").setInputFiles({ name: "tracker.csv", mimeType: "text/csv", buffer: Buffer.from(edited) });
+  await expect(page.getByRole("dialog")).toContainText("Import 3 days?");
+  await expect(page.getByRole("dialog")).toContainText("2 of them are already logged here");
+  await page.getByRole("dialog").getByRole("button", { name: "Import" }).click();
+  await expect(days).toHaveCount(3);
+  await expect(days.nth(1)).toContainText("Habit 4 ·");
+
   // Opening a day from History edits it.
-  await days.last().click();
+  await days.nth(1).click();
   await expect(page).toHaveURL("/tracker/day/2026-10-05");
+  await expect(page.getByRole("textbox", { name: "Habit" })).toHaveValue("4");
 
   expect(sent.filter((s) => /bored after class|tracker/i.test(s))).toEqual([]);
 });

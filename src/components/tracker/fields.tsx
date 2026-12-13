@@ -80,34 +80,56 @@ export function CountRow({
   );
 }
 
-/** Kilograms to one decimal, saved when the field is left: typing 72 passes through 7 on the way. */
-export function WeightField({ value, onSave, label }: { value: number | null; onSave: (kg: number | null) => void; label: string }) {
+/**
+ * A number saved when the field is left, or cleared when it's left blank.
+ * Saving as it's typed would save 7 on the way to 72.
+ */
+export function SettledField({
+  title,
+  label,
+  value,
+  onSave,
+  unit,
+  prefix,
+  decimals = false,
+}: {
+  /** What the row says: "Weight". */
+  title: string;
+  /** What a screen reader says, with its context: "Weight, week of 5 Oct, kg". */
+  label: string;
+  value: number | null;
+  onSave: (next: number | null) => void;
+  unit?: string;
+  prefix?: string;
+  decimals?: boolean;
+}) {
   const [draft, setDraft] = useState<string | null>(null);
   const shown = value === null ? "" : String(value);
   const commit = () => {
-    if (draft === null) return;
+    if (draft === null || draft === shown) return setDraft(null);
     const t = draft.trim().replace(",", ".");
-    const kg = t === "" ? null : Number(t);
-    if (kg === null || Number.isFinite(kg)) onSave(kg);
+    const n = t === "" ? null : Number(t);
+    if (n === null || Number.isFinite(n)) onSave(n);
     setDraft(null);
   };
   return (
     <label className="flex items-center gap-2">
-      <span className="flex-1 text-sm font-semibold">Weight</span>
+      <span className="flex-1 text-sm font-semibold">{title}</span>
+      {prefix && <span className="text-sm text-muted">{prefix}</span>}
       <input
         type="text"
-        inputMode="decimal"
+        inputMode={decimals ? "decimal" : "numeric"}
         autoComplete="off"
         aria-label={label}
         placeholder="–"
         value={draft ?? shown}
         onFocus={() => setDraft(shown)}
-        onChange={(e) => setDraft(e.target.value.replace(/[^\d.,]/g, "").slice(0, 5))}
+        onChange={(e) => setDraft(e.target.value.replace(decimals ? /[^\d.,]/g : /\D/g, "").slice(0, 7))}
         onBlur={commit}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         className="tabular h-10 w-20 rounded-xl border bg-surface-2/60 text-center text-base text-ink focus:bg-surface"
       />
-      <span className="w-6 text-sm text-muted">kg</span>
+      {unit && <span className="min-w-6 text-sm text-muted">{unit}</span>}
     </label>
   );
 }

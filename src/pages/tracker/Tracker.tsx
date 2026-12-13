@@ -6,17 +6,19 @@ import { Segmented } from "@/components/ui/segmented";
 import { shouldRelock } from "@/lib/trackerLock";
 import { useTracker } from "@/lib/trackerStore";
 
-type Screen = "today" | "week" | "history";
+type Screen = "today" | "week" | "patterns" | "history";
 
 const SCREENS: { value: Screen; label: string; to: string }[] = [
   { value: "today", label: "Today", to: "/tracker" },
   { value: "week", label: "Week", to: "/tracker/week" },
+  { value: "patterns", label: "Patterns", to: "/tracker/patterns" },
   { value: "history", label: "History", to: "/tracker/history" },
 ];
 
 /** A past day opens from History, so it stays lit while one is open. */
 function trackerScreen(pathname: string): Screen {
   if (pathname.startsWith("/tracker/week")) return "week";
+  if (pathname.startsWith("/tracker/patterns")) return "patterns";
   if (pathname.startsWith("/tracker/history") || pathname.startsWith("/tracker/day")) return "history";
   return "today";
 }
@@ -27,10 +29,10 @@ export interface TrackerOutlet {
 }
 
 /**
- * The tracker: Today's entry, the weekly totals and the History, under
- * one bar, all kept on this device (lib/trackerStore.ts). With the lock on
- * it opens with Face ID or Touch ID, and locks again on leaving or after 30 s
- * in the background.
+ * The tracker: Today's entry, the weekly totals, the patterns and the
+ * History, under one bar, all kept on this device (lib/trackerStore.ts).
+ * With the lock on it opens with Face ID or Touch ID, and locks again on
+ * leaving or after 30 s in the background.
  */
 export default function Tracker() {
   const { pathname } = useLocation();
@@ -67,7 +69,7 @@ export default function Tracker() {
           onChange={(v) => navigate(SCREENS.find((s) => s.value === v)!.to)}
           layoutId="tracker-screen"
           size="sm"
-          className="sm:ml-auto sm:w-80"
+          className="sm:ml-auto sm:w-[26rem]"
         />
       </div>
       <Suspense fallback={<Skeleton className="h-64 w-full" />}>

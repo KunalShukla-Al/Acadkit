@@ -16,6 +16,12 @@ export function ReviewCard({ review, onDone }: { review: Review; onDone: () => v
         Habit, week of {formatDate(review.firstWeek.start)}: {review.firstWeek.habit}. Week of {formatDate(review.lastWeek.start)}:{" "}
         {review.lastWeek.habit}.
       </p>
+      {(review.firstWeek.urges > 0 || review.lastWeek.urges > 0) && (
+        <p className="tabular text-sm">
+          Acted on urges: {review.firstWeek.habit} of {review.firstWeek.habit + review.firstWeek.urges}, then {review.lastWeek.habit} of{" "}
+          {review.lastWeek.habit + review.lastWeek.urges}.
+        </p>
+      )}
       <ul className="list-disc space-y-1 pl-5 text-sm">
         <li>Has Habit dropped clearly?</li>
         <li>Am I feeling more in control?</li>

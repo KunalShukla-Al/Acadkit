@@ -5,14 +5,17 @@ import { ReviewCard } from "@/components/tracker/review-card";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { useDialog } from "@/hooks/useDialog";
-import { bump, COUNTS, emptyDay, LIMITS, removeDay, reviewDue, saveDay, type DayEntry, type TrackerData } from "@/lib/tracker";
+import { BOUNDS, bump, clockTime, COUNTS, emptyDay, PATTERN_DAYS, removeDay, reviewDue, saveDay, triggers, type DayEntry, type TrackerData } from "@/lib/tracker";
 import { trackerStore, useTracker } from "@/lib/trackerStore";
-import { formatDate, todayISO } from "@acadkit/core/dates";
+import { addDays, formatDate, todayISO } from "@acadkit/core/dates";
 
 const MINUTES = [
   { key: "studyMin", label: "Study" },
   { key: "exerciseMin", label: "Walk/exercise" },
 ] as const;
+
+/** Trigger chips offered under the field. */
+const CHIPS = 6;
 
 /** Saves `change`, saying so if this device refuses to keep it. */
 function save(change: (data: TrackerData) => TrackerData) {
@@ -23,7 +26,8 @@ function save(change: (data: TrackerData) => TrackerData) {
 
 /**
  * One day's entry: today's at /tracker, any earlier day's at
- * /tracker/day/<date>. Every change is saved as it's made.
+ * /tracker/day/<date>. Every change is saved as it's made, and a +1 on
+ * today keeps the time it was tapped.
  */
 export default function TrackerDay() {
   const { date: param } = useParams();
@@ -38,6 +42,9 @@ export default function TrackerDay() {
   const entry = logged ?? emptyDay(date);
   const review = date === today ? reviewDue(data, today) : null;
   const set = (patch: Partial<DayEntry>) => save((d) => saveDay(d, { ...patch, date }));
+  const chips = triggers(data, addDays(today, 1 - PATTERN_DAYS), today)
+    .filter((t) => t.text.toLowerCase() !== entry.trigger.trim().toLowerCase())
+    .slice(0, CHIPS);
 
   return (
     <div className="space-y-4">
@@ -64,8 +71,8 @@ export default function TrackerDay() {
             key={key}
             label={label}
             value={entry[key]}
-            max={LIMITS.count}
-            onStep={(by) => save((d) => bump(d, date, key, by))}
+            max={BOUNDS.count}
+            onStep={(by) => save((d) => bump(d, date, key, by, date === today ? clockTime() : undefined))}
             onSet={(n) => set({ [key]: n })}
           />
         ))}
@@ -75,25 +82,41 @@ export default function TrackerDay() {
         {MINUTES.map(({ key, label }) => (
           <div key={key} className="flex items-center gap-2">
             <span className="flex-1 text-sm font-semibold">{label}</span>
-            <NumberField label={`${label}, minutes`} value={entry[key]} max={LIMITS.minutes} onChange={(n) => set({ [key]: n })} className="w-20" />
+            <NumberField label={`${label}, minutes`} value={entry[key]} max={BOUNDS.minutes} onChange={(n) => set({ [key]: n })} className="w-20" />
             <span className="w-8 text-sm text-muted">min</span>
           </div>
         ))}
         <Field label="Slept at">
           <Input type="time" value={entry.sleptAt} onChange={(e) => set({ sleptAt: e.target.value })} />
         </Field>
-        <Field label="Trigger">
-          <Input
-            type="text"
-            autoComplete="off"
-            maxLength={LIMITS.trigger}
-            placeholder="e.g. bored after class"
-            value={entry.trigger}
-            onChange={(e) => set({ trigger: e.target.value })}
-          />
-        </Field>
+        <div className="space-y-2">
+          <Field label="Trigger">
+            <Input
+              type="text"
+              autoComplete="off"
+              maxLength={BOUNDS.trigger}
+              placeholder="e.g. bored after class"
+              value={entry.trigger}
+              onChange={(e) => set({ trigger: e.target.value })}
+            />
+          </Field>
+          {chips.length > 0 && (
+            <div role="group" aria-label="Earlier triggers" className="flex flex-wrap gap-1.5">
+              {chips.map((t) => (
+                <button
+                  key={t.text}
+                  type="button"
+                  onClick={() => set({ trigger: t.text })}
+                  className="rounded-full bg-surface-2/70 px-3 py-1 text-xs font-medium text-ink transition-colors hover:bg-surface-2"
+                >
+                  {t.text}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <Field label="Note">
-          <Input type="text" autoComplete="off" maxLength={LIMITS.note} value={entry.note} onChange={(e) => set({ note: e.target.value })} />
+          <Input type="text" autoComplete="off" maxLength={BOUNDS.note} value={entry.note} onChange={(e) => set({ note: e.target.value })} />
         </Field>
       </div>
 

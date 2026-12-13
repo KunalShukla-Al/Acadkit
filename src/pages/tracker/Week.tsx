@@ -1,17 +1,32 @@
 import { toast } from "sonner";
-import { WeightField } from "@/components/tracker/fields";
+import { SettledField } from "@/components/tracker/fields";
 import { HabitChart } from "@/components/tracker/habit-chart";
-import { change, saveWeight, totalLine, weeks, type Totals, type WeekSummary } from "@/lib/tracker";
+import { Disclosure } from "@/components/ui/disclosure";
+import {
+  change,
+  control,
+  LIMITED,
+  METRICS,
+  PRICED,
+  saveLimit,
+  savePrice,
+  saveWeight,
+  spent,
+  totalLine,
+  weekOf,
+  weeks,
+  type LimitKey,
+  type TrackerData,
+  type WeekSummary,
+} from "@/lib/tracker";
 import { trackerStore, useTracker } from "@/lib/trackerStore";
 import { addDays, formatDate, parseISODate, todayISO } from "@acadkit/core/dates";
 
-const LINES: { key: keyof Totals; label: string; unit?: string }[] = [
-  { key: "habit", label: "Habit" },
-  { key: "cigarettes", label: "Cigarettes" },
-  { key: "softDrinks", label: "Soft drinks" },
-  { key: "studyMin", label: "Study", unit: " min" },
-  { key: "exerciseMin", label: "Walk/exercise", unit: " min" },
-];
+function save(change: (data: TrackerData) => TrackerData) {
+  trackerStore()
+    .update(change)
+    .catch(() => toast.error("Couldn't save on this device"));
+}
 
 /** "7–13 Dec", or "28 Dec–3 Jan" across a month. */
 function weekRange(start: string): string {
@@ -20,7 +35,12 @@ function weekRange(start: string): string {
   return `${sameMonth ? parseISODate(start).getDate() : formatDate(start)}–${formatDate(end)}`;
 }
 
-function WeekCard({ week }: { week: WeekSummary }) {
+const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+
+function WeekCard({ week, prices }: { week: WeekSummary; prices: TrackerData["prices"] }) {
+  const money = spent(week.totals, prices);
+  const moneyBefore = week.before ? spent(week.before, prices) : null;
+  const acted = control(week.totals);
   return (
     <section aria-label={`Week of ${formatDate(week.start)}`} className="card p-4">
       <h2 className="text-base font-bold">{week.current ? "This week" : weekRange(week.start)}</h2>
@@ -32,19 +52,27 @@ function WeekCard({ week }: { week: WeekSummary }) {
             : "Nothing logged the week before."}
       </p>
       <ul className="tabular mt-3 space-y-1.5 text-sm">
-        {LINES.map(({ key, label, unit }) => (
-          <li key={key}>{totalLine(label, week.totals[key], week.before ? week.before[key] : null, unit)}</li>
+        {METRICS.map(({ key, label, unit }) => (
+          <li key={key}>
+            {totalLine(key === "urges" ? "Urges, didn't act" : label, week.totals[key], week.before ? week.before[key] : null, unit, week.limits[key as LimitKey])}
+          </li>
         ))}
+        {money !== null && (
+          <li>
+            Spent: {rupees(money)}
+            {moneyBefore !== null && `, ${change(money, moneyBefore, "", "₹")}`}
+          </li>
+        )}
       </ul>
+      {acted && <p className="tabular mt-2 text-sm text-muted">{acted}.</p>}
       <div className="mt-3 border-t pt-3">
-        <WeightField
+        <SettledField
+          title="Weight"
           label={`Weight, week of ${formatDate(week.start)}, kg`}
+          unit="kg"
+          decimals
           value={week.weight}
-          onSave={(kg) =>
-            void trackerStore()
-              .update((d) => saveWeight(d, week.start, kg))
-              .catch(() => toast.error("Couldn't save on this device"))
-          }
+          onSave={(kg) => save((d) => saveWeight(d, week.start, kg))}
         />
         {week.weight !== null && week.weightBefore !== null && (
           <p className="tabular mt-1 text-right text-xs text-muted">{change(week.weight, week.weightBefore, " kg")} from the week before</p>
@@ -54,15 +82,58 @@ function WeekCard({ week }: { week: WeekSummary }) {
   );
 }
 
-/** Weekly totals, newest first, with Habit's on a chart above them. */
+/** The weekly limits from this week on, and the prices the money line counts with; folded away once set. */
+function LimitsCard({ data, thisWeek, limits }: { data: TrackerData; thisWeek: string; limits: WeekSummary["limits"] }) {
+  const set = [
+    ...LIMITED.flatMap(({ key, label }) => (limits[key] === undefined ? [] : [`${label} ${limits[key]} a week`])),
+    ...PRICED.flatMap(({ key, label }) => (data.prices[key] ? [`₹${data.prices[key]} ${label.toLowerCase()}`] : [])),
+  ];
+  return (
+    <div className="card overflow-hidden">
+      <Disclosure title="Limits and prices" detail={set.length ? set.join(" · ") : "None set"}>
+        <div className="space-y-3 px-4 pb-4">
+          <p className="text-xs text-muted">A limit holds from this week until you change it. Leave a field blank for none.</p>
+          {LIMITED.map(({ key, label }) => (
+            <SettledField
+              key={key}
+              title={label}
+              label={`${label}, at most a week`}
+              unit="a week"
+              value={limits[key] ?? null}
+              onSave={(n) => save((d) => saveLimit(d, thisWeek, key, n))}
+            />
+          ))}
+          <div className="space-y-3 border-t pt-3">
+            {PRICED.map(({ key, label }) => (
+              <SettledField
+                key={key}
+                title={label}
+                label={`${label}, price in rupees`}
+                prefix="₹"
+                decimals
+                value={data.prices[key] ?? null}
+                onSave={(n) => save((d) => savePrice(d, key, n))}
+              />
+            ))}
+          </div>
+        </div>
+      </Disclosure>
+    </div>
+  );
+}
+
+/** Weekly totals, newest first, with Habit's on a chart above them; the limits sit under this week. */
 export default function TrackerWeek() {
   const { data } = useTracker();
-  const list = weeks(data, todayISO());
+  const today = todayISO();
+  const [current, ...earlier] = weeks(data, today);
   return (
     <div className="space-y-4">
-      <HabitChart weeks={list} />
-      {list.map((w) => (
-        <WeekCard key={w.start} week={w} />
+      <HabitChart weeks={[current, ...earlier]} />
+      <WeekCard week={current} prices={data.prices} />
+      <LimitsCard data={data} thisWeek={weekOf(today)} limits={current.limits} />
+      {earlier.map((w) => (
+        <WeekCard key={w.start} week={w} prices={data.prices} />
       ))}
     </div>
   );
