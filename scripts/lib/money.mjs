@@ -3,7 +3,8 @@
  * docs/money.md). ICICI reports one payment up to three times: a text, an email, a statement row.
  * Each copy carries the same key, and a key already stored is skipped, so the first copy stays.
  */
-import { entryKey, partyKey } from "../../packages/core/src/icici.ts";
+import { entryKey, parseText, partyKey } from "../../packages/core/src/icici.ts";
+import { appleTime, messageText } from "./messages.mjs";
 
 /** The day in India for an ISO moment. */
 const indianDay = (at) => new Date(at).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
@@ -147,3 +148,28 @@ export async function uploadEvents({ supabase, pin, items, source }) {
   }
   return { added, waiting };
 }
+
+/**
+ * New rows from Messages (scripts/mac/money-texts.sh) as upload items, the texts no template
+ * matches, and the newest row read. A row without text is one I can't read either.
+ */
+export function readTexts(rows) {
+  const items = [];
+  const unknown = [];
+  let last = 0;
+  for (const row of rows) {
+    last = Math.max(last, Number(row.id));
+    const at = appleTime(row.date);
+    const text = messageText(row);
+    const event = text ? parseText(text) : null;
+    if (event) items.push({ event, at });
+    else unknown.push({ at, text });
+  }
+  return { items, unknown, last };
+}
+
+/** Confirmations wait two days for their debit: past that, the statement fills in what's missing. */
+export const keepWaiting = (waiting, now = Date.now()) => waiting.filter((w) => now - Date.parse(w.at) < 2 * 86_400_000);
+
+/** The arrival times the phone hears about (`<pin>/money-unread.json`): the latest 20, never the text. */
+export const unreadTimes = (lines) => lines.map((l) => l.at).slice(-20);

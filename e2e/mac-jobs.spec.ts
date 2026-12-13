@@ -12,13 +12,18 @@ test("Study ends on how the Mac's jobs went, and opens when each last ran", asyn
   await seed(page, {
     sync: { at: NOW - 4 * MIN, ok: true, note: "412 files" },
     night: { at: NOW - 5 * 60 * MIN, ok: true, note: "12 files indexed, 96 MB saved by shrinking." },
+    money: { at: NOW - 2 * MIN, ok: true, note: "2 payments added" },
   });
   await page.goto("/study");
   const line = page.getByRole("button", { name: /^Your Mac is keeping up\s*synced \d+ min ago$/ });
   await expect(line).toBeVisible();
   await line.click();
   const sheet = page.getByRole("dialog", { name: "Your Mac" });
-  await expect(sheet.getByRole("listitem")).toHaveText([/^Study folder sync412 files\d+ min ago$/, /^Night shift12 files indexed, 96 MB saved by shrinking\.5 h ago$/]);
+  await expect(sheet.getByRole("listitem")).toHaveText([
+    /^Study folder sync412 files\d+ min ago$/,
+    /^Night shift12 files indexed, 96 MB saved by shrinking\.5 h ago$/,
+    /^ICICI texts2 payments added\d+ min ago$/,
+  ]);
 });
 
 test("a sync that left files out says so, and the sheet names them with why", async ({ signedIn: page }) => {

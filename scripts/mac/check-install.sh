@@ -33,7 +33,7 @@ for template in "$REPO"/scripts/mac/com.acadkit.*.plist; do
 
   # Against what's installed, which may come from another checkout of the repo.
   installed="$HOME/Library/LaunchAgents/$name"
-  from="$(grep -oE "$HOME/[A-Za-z0-9._-]+" "$installed" 2>/dev/null | sed 's/\.$//' | grep -v "/Library$" | sort | uniq -c | sort -rn | awk 'NR==1{print $2}')"
+  from="$(grep -oE "$HOME/[A-Za-z0-9._-]+" "$installed" 2>/dev/null | sed 's/\.$//' | grep -v "/Library$" | sort | uniq -c | sort -rn | awk 'NR==1{print $2}' || true)"
   if [ ! -f "$installed" ]; then echo "  $name: not installed yet"
   elif cmp -s "$plist" "$installed"; then echo "  $name: installed, unchanged"
   elif [ -n "$from" ] && sed -e "s|__HOME__|$HOME|g" -e "s|__REPO__|$from|g" "$template" | cmp -s - "$installed"; then
@@ -42,6 +42,7 @@ for template in "$REPO"/scripts/mac/com.acadkit.*.plist; do
 done
 
 [ -f "$REPO/scripts/mac/auto-sync.sh" ] || bad "auto-sync.sh is missing"
+[ -x "$REPO/scripts/mac/money-texts.sh" ] || bad "money-texts.sh is missing or not executable"
 flow="$OUT/document.wflow"
 render "$REPO/scripts/mac/send-to-phone.workflow/Contents/document.wflow" "$flow"
 plutil -lint "$flow" >/dev/null || bad "the Quick Action doesn't parse"

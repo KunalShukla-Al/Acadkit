@@ -1,7 +1,7 @@
 #!/bin/bash
 # The Mac side of the study sync: the auto-sync tick, the launch agent that keeps the folder
-# watcher running (scripts/mac/watch.mjs), the night shift's, the Desk's Ask listener, and the
-# Finder's Quick Action. Run
+# watcher running (scripts/mac/watch.mjs), the night shift's, the Desk's Ask listener, Money's
+# reader of ICICI's texts, and the Finder's Quick Action. Run
 # from the repo the Mac syncs from, after pulling:
 #   npm run mac:install
 set -euo pipefail
@@ -44,6 +44,23 @@ plutil -lint "$ASK" >/dev/null
 launchctl bootout "gui/$(id -u)/com.acadkit.deskask" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$ASK"
 echo "Desk: questions asked on the phone are answered here. Log: ~/Library/Logs/AcadKit/desk-ask.log"
+
+# Money: ICICI's new texts every minute (scripts/mac/money-texts.sh). Its first run starts after
+# the newest message, which shows Messages is open to bash.
+MONEY="$HOME/Library/LaunchAgents/com.acadkit.money.plist"
+sed -e "s|__HOME__|$HOME|g" -e "s|__REPO__|$REPO|g" "$REPO/scripts/mac/com.acadkit.money.plist" > "$MONEY"
+plutil -lint "$MONEY" >/dev/null
+launchctl bootout "gui/$(id -u)/com.acadkit.money" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u)" "$MONEY"
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  /usr/bin/plutil -extract texts raw -o - "$HOME/.config/acadkit/money/cursor.json" >/dev/null 2>&1 && break
+  sleep 1
+done
+if /usr/bin/plutil -extract texts raw -o - "$HOME/.config/acadkit/money/cursor.json" >/dev/null 2>&1; then
+  echo "Money: reading ICICI's texts every minute. Log: ~/Library/Logs/AcadKit/money.log"
+else
+  echo "Money: can't read Messages yet. Add /bin/bash under System Settings → Privacy & Security → Full Disk Access, then run this again. Log: ~/Library/Logs/AcadKit/money.log"
+fi
 
 # Continue from the Mac: "Send to AcadKit phone" in the Finder's Quick Actions (scripts/mac/send-to-phone.mjs).
 SERVICE="$HOME/Library/Services/Send to AcadKit phone.workflow"
