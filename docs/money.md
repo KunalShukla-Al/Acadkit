@@ -1,156 +1,204 @@
 # Money
 
-My spending, logged without typing. Every UPI and card payment logs itself from ICICI's text,
-one line tells me what I can still spend today, and the habit tracker sees what the habit costs.
+My spending, logged without typing. Every payment logs itself from ICICI's texts and emails, one
+line tells me what I can still spend today, and the habit tracker sees what the habit costs.
 
 ## Done means
 
-- A UPI or card payment shows on my iPhone within 2 minutes while the Mac is awake. I type
-  nothing.
-- A payment is never counted twice. OTPs, offers, balance alerts and "to be debited" notices never
-  become spends.
-- The month reads "₹X left · ₹Y a day for N days", with the month's rent, autopays and card EMI
-  already set aside.
-- Moving one entry to a category teaches its merchant: every past and future entry from that
-  merchant follows.
+- A payment shows on my iPhone within 2 minutes while the Mac is awake. I type nothing but cash.
+- A payment that arrives by text, email and statement counts once. OTPs, offers, notices and "to
+  be debited" texts never become spends.
+- The month reads "₹X left · ₹Y a day for N days", with rent, autopays and EMIs already set aside
+  and one-offs kept outside.
+- Moving one entry to a category teaches its merchant, under every spelling ICICI uses for it.
 - A cash spend takes two taps after the amount.
-- No message text leaves the Mac. Only the parsed fields do.
+- No message, email or statement text leaves the Mac. Only the parsed fields do.
 
 ## Decisions
 
 | Question | Decision |
 | --- | --- |
 | Where it lives | Inside AcadKit at `/money`, opened from a round button beside Today's greeting, next to the tracker's |
-| Banks | ICICI only: one savings account (UPI) and its debit card |
-| UPI Lite | Not used, so every UPI payment sends a text |
+| Accounts | ICICI only: the savings account (UPI, debit card, bill pay) and the credit card |
+| Sources | ICICI's texts; ICICI's alert emails, through Mail on the Mac; statements I download |
+| Emails | From 7 Jan 2027 ICICI emails, and no longer texts, payments of ₹500 or less: 7 in 10 of mine. The Gmail that gets ICICI's emails is added to Mail on the Mac, and Mail stays open, hidden |
+| Statements | An iMobile statement PDF landing in Downloads adds only what texts and emails missed: bank charges, interest, a lost text. The PDF stays where it is. A notification on the 2nd asks for last month's |
+| UPI Lite | Not used |
 | Cash | No ATM. Each cash spend is logged by hand: the amount, then a category |
-| Money in | Every credit counts: UPI from people, NEFT and cash deposits. The month reads in vs out, and a credit from a person can settle a payment I made for them |
-| Refunds | Money in from a merchant, taken off that merchant's spending |
-| Credit card | Paused until August 2027. Its bill payments (the EMIs) count as spending in a "Card EMI" line. When I use the card again, its own spends count and the bill becomes a transfer |
-| Past texts | None. Reading starts at the newest message on the day it's installed |
-| Storage | Plain Supabase tables behind my login and row-level security. Only I use AcadKit |
-| Budget | One monthly amount from the 1st, covering everything, rent included |
-| Monthly payments | Rent, autopays, standing instructions and the card EMI are set aside on the 1st, so "a day" is honest from day one. Autopays are marked monthly automatically; rent with one tap |
+| Money in | Every credit counts: UPI, NEFT, RTGS, cash deposits and interest |
+| Refunds | A UPI reversal cancels the payment it names. Money in from a merchant comes off that merchant's spending |
+| Transfers | Money sent to a bank account (IMPS, NEFT) and cash taken out at a branch show in a Transfers line, outside spent and the budget. One tap turns a transfer into a spend |
+| One-offs | One tap marks any payment one-off, and anything over ₹15,000 asks once. A one-off counts in spent and sits outside the budget |
+| People | Each person shows a running balance: what I paid them, less what they sent me. A credit can still settle one payment. ICICI spells a person differently each way, so one tap merges two names |
+| EMIs | Credit card bill payments and loan EMIs count as spending in an EMIs line |
+| Credit card | Paused until August 2027. A "card in use" setting, off for now, makes the card's own spends count and its bill a transfer. A card spend while it's off sends a notification to switch it |
+| Bank charges | Spending, in a Charges line, from statements: declined-payment fees, low-balance fees, deposit fees |
+| Past texts | None imported. Reading starts at the newest message on the day it's installed |
+| Storage | Plain Supabase tables behind my login and row-level security. Balances are never kept |
+| Budget | One monthly amount from the 1st, covering everything but one-offs and transfers, rent included |
+| Monthly payments | Rent, autopays, standing instructions and EMIs are set aside on the 1st, so "a day" is honest from day one. Autopays are marked monthly automatically; rent with one tap |
 | Categories | Food out, Groceries, Travel, Shopping, Bills & subscriptions, Smokes & drinks, People, Study, and Other as the catch-all |
 | Habit tracker | Smokes & drinks' weekly spend replaces the tracker's price × count estimate in "Spent", and each week card also shows the week's total spend |
 | Lock | Shares the tracker's Face ID lock: with it on, Money asks too, and one unlock opens both |
-| Extras | Upcoming autopays, a subscriptions list, an over-pace nudge and a Sunday summary |
+| Extras | Upcoming payments, a subscriptions list, an over-pace nudge and a Sunday summary |
 | Look | Three directions built on the real page; I pick one |
-| Mac | Awake most of the day, so the Mac reads the texts and the iPhone runs nothing. Text Message Forwarding is on |
+| Unknown wording | An ICICI text or email that matches no template stays on the Mac, and my phone gets a notification saying when it arrived. The parser learns it from there |
 
 ## How a payment travels
 
-1. ICICI texts my iPhone.
-2. Text Message Forwarding copies the text into Messages on the Mac.
-3. Every minute a launch agent reads new messages from `~/Library/Messages/chat.db`. `/bin/bash`
-   runs `/usr/bin/sqlite3` read-only, from the last message id it saw. On this Mac only Apple
-   binaries started by bash get Full Disk Access, so node never opens the database itself.
-4. Node takes each message's text, from `text` or from the `attributedBody` blob where macOS leaves
-   `text` empty. It keeps ICICI's messages and parses each one.
-5. The parsed entries go to Supabase, keyed on the payment reference, so a repeat is a no-op.
-6. An ICICI text that matches no known template, payment or not, stays in a file on the Mac, and my
-   phone gets one notification saying when it arrived, so I can find it in Messages. The text
-   itself never leaves the Mac; the parser learns it from that file.
+1. ICICI texts my iPhone, and Text Message Forwarding copies the text into Messages on the Mac.
+   ICICI emails go to Gmail, and Mail on the Mac downloads them.
+2. Every minute a launch agent reads what's new since its cursor: messages from
+   `~/Library/Messages/chat.db` and ICICI's emails from Mail's store in `~/Library/Mail`. On this
+   Mac only Apple binaries started by `/bin/bash` get Full Disk Access, so bash runs
+   `/usr/bin/sqlite3` read-only and node never opens either store itself.
+3. Node takes each text, from `text` or from the `attributedBody` blob where macOS leaves `text`
+   empty, and parses it.
+4. The parsed entries go to Supabase, keyed on the payment reference, so a repeat from any source
+   is a no-op. Where a source carries no reference, the key is the amount, the day and the merchant.
+5. A statement PDF in Downloads is read the same way. Each row that matches no entry, by UPI
+   reference or by amount within a day, becomes one.
+6. Anything from ICICI that matches no template stays in a file on the Mac, and my phone gets one
+   notification with the time it arrived.
 7. The phone picks the entries up on its next refresh. Notifications go out through AcadKit's
    existing push.
 
 ## ICICI's texts
 
-Senders vary in prefix and suffix (`AX-`, `AD-`, `BP-`, `CP-`, `TX-`, `VM-` with `ICICIT-S` or
-`ICICIT-T`), so the reader matches `ICICIT`. Amounts come as `Rs 60.00`, `Rs. 2,003.60` and
-`INR 1,50,000.00`; dates as `30-Nov-26`, `01-DEC-26` and `02/12/2026`. Balances appear in some texts
-and are never kept.
+I read every ICICI text on the Mac once (Feb 2025 to Dec 2026, 1,982 texts) to learn these
+templates, and checked them against six months of statements. Since my phone was set up in July
+2026, every payment on the statement had a text, apart from charges, interest and ₹2–₹5 card-check
+refunds.
 
-| Text (names, numbers and balances replaced) | Becomes | Key |
+Senders are `ICICIT` or `ICICIO`, with a prefix (`AD-`, `AX-`, `JD-`, `VM-`, …) and sometimes `-S`
+or `-T`, so the reader matches `ICICI`. Amounts come as `Rs 60.00`, `Rs. 2,003.60` and
+`INR 1,50,000.00`; dates as `30-Nov-26`, `01-DEC-26` and `02/12/2026`. Names, references and
+balances below are replaced.
+
+### Spends
+
+| Text | Becomes | Key |
 | --- | --- | --- |
-| `ICICI Bank Acct XX… debited for Rs 647.69 on 30-Nov-26; <payee> credited. UPI:<12 digits>. Call … for dispute. …` | a UPI spend. The payee is a business, a person or a UPI handle, cut short by ICICI | the UPI reference |
-| `Rs 139.00 successfully debited from ICICI Bank XX… on 30-Nov-26 towards <merchant> via UPI AutoPay mandate . RRN: <12 digits>` | a monthly spend | the RRN |
-| `Rs. 2,003.60 debited from ICICI Bank Acc XX… on 09-Dec-26 VSI*<MERCHANT> . Bal Rs. … If not you call …` | an online card spend | the message |
-| `We have successfully processed payment of INR 75.00 to Merchant <name>, as per Standing Instruction <id> on 02/12/2026 for ICICI Bank Debit Card ….` | a monthly card spend | the instruction id + date |
-| `ICICI Bank Acc XX… debited Rs. 17,857.86 on 01-Dec-26 InfoBIL*INFT*<code>.Avl Bal Rs. …` | a bill payment; a Card EMI when the next text confirms it | the message |
-| `Dear Customer, Payment of INR 17,857.86 has been received on your ICICI Bank Credit Card Account … on 01-DEC-26.` | marks that day's bill payment of the same amount as Card EMI | |
-| `Dear Customer, Acct XX… is credited with Rs 3200.00 on 28-Nov-26 from <NAME>. UPI:<12 digits>-ICICI Bank.` | money in from a person | the UPI reference |
-| `ICICI Bank Account XX… credited:Rs. 1,50,000.00 on 25-Nov-26. Info NEFT-<ref>-<name>. Available Balance is Rs. …` | money in by NEFT | the NEFT reference |
-| `Your ICICI Bank Account XX… credited:Rs. 500.00 on 25-Nov-26. Info CAM*<code>*CA. Available Balance is Rs. …` | money in, a cash deposit | the message |
-| `Payment of INR 75.00 towards Merchant <name> to be debited from ICICI Bank Debit Card …, as per Standing Instruction <id>, is due by 02/12/2026.` | an upcoming payment, not a spend | the instruction id + due date |
-| `We have activated Standing Instruction on ICICI Bank Debit Card …. Merchant: <name>, Maximum Amount: INR 3399.00, Frequency: <as presented, annual>, Start Date: …, End Date: …, Mandate ID: <id>.` | a subscription, not a spend | the mandate id |
-| UPI AutoPay set-up (`… Autopay for <merchant>, UPI Mandate, … Mandate Number …`) | a subscription, not a spend | the mandate number |
-| Credit card statements, OTPs, offers, balance alerts | nothing | |
+| `ICICI Bank Acct XX… debited for Rs 647.69 on 30-Nov-26; <payee> credited. UPI:<ref>. …` | a UPI payment. The payee is a business, a person or a UPI handle, cut short by ICICI | UPI ref |
+| `Rs. 2,003.60 debited from ICICI Bank Acc XX… on 09-Dec-26 VIN*<MERCHANT> . Bal Rs. …` | a debit card payment (`VIN`), or a standing instruction (`VSI`) | message |
+| `Rs 139.00 successfully debited from ICICI Bank XX… on … towards <merchant> via UPI AutoPay mandate . RRN: <ref>`, and two older wordings ending `… Mandate AutoPay Retrieval Ref No.<ref>` and `… AutoPay, RRN <ref>-ICICI Bank.` | an autopay, monthly | RRN |
+| `We have successfully processed payment of INR 75.00 to Merchant <name>, as per Standing Instruction <id> on 02/12/2026 …`, and an older `Dear Customer, we have successfully processed the payment of …` | a standing instruction, monthly | id + date |
+| `ICICI Bank Acc XX… debited Rs. 532.18 on 01-Dec-26 InfoBIL*BPAY*<code>.Avl Bal Rs. …` | a bill, named by the `<biller> bill of Rs … paid on …` text that follows | message |
+| `… InfoBIL*INFT*<code> …` with `Payment of INR … has been received on your ICICI Bank Credit Card …` the same day | an EMI | message |
+| `… InfoBIL*Consumer …` | a loan EMI | message |
+| `ICICI Bank Acct XX… debited with Rs … on … & Acct XX… credited.IMPS:<ref>.` | a transfer | IMPS ref |
+| `… InfoCASH PAID:SEL …`, with `… InfoTDS on Cash W …` | a transfer, and its tax as a charge | message |
 
-"The message" means the text's own id in Messages, for texts that carry no payment reference: several
-cash deposits on one day share the same `CAM` code.
+### Money in
 
-Still to see: a refund, the UPI AutoPay set-up text in full, and a credit card spend (from August
-2027). When one arrives, it goes to the "couldn't read" file and I get the notification.
+| Text | Becomes | Key |
+| --- | --- | --- |
+| `Dear Customer, Acct XX… is credited with Rs 3200.00 on 28-Nov-26 from <NAME>. UPI:<ref>-ICICI Bank.` | money in from a person, or a refund from a merchant | UPI ref |
+| `ICICI Bank Account XX… credited:Rs. … on … Info <NEFT-…, RTGS-…, CAM*…, BY CASH -<branch>, VISA REF <merchant>>. Available Balance …` | money in by NEFT or RTGS, a cash deposit, or a card refund | NEFT or RTGS ref, else message |
+| `Dear Customer, your ICICI Bank Account XXX… has been credited with Rs 70.00 on … as reversal of transaction with UPI: <ref>.` | cancels the payment with that ref | UPI ref |
+
+### Credit card
+
+| Text | Becomes | Key |
+| --- | --- | --- |
+| `ICICI Bank Credit Card XX… debited for INR 50.00 on … for UPI-<ref>-<merchant>. …` | a card spend | UPI ref |
+| `Rs … spent on ICICI Bank Card XX… on … at <MERCHANT>. Avl Lmt …`, and `INR … spent using ICICI Bank Card XX… on … on <merchant>. …` | a card spend | message |
+| `Reversal of Rs … credited to ICICI Bank Credit Card …`, `UPI-<ref>-<merchant> refund of Rs … credited to your ICICI Bank Credit Card …` | a card refund | message |
+
+### Notices, never spends
+
+| Text | Becomes |
+| --- | --- |
+| `… will be debited for Rs … on … towards Autopay for <merchant>, … Mandate …`; `Payment of INR … towards Merchant <name> to be debited … is due by …`; `<biller> bill of Rs … is due on …`; `EMI of Rs … is due on …` | an upcoming payment |
+| `We have activated Standing Instruction … Merchant: <name>, Maximum Amount: …, Frequency: …`; `Your AutoPay mandate with <MONTHLY, YEARLY, ASPRESENTED> is successfully created towards <merchant> …` | a subscription |
+| `… Standing Instruction … has been cancelled`, `… has been paused`, `… AutoPay mandate is successfully revoked towards <merchant> …` | the end of a subscription |
+| OTPs, collect requests, declines, statements, balance notices, payees added, logins, card delivery, EMI conversions | nothing |
+
+## ICICI's emails and statements
+
+- Emails: I haven't seen ICICI's alert emails yet. The first ones that arrive go to the
+  "couldn't read" file, and their templates join the parser from there, before 7 Jan 2027.
+- Statements: rows are `S No`, date, remarks, withdrawal, deposit and balance. Remarks carry the UPI
+  reference (`UPI/<name>/<handle>/…/<bank>/<ref>/…`), the card code (`VIN/…`, `VSI/…`) or the charge
+  (`POSDEC CHG`, `MABchgs`, `CashDep Chgs`, `Int.Pd`). The balance column is read only to check
+  that the rows parsed whole.
 
 ## Choices
 
 | Choice | Why |
 | --- | --- |
-| The Mac reads the texts | The Mac already does AcadKit's private work ([ADR 0001](adr/0001-the-mac-is-the-brain.md)) and has the agents, Full Disk Access and the Supabase key. It's awake most of the day. |
+| The Mac reads everything | The Mac already does AcadKit's private work ([ADR 0001](adr/0001-the-mac-is-the-brain.md)) and has the agents, Full Disk Access and the Supabase key. It's awake most of the day. |
+| Mail, not the Gmail API | Nothing new to sign in to and no token to lapse. Mail only has to stay open. |
 | Rules, no AI in version 1 | ICICI's texts follow fixed templates. Rules are exact, instant and testable. A local model can take the leftovers later ([ADR 0002](adr/0002-ai-stays-local.md)). |
 | Amounts in whole paise | No rounding errors in totals. |
-| Categories by merchant | One tap teaches a merchant. Seeded keywords cover the common ones (Zomato and Swiggy are Food out; Uber, Rapido and IRCTC are Travel). |
+| Merchants by normalised name | ICICI writes one merchant many ways (`ZEPTO`, `ZEPTO MAR`, `ZEPTO MARKETPLA`, `VIN*Zepto`). Rules match the normalised name, so one tap covers every spelling. Seeded rules cover the common ones: Blinkit, Zepto and Instamart are Groceries; Zomato, Swiggy and District are Food out; IRCTC, ConfirmTkt and MakeMyTrip are Travel. |
 | The tracker reads Money, never the reverse | The tracker stays on the device. It reads Money's numbers from the phone's cache, and nothing of the tracker goes up. |
 
 ## Data
 
 | Table or file | Holds |
 | --- | --- |
-| `money_entries` | `at`, `amount_paise`, `direction` (out or in), `kind` (UPI, card, bill, NEFT, cash deposit, cash), `merchant`, `category`, `monthly`, `settles` (the payment a credit pays back), `source` (text or manual), `ref` (unique per user), `note` |
+| `money_entries` | `at`, `amount_paise`, `direction` (out or in), `kind` (UPI, card, autopay, bill, EMI, charge, transfer, deposit, interest, cash), `merchant`, `person`, `category`, `monthly`, `one_off`, `settles` (the payment a credit pays back), `source` (text, email, statement or manual), `ref` (unique per user), `note` |
 | `money_upcoming` | payments announced but not yet taken: `due`, `amount_paise`, `merchant`, `ref` |
-| `money_subscriptions` | standing instructions and UPI mandates: `merchant`, `max_paise`, `frequency`, `starts`, `ends`, `ref` |
-| `money_rules` | merchant → category, and whether it's monthly (rent) |
-| `money_settings` | the monthly budget, the categories in use |
-| `~/.config/acadkit/money/cursor.json` | the last message id read (Mac only) |
-| `~/.config/acadkit/money/unread.jsonl` | ICICI texts that matched no template (Mac only) |
+| `money_subscriptions` | standing instructions and mandates: `merchant`, `max_paise`, `frequency`, `starts`, `ends`, `ref` |
+| `money_people` | a person and the names ICICI uses for them |
+| `money_rules` | normalised merchant → category, and whether it's monthly (rent) |
+| `money_settings` | the monthly budget, the categories in use, whether the credit card is in use |
+| `~/.config/acadkit/money/cursor.json` | the last message id, the last email id and the statements read (Mac only) |
+| `~/.config/acadkit/money/unread.jsonl` | ICICI texts and emails that matched no template (Mac only) |
 
-The account export, import and reset cover the Money tables like the rest of my data.
+The account export, import and reset cover the Money tables like the rest of my data. Test fixtures
+are written by hand: no real names, references or balances.
 
 ## The numbers
 
-- **Spent this month** is money out from the 1st to today, less refunds. Rent and the card EMI
-  count.
+- **Spent this month** is money out from the 1st to today, less refunds. Rent, EMIs, charges and
+  one-offs count; transfers don't.
 - **Set aside** is each monthly payment not yet paid this month: the announced amount where a
   "to be debited" text gave one, else last month's.
-- **Left** is the budget, less spent, less set aside.
+- **Left** is the budget, less spent without one-offs, less set aside.
 - **A day** is left ÷ the days remaining, today included.
-- **In vs out** is every credit against every spend, this month.
-- **Over pace** is today's spend, monthly payments excluded, passing what "a day" allowed this
-  morning. The nudge goes out once that day, at the moment a payment crosses it.
+- **In vs out** is every credit against every spend, this month. Transfers show on their own line.
+- **People** is each person's balance since install: paid to them, less received from them.
+- **Over pace** is today's spend, without monthly payments, EMIs, charges and one-offs, passing
+  what "a day" allowed this morning. The nudge goes out once that day, when a payment crosses it.
 - **Sunday summary**, at 20:00: the week's spend, against the week before, and the biggest category.
-- **Subscriptions** are the standing instructions, UPI mandates and payments marked monthly, each
-  with its monthly cost and next due date.
+- **Subscriptions** are the standing instructions, mandates and payments marked monthly, each with
+  its monthly cost and next due date.
 
 ## Build order, one PR each
 
-1. Parser for ICICI's templates, tested on masked copies of real texts.
-2. Mac reader: the `chat.db` query, `attributedBody` decoding and the cursor, tested on a fixture
-   database. Installed by `npm run mac:install`, with a Full Disk Access check.
-3. Tables, row-level security, upload with dedupe, and the mock API for end-to-end tests.
-4. The Money page, plain: entries by day, cash quick add on the number pad, recategorising,
+1. Parser for ICICI's texts and statement rows, tested on masked copies of every template above.
+2. Tables, row-level security, upload with dedupe, and the mock API for end-to-end tests.
+3. Mac reader for Messages: the `chat.db` query, `attributedBody` decoding, the cursor and the
+   unknown-text notification. Installed by `npm run mac:install`, with a Full Disk Access check.
+4. Mac reader for Mail, live before 7 Jan 2027. This needs the Gmail added to Mail.
+5. The Money page, plain: entries by day, cash quick add on the number pad, recategorising,
    merchant rules, the button beside the greeting, and the shared lock.
-5. Budget, monthly payments set aside, upcoming payments and the subscriptions list.
-6. Money in: credits, refunds, and settling a payment.
-7. The over-pace nudge and the Sunday summary.
-8. Tracker link. This needs the tracker (#131) merged first.
-9. Design: three directions on the real page, I pick one, then the polish pass.
-10. One real payment, end to end, on the Mac and the iPhone.
+6. Budget, monthly payments set aside, one-offs, upcoming payments and the subscriptions list.
+7. Money in: credits, refunds, transfers, settling, and People.
+8. Statements: the Downloads watcher, the reconcile and the reminder on the 2nd.
+9. The over-pace nudge and the Sunday summary.
+10. Tracker link. This needs the tracker (#131) merged first.
+11. Design: three directions on the real page, I pick one, then the polish pass.
+12. One real payment, end to end, by text, by email and on the next statement.
 
 ## Tests that prove it
 
-- Parser: each ICICI template becomes the right entry, and a notice, an OTP that mentions an
-  amount, a balance alert and an offer become nothing.
-- Dedupe: the same reference twice gives one entry, and re-reading the same messages adds nothing.
+- Parser: each template becomes the right entry, and every notice, OTP, decline and offer becomes
+  nothing.
+- Dedupe: one payment by text, email and statement gives one entry, and re-reading adds nothing.
 - Decoder: a real `attributedBody` blob gives the right text.
-- Numbers: a known month with known entries, rent and upcoming autopays gives known "left" and "a
+- Statement: rows that match entries add nothing; a charge row adds one charge; reading the same
+  PDF twice adds nothing.
+- EMI: a bill payment and the card's "payment received" text become one EMI spend.
+- Numbers: a known month with rent, autopays, a one-off and a transfer gives known "left" and "a
   day".
-- Card EMI: a bill payment followed by the card's "payment received" text becomes one Card EMI
-  spend, never two entries.
-- Nudge: a payment that crosses today's pace sends one notification, and a second one that day
-  sends none.
+- People: two spellings of one person, merged, give one balance.
+- Nudge: a payment that crosses today's pace sends one notification, and a second that day sends
+  none.
 - End to end: a fixture `chat.db` and an agent run show the entry on `/money`, and recategorising
   it moves its merchant's other entries too.
-- Unknown text: an ICICI text that matches nothing becomes no entry, lands in the file, and sends
-  one notification that carries no message text.
-- Privacy: no uploaded row or notification carries message text.
+- Unknown text: a text that matches nothing becomes no entry, lands in the file, and sends one
+  notification that carries no message text.
+- Privacy: no uploaded row or notification carries message, email or statement text.
