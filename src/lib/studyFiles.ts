@@ -49,7 +49,17 @@ export function searchWeight(f: StudyFile): number {
   return w;
 }
 
-export type FileKind = "notes" | "lab" | "guide" | "pyq" | "syllabus" | "assignment" | "whatsapp" | "other";
+export type FileKind =
+  | "notes"
+  | "lab"
+  | "guide"
+  | "project"
+  | "pyq"
+  | "solved"
+  | "syllabus"
+  | "assignment"
+  | "whatsapp"
+  | "other";
 
 /** The kinds in the order a subject's files show them, with their names. */
 export const FILE_KINDS: { kind: FileKind; label: string }[] = [
@@ -57,11 +67,21 @@ export const FILE_KINDS: { kind: FileKind; label: string }[] = [
   { kind: "guide", label: "Guides & prep" },
   { kind: "lab", label: "Lab" },
   { kind: "assignment", label: "Assignments" },
+  { kind: "project", label: "Project" },
   { kind: "pyq", label: "Past papers" },
+  { kind: "solved", label: "Solved papers" },
   { kind: "syllabus", label: "Syllabus & plan" },
   { kind: "whatsapp", label: "From WhatsApp" },
   { kind: "other", label: "Other" },
 ];
+
+/**
+ * A file's kind as this build knows it. The Mac's sync can tag a kind newer
+ * than the app in hand; that file shows under Other rather than nowhere.
+ */
+export function kindOfFile(f: Pick<StudyFile, "kind">): FileKind {
+  return f.kind && FILE_KINDS.some((k) => k.kind === f.kind) ? f.kind : "other";
+}
 
 export interface StudyManifest {
   version: 1;

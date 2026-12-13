@@ -1,4 +1,4 @@
-import { FILE_KINDS, type FileKind, type StudyFile } from "@/lib/studyFiles";
+import { FILE_KINDS, kindOfFile, type FileKind, type StudyFile } from "@/lib/studyFiles";
 
 /** What a search inside files looks through: a course, one of its units, a kind of file. Empty is every file. */
 export interface SearchScope {
@@ -8,7 +8,7 @@ export interface SearchScope {
 }
 
 export function inScope(f: StudyFile, s: SearchScope): boolean {
-  return (!s.subject || f.subject_code === s.subject) && (s.unit == null || f.unit === s.unit) && (!s.kind || (f.kind ?? "other") === s.kind);
+  return (!s.subject || f.subject_code === s.subject) && (s.unit == null || f.unit === s.unit) && (!s.kind || kindOfFile(f) === s.kind);
 }
 
 /** Files one search can name: study-search's MAX_KEYS. */
@@ -47,7 +47,7 @@ export function scopeChoices(files: StudyFile[], s: SearchScope) {
   const subjects = offer(count(files.filter((f) => inScope(f, { ...s, subject: undefined })), (f) => f.subject_code), s.subject);
   const oneCourse = new Set(files.map((f) => f.subject_code).filter(Boolean)).size === 1 || !!s.subject;
   const units = oneCourse ? offer(count(files.filter((f) => inScope(f, { ...s, unit: undefined })), (f) => f.unit), s.unit) : new Map<number, number>();
-  const kindCounts = offer(count(files.filter((f) => inScope(f, { ...s, kind: undefined })), (f) => f.kind ?? "other"), s.kind);
+  const kindCounts = offer(count(files.filter((f) => inScope(f, { ...s, kind: undefined })), (f) => kindOfFile(f)), s.kind);
   return {
     subjects: [...subjects].sort(([a], [b]) => a.localeCompare(b)),
     units: [...units].sort(([a], [b]) => a - b),

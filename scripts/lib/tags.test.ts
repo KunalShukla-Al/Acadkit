@@ -52,6 +52,18 @@ describe("kindOf", () => {
     ["DSA_Lab/02_Lab_Programs_C_(Ex1-6)/stack.c", "lab"],
     ["FDS_21CSS202T/03_Assignments_Tutorials/A1.pdf", "assignment"],
     ["PYQ_Index.pdf", "pyq"],
+    ["DBMS_21CSC205P/10_Project/Petrol_Pump/02_Stage2B/sql/schema.sql", "project"],
+    ["OS_21CSC202J/10_Mini_Project/code/main.c", "project"],
+    ["DBMS_21CSC205P/PBL/Report.docx", "project"],
+    ["AI_21CSC206T/09_Practice/Solved_Papers/AI_May_2024_Solved.pdf", "solved"],
+    ["AI_21CSC206T/07_PYQs/End_Sem/May_2024_Solutions.pdf", "pyq"],
+    ["AI_21CSC206T/09_Practice/Mock_Test.pdf", "guide"],
+    ["AI_21CSC206T/AI_End-Sem_Repeats_by_Position.pdf", "guide"],
+    ["AI_21CSC206T/AI_YouTube_Master_List.pdf", "guide"],
+    ["00_Sem4_Prep_Map.pdf", "guide"],
+    ["00_Break_Refresher_Sem1-3_for_Sem4.pdf", "guide"],
+    ["DIP_21CSE251T/02_Notes/Unit_2/Image_Preprocessing.pdf", "notes"],
+    ["OS_21CSC202J/02_Notes/Unit_3/Practice_Problems.pdf", "notes"],
     ["00_OVERVIEW.pdf", "other"],
   ])("%s → %s", (p, k) => expect(kindOf(p)).toBe(k));
 });

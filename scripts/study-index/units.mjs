@@ -11,7 +11,7 @@ import { extractText } from "./text.mjs";
 const CACHE = path.join(homedir(), "Library", "Caches", "AcadKit", "unit-vectors.json");
 /** Same floor as topic links: a weak match is worse than none. */
 const MIN_SIMILARITY = 0.8;
-const LINK_TIER = { notes: 0, guide: 0, lab: 0, assignment: 0, whatsapp: 1, other: 1 };
+const LINK_TIER = { notes: 0, guide: 0, lab: 0, assignment: 0, project: 1, solved: 1, whatsapp: 1, other: 1 };
 const sha = (t) => createHash("sha256").update(t).digest("hex").slice(0, 24);
 
 /** What a unit is about, for embedding: course, unit title, then its topics (capped). */
