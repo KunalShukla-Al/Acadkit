@@ -4,7 +4,7 @@ import { asksOneOff, month, paidBack, people, recurring, rolesOf, rupees, spent,
 import { todayISO } from "@acadkit/core/dates";
 import type { MoneyEntry } from "@/api/money";
 import { BudgetSheet } from "@/components/money/budget-sheet";
-import { CashSheet } from "@/components/money/cash-sheet";
+import { ByHandSheet } from "@/components/money/by-hand-sheet";
 import { EntrySheet } from "@/components/money/entry-sheet";
 import { ComingUp, MonthCard, OneOffQuestions } from "@/components/money/month";
 import { PeopleSheet } from "@/components/money/people-sheet";
@@ -29,8 +29,8 @@ const DAYS_SHOWN = 30;
 
 /**
  * Money (docs/money.md): the month against the budget, then every payment by day, logged from
- * ICICI's texts and emails on the Mac and cash added by hand. With the tracker's lock on, it
- * opens with Face ID or Touch ID.
+ * ICICI's texts, emails and statements on the Mac, and what's paid by hand. With the tracker's
+ * lock on, it opens with Face ID or Touch ID.
  */
 export default function Money() {
   const { ready, lock, locked } = useLockGate();
@@ -47,7 +47,7 @@ function Entries() {
   const budget = useMoneySettings().data?.budget_paise ?? null;
   const categories = useMoneyCategories();
   const [openId, setOpenId] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<"cash" | "budget" | "subscriptions" | "people" | null>(null);
+  const [sheet, setSheet] = useState<"by hand" | "budget" | "subscriptions" | "people" | null>(null);
   const [shown, setShown] = useState(DAYS_SHOWN);
   const today = todayISO();
   const all = useMemo(() => entries.data ?? [], [entries.data]);
@@ -64,8 +64,8 @@ function Entries() {
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="flex items-center gap-3 px-1">
         <h1 className="flex-1 text-2xl font-extrabold tracking-tight lg:text-3xl">Money</h1>
-        <Button type="button" variant="secondary" size="sm" onClick={() => setSheet("cash")}>
-          <Plus className="h-4 w-4" aria-hidden /> Add cash
+        <Button type="button" variant="secondary" size="sm" onClick={() => setSheet("by hand")}>
+          <Plus className="h-4 w-4" aria-hidden /> Add payment
         </Button>
       </div>
 
@@ -88,7 +88,7 @@ function Entries() {
         <Skeleton className="h-64 w-full" />
       ) : days.length === 0 ? (
         <p className="card p-4 text-sm text-muted">
-          Nothing yet. Payments show here once the Mac reads ICICI's texts and emails, and cash shows once you add it.
+          Nothing yet. Payments show here once the Mac reads ICICI's texts, emails and statements, and what you pay by hand once you add it.
         </p>
       ) : (
         days.slice(0, shown).map((day) => <Day key={day.date} {...day} today={today} rules={rules} roles={roles} back={back} onOpen={setOpenId} />)
@@ -108,7 +108,7 @@ function Entries() {
         categories={categories}
         onClose={() => setOpenId(null)}
       />
-      <CashSheet open={sheet === "cash"} categories={categories} onClose={close} />
+      <ByHandSheet open={sheet === "by hand"} categories={categories} onClose={close} />
       <BudgetSheet open={sheet === "budget"} budget={budget} onClose={close} />
       <SubscriptionsSheet open={sheet === "subscriptions"} lines={lines} today={today} onClose={close} />
       <PeopleSheet open={sheet === "people"} persons={persons} rules={rules} onClose={close} />

@@ -1,6 +1,6 @@
 # Money
 
-My spending, logged without typing. Every payment logs itself from ICICI's texts and emails, one
+My spending, logged without typing. Every payment logs itself from ICICI's texts, emails and statements, one
 line tells me what I can still spend today, and the habit tracker sees what the habit costs.
 
 ## Done means
@@ -129,7 +129,12 @@ balances below are replaced.
 - Statements: rows are `S No`, date, remarks, withdrawal, deposit and balance. Remarks carry the UPI
   reference (`UPI/<name>/<handle>/…/<bank>/<ref>/…`), the card code (`VIN/…`, `VSI/…`) or the charge
   (`POSDEC CHG`, `MABchgs`, `CashDep Chgs`, `Int.Pd`). The balance column is read only to check
-  that the rows parsed whole.
+  that the rows parsed whole: a statement whose balances don't follow adds nothing.
+- The Mac reads an `OpTransactionHistory*.pdf` saved to Downloads after Money started, and adds
+  only rows from the day it started (`since` in `cursor.json`). A row with a reference dedupes by
+  key; one without is a copy when a stored payment has its account, direction and amount within a
+  day. A UPI payment logged by hand is filled in by the first text, email or statement row of its
+  amount within a day, and logging one whose record is already in files that record instead.
 
 ## Choices
 
@@ -151,8 +156,8 @@ balances below are replaced.
 | `money_upcoming` | payments announced but not yet taken: `due`, `amount_paise`, `party`, keyed like an entry |
 | `money_subscriptions` | standing instructions and mandates: `party`, `currency`, `max_amount`, `frequency`, `starts`, `ends`, `ended_on`, `ref` |
 | `money_settings` | the monthly budget, the categories in use, whether the credit card is in use |
-| `~/.config/acadkit/money/cursor.json` | the last message and email read, emails Mail hasn't written to disk yet, the statements read, and confirmations waiting for their debit (Mac only) |
-| `~/.config/acadkit/money/unread.jsonl` | ICICI texts and emails that matched no template (Mac only) |
+| `~/.config/acadkit/money/cursor.json` | the last message and email read, emails Mail hasn't written to disk yet, `since` (the day Money started reading; statement rows before it are skipped), and confirmations waiting for their debit (Mac only). `statements-seen` beside it marks when Downloads was last looked at |
+| `~/.config/acadkit/money/unread.jsonl` | ICICI texts, emails and statement rows that matched no template (Mac only) |
 | `<pin>/money-unread.json` | when each of those arrived, never the text: `send-reminders` pushes one notification each |
 
 The account export, import and reset cover the Money tables like the rest of my data. Test fixtures

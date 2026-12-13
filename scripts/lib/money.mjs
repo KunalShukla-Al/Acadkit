@@ -2,13 +2,15 @@
  * ICICI's parsed texts, emails and statement rows, written to the Money tables (migration 074,
  * docs/money.md). ICICI reports one payment up to three times: a text, an email, a statement row.
  * Each copy carries the same key, and a key already stored is skipped, so the first copy stays.
+ * A statement row with no reference is a copy when a stored payment matches it within a day. A
+ * UPI payment logged by hand is a placeholder the first bank record of its amount fills in.
  */
 import { entryKey, parseEmail, parseText, partyKey } from "../../packages/core/src/icici.ts";
 import { readEmlx } from "./emlx.mjs";
 import { appleTime, messageText } from "./messages.mjs";
 
 /** The day in India for an ISO moment. */
-const indianDay = (at) => new Date(at).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+export const indianDay = (at) => new Date(at).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 /** YYYY-MM-DD moved by `n` days. */
 export function shiftDay(day, n) {
@@ -85,6 +87,60 @@ export function matchConfirm(confirm, rows) {
   );
 }
 
+const DAY = 86_400_000;
+const daysApart = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / DAY;
+
+/** A key from a reference (`rrn:…`, `neft:…`), not from the account, day, amount and name. */
+const hasRef = (row) => !row.key.includes("|");
+
+/**
+ * Statement rows the texts and emails missed. One with a reference dedupes by its key on insert;
+ * one without is a copy when a stored payment has its account, direction and amount within a
+ * day. Each stored payment answers for one row.
+ */
+export function missed(rows, stored) {
+  const free = [...stored];
+  return rows.filter((row) => {
+    if (hasRef(row)) return true;
+    const i = free.findIndex(
+      (s) => s.account === row.account && s.direction === row.direction && s.amount_paise === row.amount_paise && daysApart(s.date, row.date) <= 1
+    );
+    if (i < 0) return true;
+    free.splice(i, 1);
+    return false;
+  });
+}
+
+/** A bank record that can stand in for a UPI payment logged by hand. */
+const fillsPlaceholder = (row) => row.account === "savings" && row.direction === "out" && row.kind === "upi";
+
+/**
+ * Bank records that fill in UPI payments logged by hand. Each placeholder takes the first record
+ * of its amount within a day, the nearest day first, and keeps its own category and note. Returns
+ * `{ fills: [{ id, row }], rest }`: the placeholders to fill and the rows left to insert.
+ */
+export function matchPlaceholders(rows, placeholders) {
+  const free = [...placeholders].sort((a, b) => (a.logged_at ?? "").localeCompare(b.logged_at ?? ""));
+  const fills = [];
+  const rest = [];
+  for (const row of rows) {
+    let best = -1;
+    if (fillsPlaceholder(row)) {
+      free.forEach((p, i) => {
+        if (p.amount_paise !== row.amount_paise || daysApart(p.date, row.date) > 1) return;
+        if (best < 0 || daysApart(p.date, row.date) < daysApart(free[best].date, row.date)) best = i;
+      });
+    }
+    if (best < 0) {
+      rest.push(row);
+      continue;
+    }
+    fills.push({ id: free[best].id, row });
+    free.splice(best, 1);
+  }
+  return { fills, rest };
+}
+
 const throwIf = (error, what) => {
   if (error) throw new Error(`Couldn't write ${what}: ${error.message}`);
 };
@@ -97,12 +153,22 @@ export async function uploadEvents({ supabase, pin, items, source }) {
   const plan = planUpload(pin, items, source);
   let added = [];
   if (plan.entries.length) {
-    const { data, error } = await supabase
-      .from("money_entries")
-      .upsert(plan.entries, { onConflict: "device_id,key", ignoreDuplicates: true })
-      .select("key");
-    throwIf(error, "the payments");
-    added = (data ?? []).map((r) => r.key);
+    const rows = await newRows(supabase, pin, plan.entries, source);
+    const { fills, rest } = matchPlaceholders(rows, await nearby(supabase, pin, rows, (q) => q.eq("source", "manual").eq("kind", "upi")));
+    for (const { id, row } of fills) {
+      const { key, account, kind, date, party, logged_at } = row;
+      const { error } = await supabase.from("money_entries").update({ key, account, kind, date, party, source, logged_at }).eq("id", id);
+      throwIf(error, "a payment logged by hand");
+    }
+    added = fills.map((f) => f.row.key);
+    if (rest.length) {
+      const { data, error } = await supabase
+        .from("money_entries")
+        .upsert(rest, { onConflict: "device_id,key", ignoreDuplicates: true })
+        .select("key");
+      throwIf(error, "the payments");
+      added.push(...(data ?? []).map((r) => r.key));
+    }
   }
   if (plan.upcoming.length) {
     const { error } = await supabase
@@ -148,6 +214,39 @@ export async function uploadEvents({ supabase, pin, items, source }) {
     throwIf(e, "a confirmation");
   }
   return { added, waiting };
+}
+
+/** Stored savings and card entries within a day of the rows' dates, narrowed by `where`. */
+async function nearby(supabase, pin, rows, where) {
+  if (!rows.length) return [];
+  const dates = rows.map((r) => r.date).sort();
+  const { data, error } = await where(
+    supabase
+      .from("money_entries")
+      .select("id, key, account, direction, kind, amount_paise, date, source, logged_at")
+      .eq("device_id", pin)
+      .gte("date", shiftDay(dates[0], -1))
+      .lte("date", shiftDay(dates.at(-1), 1))
+  );
+  throwIf(error, "the stored payments");
+  return data ?? [];
+}
+
+/**
+ * The rows not stored yet: a key already stored is a copy, and so is a statement row without a
+ * reference that a stored bank payment matches. Keys are looked up a hundred at a time.
+ */
+async function newRows(supabase, pin, rows, source) {
+  const stored = new Set();
+  for (let i = 0; i < rows.length; i += 100) {
+    const keys = rows.slice(i, i + 100).map((r) => r.key);
+    const { data, error } = await supabase.from("money_entries").select("key").eq("device_id", pin).in("key", keys);
+    throwIf(error, "the stored payments");
+    for (const r of data ?? []) stored.add(r.key);
+  }
+  const fresh = rows.filter((r) => !stored.has(r.key));
+  if (source !== "statement") return fresh;
+  return missed(fresh, await nearby(supabase, pin, fresh, (q) => q.neq("source", "manual")));
 }
 
 /**

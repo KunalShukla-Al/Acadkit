@@ -140,7 +140,7 @@ function AppRoutes() {
             <Route path="patterns" element={<TrackerPatterns />} />
             <Route path="day/:date" element={<TrackerDay />} />
           </Route>
-          {/* Money: the payments ICICI's texts and emails bring, behind the tracker's lock (docs/money.md). */}
+          {/* Money: the payments ICICI's texts, emails and statements bring, behind the tracker's lock (docs/money.md). */}
           <Route path="/money" element={<Money />} />
           <Route path="/calendar" element={<Calendar />} />
           <Route path="/settings" element={<Settings />} />

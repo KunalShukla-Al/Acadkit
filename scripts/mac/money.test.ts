@@ -1,13 +1,15 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { emlx } from "../lib/fixtures/emlx.ts";
+import { statementPdf } from "../lib/fixtures/statement.ts";
 
 /**
- * money.sh against a fixture Messages database and Mail store, as the launch agent runs it, with
- * MONEY_DRY_RUN so nothing leaves the Mac. Mac only: it reads the cursor with plutil.
+ * money.sh against a fixture Messages database, Mail store and Downloads folder, as the launch
+ * agent runs it, with MONEY_DRY_RUN so nothing leaves the Mac. Mac only: it reads the cursor with
+ * plutil.
  */
 
 const SCRIPT = new URL("./money.sh", import.meta.url).pathname;
@@ -31,6 +33,8 @@ describe.skipIf(process.platform !== "darwin")("money.sh", () => {
   const inbox = path.join(mail, "ACCOUNT", "INBOX.mbox", "STORE", "Data", "1", "Messages");
   const allMail = path.join(mail, "ACCOUNT", "[Gmail].mbox", "All Mail.mbox", "STORE", "Data", "1", "Messages");
   const state = path.join(dir, "state");
+  const downloads = path.join(dir, "Downloads");
+  mkdirSync(downloads);
   mkdirSync(path.dirname(index), { recursive: true });
   mkdirSync(inbox, { recursive: true });
   mkdirSync(allMail, { recursive: true });
@@ -42,7 +46,7 @@ describe.skipIf(process.platform !== "darwin")("money.sh", () => {
   const run = (chatDb = chat) => {
     const r = spawnSync("/bin/bash", [SCRIPT], {
       encoding: "utf8",
-      env: { ...process.env, MONEY_CHAT_DB: chatDb, MONEY_MAIL_DIR: mail, MONEY_STATE: state, MONEY_DRY_RUN: "1" },
+      env: { ...process.env, MONEY_CHAT_DB: chatDb, MONEY_MAIL_DIR: mail, MONEY_DOWNLOADS: downloads, MONEY_STATE: state, MONEY_DRY_RUN: "1" },
     });
     const plans = r.stdout.split("\n").filter((l) => l.startsWith("{")).map((l) => JSON.parse(l));
     const parties = (source: string) => plans.find((p) => p.source === source)?.entries.map((e: { party: string }) => e.party);
@@ -66,10 +70,33 @@ describe.skipIf(process.platform !== "darwin")("money.sh", () => {
     insert into messages values (1000, 1, 1, 0);
   `);
 
-  it("starts after the newest text and email, reading none of the past", () => {
+  /** A statement row's date, `days` from today in India. */
+  const printed = (days: number) => {
+    const [y, m, d] = new Date(Date.now() + days * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }).split("-");
+    return `${d}.${m}.${y}`;
+  };
+  const statement = (name: string) => {
+    writeFileSync(
+      path.join(downloads, name),
+      statementPdf([
+        [
+          { date: printed(-30), remarks: ["Debit trxn MABchgs-Aug26+GST"], withdrawal: "206.71", balance: "100.00" },
+          { date: printed(0), remarks: ["Debit trxn POSDEC CHG/18-06-2026/0000+GST"], withdrawal: "29.50", balance: "70.50" },
+        ],
+      ])
+    );
+    // The run before marked an earlier moment, however fast the test runs.
+    const marker = path.join(state, "statements-seen");
+    const before = new Date(Date.now() - 5_000);
+    if (existsSync(marker)) utimesSync(marker, before, before);
+  };
+
+  it("starts after the newest text and email, reading none of the past, and no statement already in Downloads", () => {
+    statement("OpTransactionHistory01-12-2026.pdf");
     const r = run();
     expect(r.status).toBe(0);
-    expect(r.cursor).toEqual({ texts: 2, mail: 1000, mailPending: [], waiting: [] });
+    expect(r.cursor).toEqual({ texts: 2, mail: 1000, mailPending: [], waiting: [], since: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    expect(r.parties("statement")).toEqual([]);
   });
 
   it("reads ICICI's new texts and emails, and keeps what it can't read", () => {
@@ -109,9 +136,21 @@ describe.skipIf(process.platform !== "darwin")("money.sh", () => {
     expect(run().parties("email")).toEqual([]);
   });
 
-  it("leaves no copy of a message in the state folder", () => {
+  it("reads a statement saved to Downloads once, adding only rows from the day Money started", () => {
+    rmSync(path.join(downloads, "OpTransactionHistory01-12-2026.pdf"));
+    statement("OpTransactionHistory13-12-2026.pdf");
+    writeFileSync(path.join(downloads, "notes.pdf"), "not a statement");
+    const r = run();
+    expect(r.status).toBe(0);
+    expect(r.parties("statement")).toEqual(["Declined payment fee"]);
+    expect(existsSync(path.join(downloads, "OpTransactionHistory13-12-2026.pdf"))).toBe(true);
+    expect(run().parties("statement")).toEqual([]);
+  });
+
+  it("leaves no copy of a message or statement in the state folder", () => {
     expect(existsSync(path.join(state, "texts.json"))).toBe(false);
     expect(existsSync(path.join(state, "mail-in"))).toBe(false);
+    expect(existsSync(path.join(state, "statements-in"))).toBe(false);
   });
 
   it("says Full Disk Access when Messages won't open, and still reads Mail", () => {

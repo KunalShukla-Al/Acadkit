@@ -114,7 +114,7 @@ Supabase <- src/api/<table>.ts <- src/hooks/useData.ts (React Query) <- pages
   pages are dropped (`isDeviceOnly` in `src/lib/screens.ts`), because an error's text can quote
   what the page held.
 - Money (`/money`, [docs/money.md](docs/money.md)) is ordinary synced data in five tables
-  (migration 074), written by the Mac from ICICI's texts and emails and by the page. It shares the
+  (migration 074), written by the Mac from ICICI's texts, emails and statements, and by the page. It shares the
   tracker's lock: `useLockGate` (`src/hooks/useLockGate.ts`) reads one unlocked flag for both
   pages, which leaving them or 30 s in the background clears. `rolesOf` in
   `packages/core/src/money.ts` gives each entry one role (spend, transfer, reversed, refund, paid

@@ -55,7 +55,35 @@ export function lineOf(e: Shown, rules: Rule[], role: Role, back = 0): string {
   if (role === "cancelled") return `${what} · reversed`;
   if (back > 0) return `${what} · ${rupees(back)} back`;
   if (e.one_off) return `${what} · one-off`;
+  if (e.source === "manual" && e.kind === "upi") return `${what} · until ICICI's record`;
   return isMonthly(e, rules) ? `${what} · monthly` : what;
+}
+
+/**
+ * ICICI's record of a UPI payment about to be logged by hand: a savings UPI payment of that amount
+ * within a day, not yet filed by hand, the nearest day first. The Mac fills placeholders by the
+ * same rule (matchPlaceholders in scripts/lib/money.mjs).
+ */
+export function bankRecordFor<E extends Pick<MoneyEntry, "source" | "account" | "direction" | "kind" | "amount_paise" | "date" | "category">>(
+  entries: E[],
+  amount_paise: number,
+  date: string
+): E | null {
+  const apart = (e: E) => Math.abs(Date.parse(e.date) - Date.parse(date)) / 86_400_000;
+  return (
+    entries
+      .filter(
+        (e) =>
+          e.source !== "manual" &&
+          e.account === "savings" &&
+          e.direction === "out" &&
+          e.kind === "upi" &&
+          e.amount_paise === amount_paise &&
+          e.category === null &&
+          apart(e) <= 1
+      )
+      .sort((a, b) => apart(a) - apart(b))[0] ?? null
+  );
 }
 
 /** "UPI · Wed, 7 Oct · from a text" */

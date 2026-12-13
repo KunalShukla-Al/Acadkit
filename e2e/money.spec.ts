@@ -66,16 +66,16 @@ test("the Mac's payments show by day, and moving one to a category moves its mer
   await expect(page.getByRole("dialog", { name: "A FRIEND" }).getByRole("group", { name: "Category" })).toHaveCount(0);
 });
 
-test("cash takes the amount, a category and Add; it keeps a note and can be deleted", async ({ signedIn: page }) => {
+test("cash takes the amount, a category and Cash; it keeps a note and can be deleted", async ({ signedIn: page }) => {
   await openMoney(page);
   await expect(page.getByText("Nothing yet.")).toBeVisible();
 
-  await page.getByRole("button", { name: "Add cash" }).click();
-  const sheet = page.getByRole("dialog", { name: "Cash payment" });
+  await page.getByRole("button", { name: "Add payment" }).click();
+  const sheet = page.getByRole("dialog", { name: "Paid by hand" });
   await sheet.getByLabel("Amount").fill("50");
-  await expect(sheet.getByRole("button", { name: "Add ₹50" })).toBeDisabled();
+  await expect(sheet.getByRole("button", { name: "Cash ₹50" })).toBeDisabled();
   await sheet.getByRole("button", { name: "Food out" }).click();
-  await sheet.getByRole("button", { name: "Add ₹50" }).click();
+  await sheet.getByRole("button", { name: "Cash ₹50" }).click();
 
   await expect(row(page, /^Cash Food out ₹50$/)).toBeVisible();
   await expect(day(page, "Today")).toContainText("Today₹50");
@@ -107,6 +107,35 @@ test("cash takes the amount, a category and Add; it keeps a note and can be dele
   await page.getByRole("dialog", { name: "Delete this payment?" }).getByRole("button", { name: "Delete payment" }).click();
   await expect(page.getByText("Nothing yet.")).toBeVisible();
   await expect.poll(() => serverRows(page.request, "money_entries")).toEqual([]);
+});
+
+test("UPI by hand waits for ICICI's record, and files the record itself when it's already in", async ({ signedIn: page }) => {
+  await seed(page, [payment("rrn:111111111111", "A CAFE", 12_000, "2026-10-07")]);
+  await openMoney(page);
+  const add = async (amount: string, category: string) => {
+    await page.getByRole("button", { name: "Add payment" }).click();
+    const sheet = page.getByRole("dialog", { name: "Paid by hand" });
+    await sheet.getByLabel("Amount").fill(amount);
+    await sheet.getByRole("button", { name: category }).click();
+    await sheet.getByRole("button", { name: new RegExp(`^UPI ₹${amount}$`) }).click();
+  };
+
+  // No record yet: a placeholder, which the Mac fills in when the record comes.
+  await add("50", "Food out");
+  await expect(row(page, /^UPI Food out · until ICICI's record ₹50$/)).toBeVisible();
+
+  // The record is already here: it takes the category, and no second row is made.
+  await add("120", "Groceries");
+  await expect(page.getByText("ICICI's ₹120 to A CAFE is filed under Groceries")).toBeVisible();
+  await expect(row(page, /^A CAFE Groceries ₹120$/)).toBeVisible();
+  await expect(day(page, "Today")).toContainText("Today₹170");
+
+  await expect
+    .poll(async () => (await serverRows<{ party: string; source: string; account: string; kind: string; category: string }>(page.request, "money_entries")).map((e) => [e.party, e.source, e.account, e.kind, e.category]).sort())
+    .toEqual([
+      ["A CAFE", "text", "savings", "upi", "Groceries"],
+      ["UPI", "manual", "savings", "upi", "Food out"],
+    ]);
 });
 
 test("the month reads what's left a day, with rent and an autopay set aside and a one-off outside the budget", async ({ signedIn: page }) => {
@@ -269,7 +298,7 @@ test.describe("on a Mac-sized window", () => {
     });
     const verified = (isUserVerified: boolean) => cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified });
     const unlockButton = page.getByRole("button", { name: "Unlock", exact: true });
-    const addCash = page.getByRole("button", { name: "Add cash" });
+    const addCash = page.getByRole("button", { name: "Add payment" });
 
     await page.getByRole("link", { name: "Tracker" }).click();
     await page.getByRole("tab", { name: "Patterns" }).click();

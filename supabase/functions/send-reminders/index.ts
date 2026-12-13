@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { dispatchConfig, dispatchDeliver, needsDueCount, shouldDispatch } from "./dispatch.ts";
 import { jobsFor, notYetSent, parseMode } from "./jobq.ts";
-import { unreadMessages } from "./money.ts";
+import { statementReminder, unreadMessages } from "./money.ts";
 import { vapidFor, vapidKeys } from "./vapid.ts";
 import {
   addDays,
@@ -298,6 +298,12 @@ Deno.serve(async (req) => {
       msgs.push(...unreadMessages(pin, unread ? JSON.parse(await unread.text()) : null, Date.now()));
     } catch {
       // cut short mid-upload: the next run reads it whole
+    }
+
+    // 9) Sunday morning: save the week's statement, while Money is in use (money.ts).
+    if (ist.getDay() === 0) {
+      const { count } = await sb.from("money_entries").select("id", { count: "exact", head: true }).eq("device_id", pin);
+      msgs.push(...statementReminder(pin, date, ist.getDay(), ist.getHours(), (count ?? 0) > 0));
     }
   }
 

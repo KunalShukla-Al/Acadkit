@@ -1,7 +1,7 @@
 #!/bin/bash
 # The Mac side of the study sync: the auto-sync tick, the launch agent that keeps the folder
 # watcher running (scripts/mac/watch.mjs), the night shift's, the Desk's Ask listener, Money's
-# reader of ICICI's texts and emails, and the Finder's Quick Action. Run
+# reader of ICICI's texts, emails and statements, and the Finder's Quick Action. Run
 # from the repo the Mac syncs from, after pulling:
 #   npm run mac:install
 set -euo pipefail
@@ -45,7 +45,7 @@ launchctl bootout "gui/$(id -u)/com.acadkit.deskask" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$ASK"
 echo "Desk: questions asked on the phone are answered here. Log: ~/Library/Logs/AcadKit/desk-ask.log"
 
-# Money: ICICI's new texts and emails every minute (scripts/mac/money.sh). Its first run starts
+# Money: ICICI's new texts, emails and statements every minute (scripts/mac/money.sh). Its first run starts
 # after the newest message, which shows Messages is open to bash.
 MONEY="$HOME/Library/LaunchAgents/com.acadkit.money.plist"
 sed -e "s|__HOME__|$HOME|g" -e "s|__REPO__|$REPO|g" "$REPO/scripts/mac/com.acadkit.money.plist" > "$MONEY"
@@ -58,7 +58,7 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
   sleep 1
 done
 if read_from texts && read_from mail; then
-  echo "Money: reading ICICI's texts and emails every minute. Log: ~/Library/Logs/AcadKit/money.log"
+  echo "Money: reading ICICI's texts, emails and statements every minute. Log: ~/Library/Logs/AcadKit/money.log"
 elif read_from texts; then
   echo "Money: reading texts, but not Mail. Check Mail has the Gmail that gets ICICI's emails, then run this again. Log: ~/Library/Logs/AcadKit/money.log"
 else

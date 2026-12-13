@@ -5,6 +5,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_CATEGORIES, isTransferKind, teach, type Lesson } from "@acadkit/core/money";
+import { bankRecordFor } from "@/lib/money";
 import {
   fetchMoneyEntries,
   fetchMoneyRules,
@@ -62,9 +63,16 @@ export function useSetBudget() {
   });
 }
 
-/** A cash payment, logged by hand. The row is made here, so the queued write and the row on screen are one. */
-export function useAddCash() {
+/**
+ * A payment logged by hand: cash, or a UPI payment that ICICI's record fills in once it comes (the
+ * Mac's matchPlaceholders). When that record is already here, the category goes on it and no
+ * second row is made; it's returned so the sheet can say so. Rows are made here, so the queued
+ * write and the row on screen are one.
+ */
+export function useAddByHand() {
   const pin = usePin();
+  const qc = useQueryClient();
+  const update = useUpdateMoneyEntry();
   const add = useOptimistic<MoneyEntry, MoneyEntry[]>({
     pin,
     root: "money-entries",
@@ -72,17 +80,24 @@ export function useAddCash() {
     updater: (old, row) => [row, ...(old ?? [])],
     errorMessage: "Couldn't add that payment",
   });
-  return (v: { amount_paise: number; category: string; date: string }) => {
+  return (v: { amount_paise: number; category: string; date: string; way: "cash" | "upi" }): MoneyEntry | null => {
+    if (v.way === "upi") {
+      const record = bankRecordFor(qc.getQueryData<MoneyEntry[]>(["money-entries", pin]) ?? [], v.amount_paise, v.date);
+      if (record) {
+        update.mutate({ id: record.id, patch: { category: v.category } });
+        return record;
+      }
+    }
     const id = crypto.randomUUID();
     add.mutate({
       id,
       key: `manual:${id}`,
-      account: "cash",
+      account: v.way === "cash" ? "cash" : "savings",
       direction: "out",
-      kind: "cash",
+      kind: v.way === "cash" ? "cash" : "upi",
       date: v.date,
       amount_paise: v.amount_paise,
-      party: "Cash",
+      party: v.way === "cash" ? "Cash" : "UPI",
       reverses: null,
       source: "manual",
       category: v.category,
@@ -92,6 +107,7 @@ export function useAddCash() {
       note: null,
       logged_at: new Date().toISOString(),
     });
+    return null;
   };
 }
 

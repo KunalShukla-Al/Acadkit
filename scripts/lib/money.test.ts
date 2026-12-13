@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, Event } from "../../packages/core/src/icici.ts";
 import { emlx } from "./fixtures/emlx.ts";
-import { keepWaiting, matchConfirm, planUpload, readEmails, readTexts, shiftDay, unreadTimes } from "./money.mjs";
+import { keepWaiting, matchConfirm, matchPlaceholders, missed, planUpload, readEmails, readTexts, shiftDay, unreadTimes } from "./money.mjs";
 
 const AT = "2026-12-13T08:00:00.000Z";
 
@@ -180,5 +180,66 @@ describe("unreadTimes", () => {
   it("keeps the latest 20 arrival times and no text", () => {
     const lines = Array.from({ length: 25 }, (_, i) => ({ at: `t${i}`, text: "secret", source: "text" }));
     expect(unreadTimes(lines)).toEqual(lines.slice(5).map((l) => l.at));
+  });
+});
+
+/** A stored or new row, as the upload compares them. */
+const stored = (over: Record<string, unknown> = {}) => ({
+  id: "s1",
+  key: "rrn:111111111111",
+  account: "savings",
+  direction: "out",
+  kind: "upi",
+  amount_paise: 5_000,
+  date: "2026-12-13",
+  source: "text",
+  logged_at: "2026-12-13T09:00:00Z",
+  ...over,
+});
+
+describe("missed", () => {
+  it("keeps a statement row with a reference: its key dedupes it", () => {
+    expect(missed([stored({ key: "rrn:222222222222" })], [stored()])).toHaveLength(1);
+  });
+
+  it("drops a row without one that a stored payment matches within a day, each payment once", () => {
+    const card = (date: string) => stored({ key: `savings|out|${date}|5000|ASHOPMAR`, kind: "card", date });
+    const rows = [card("2026-12-14"), card("2026-12-14"), card("2026-12-20")];
+    expect(missed(rows, [stored({ kind: "card", key: "savings|out|2026-12-13|5000|ASHOP" })])).toEqual([rows[1], rows[2]]);
+  });
+
+  it("matches only the same account, direction and amount", () => {
+    const row = stored({ key: "savings|out|2026-12-13|5000|FEE" });
+    expect(missed([row], [stored({ account: "credit" }), stored({ direction: "in" }), stored({ amount_paise: 5_001 })])).toEqual([row]);
+  });
+});
+
+describe("matchPlaceholders", () => {
+  const placeholder = (id: string, date: string, over: Record<string, unknown> = {}) =>
+    stored({ id, key: `manual:${id}`, source: "manual", date, ...over });
+
+  it("fills a UPI payment logged by hand with the first bank record of its amount within a day", () => {
+    const row = stored({ date: "2026-12-14" });
+    expect(matchPlaceholders([row], [placeholder("p1", "2026-12-13")])).toEqual({ fills: [{ id: "p1", row }], rest: [] });
+  });
+
+  it("takes the nearest day, and fills each placeholder once", () => {
+    const rows = [stored({ key: "rrn:1", date: "2026-12-13" }), stored({ key: "rrn:2", date: "2026-12-13" }), stored({ key: "rrn:3", date: "2026-12-13" })];
+    const { fills, rest } = matchPlaceholders(rows, [placeholder("far", "2026-12-12"), placeholder("near", "2026-12-13")]);
+    expect(fills).toEqual([
+      { id: "near", row: rows[0] },
+      { id: "far", row: rows[1] },
+    ]);
+    expect(rest).toEqual([rows[2]]);
+  });
+
+  it("leaves other amounts, days, kinds and money in alone", () => {
+    const rows = [
+      stored({ amount_paise: 6_000 }),
+      stored({ date: "2026-12-16" }),
+      stored({ kind: "card" }),
+      stored({ direction: "in" }),
+    ];
+    expect(matchPlaceholders(rows, [placeholder("p1", "2026-12-13")])).toEqual({ fills: [], rest: rows });
   });
 });
