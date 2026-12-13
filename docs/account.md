@@ -7,7 +7,7 @@ Settings → Data has two buttons that cover the account:
 
 This page records what each one reaches, and what a restore brings back. It closes blocker 9 with the all-or-nothing import, and PR slice 5 in [v2.md](v2.md).
 
-As of 1 Dec 2026: migrations through `068`. Policies were read from the live database on 27 Nov.
+As of 13 Dec 2026: migrations through `074`. Policies were read from the live database on 27 Nov, and Money's from migration 074.
 
 ## Tables
 
@@ -31,6 +31,7 @@ Every table is keyed by `device_id` (the PIN). "App may delete" is the signed-in
 | `desk_progress` | yes (`desk_progress`) | yes | yes | app (`src/api/desk.ts`) | 065 |
 | `syllabus_progress` | yes (`syllabus_ticks`) | yes | yes | app (`src/api/units.ts`) | 034 |
 | `active_days` | no: the app may write it but not read it | yes | insert only | app (`src/lib/activity.ts`) | 039 |
+| `money_entries`, `money_rules`, `money_upcoming`, `money_subscriptions`, `money_settings` | not yet: they join with the Money page ([money.md](money.md)) | yes | yes | Mac (`scripts/lib/money.mjs`), app | 074 |
 
 ### Kept by reset, left out of export
 
