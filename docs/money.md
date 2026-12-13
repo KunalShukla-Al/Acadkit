@@ -5,13 +5,14 @@ line tells me what I can still spend today, and the habit tracker sees what the 
 
 ## Done means
 
-- A payment shows on my iPhone within 2 minutes while the Mac is awake. I type nothing but cash.
+- A payment with a text or email shows on my iPhone within 2 minutes while the Mac is awake.
 - A payment that arrives by text, email and statement counts once. OTPs, offers, notices and "to
   be debited" texts never become spends.
 - The month reads "₹X left · ₹Y a day for N days", with rent, autopays and EMIs already set aside
   and one-offs kept outside.
 - Moving one entry to a category teaches its merchant, under every spelling ICICI uses for it.
-- A cash spend takes two taps after the amount.
+- A payment I log by hand takes three taps after the amount, and the bank's record of it later
+  fills it in instead of adding a second one.
 - No message, email or statement text leaves the Mac. Only the parsed fields do.
 
 ## Decisions
@@ -22,9 +23,10 @@ line tells me what I can still spend today, and the habit tracker sees what the 
 | Accounts | ICICI only: the savings account (UPI, debit card, bill pay) and the credit card |
 | Sources | ICICI's texts; ICICI's alert emails, through Mail on the Mac; statements I download |
 | Emails | From 7 Jan 2027 ICICI emails, and no longer texts, payments of ₹500 or less: 7 in 10 of mine. The Gmail that gets ICICI's emails is added to Mail on the Mac, and Mail stays open, hidden |
-| Statements | An iMobile statement PDF landing in Downloads adds only what texts and emails missed: bank charges, interest, a lost text. The PDF stays where it is. A notification on the 2nd asks for last month's |
+| Statements | An iMobile statement PDF landing in Downloads adds only what texts and emails missed: small Google Pay payments, bank charges, interest, a lost text. The PDF stays where it is. A notification on Sunday morning asks for the week's |
+| Google Pay | From 7 Jan 2027 a Google Pay payment of ₹500 or less gets no text and no email: ICICI emails only iMobile's UPI payments. I keep Google Pay, log most small payments by hand, and the Sunday statement fills in the rest |
 | UPI Lite | Not used |
-| Cash | No ATM. Each cash spend is logged by hand: the amount, then a category |
+| Logged by hand | Cash, and small Google Pay payments: the amount, a category, then cash or UPI. A UPI payment logged by hand is a placeholder: the first text, email or statement row with the same amount within a day takes its place and keeps its category and note. Cash never matches, since no bank record has it. No ATM |
 | Money in | Every credit counts: UPI, NEFT, RTGS, cash deposits and interest |
 | Refunds | A UPI reversal cancels the payment it names. Money in from a merchant comes off that merchant's spending |
 | Transfers | Money sent to a bank account (IMPS, NEFT) and cash taken out at a branch show in a Transfers line, outside spent and the budget. One tap turns a transfer into a spend |
@@ -181,7 +183,7 @@ are written by hand: no real names, references or balances.
    merchant rules, the button beside the greeting, and the shared lock.
 6. Budget, monthly payments set aside, one-offs, upcoming payments and the subscriptions list.
 7. Money in: credits, refunds, transfers, settling, and People.
-8. Statements: the Downloads watcher, the reconcile and the reminder on the 2nd.
+8. Statements: the Downloads watcher, the reconcile, placeholders filled in, and the Sunday reminder.
 9. The over-pace nudge and the Sunday summary.
 10. Tracker link. This needs the tracker (#131) merged first.
 11. Design: three directions on the real page, I pick one, then the polish pass.
@@ -195,6 +197,8 @@ are written by hand: no real names, references or balances.
 - Decoder: a real `attributedBody` blob gives the right text.
 - Statement: rows that match entries add nothing; a charge row adds one charge; reading the same
   PDF twice adds nothing.
+- Placeholder: a UPI payment logged by hand and its statement row become one entry that keeps the
+  category; a cash entry of the same amount stays apart.
 - EMI: a bill payment and the card's "payment received" text become one EMI spend.
 - Numbers: a known month with rent, autopays, a one-off and a transfer gives known "left" and "a
   day".
