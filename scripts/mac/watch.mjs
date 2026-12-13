@@ -16,6 +16,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
 import { studyRoots } from "../lib/roots.mjs";
+import { isAsset } from "../lib/walk.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { heard, listen } from "./link.mjs";
 import { openFromPhone } from "./open.mjs";
@@ -46,14 +47,15 @@ const SRC_INPUT = /^_src\/(acadkit_[^/]+\.json|_html(\/.*)?|pyq_dataset\/(questi
 
 /**
  * Changes the sync never sees: hidden and Office lock files, Python's caches,
- * top-level "_" folders, and in _src everything but what reaches the app. The tick's
- * changed-since-the-last-sync check uses it too (scripts/mac/first-change.mjs).
+ * fonts and archives, "_" folders at any depth, and in _src everything but what
+ * reaches the app. The tick's changed-since-the-last-sync check uses it too
+ * (scripts/mac/first-change.mjs).
  */
 export function ignored(rel) {
   const parts = String(rel).split(path.sep);
   if (parts.some((p) => p.startsWith(".") || p.startsWith("~$") || p === "__pycache__")) return true;
   if (parts[0] === "_src") return !SRC_INPUT.test(parts.join("/"));
-  return parts[0].startsWith("_");
+  return parts.some((p) => p.startsWith("_")) || isAsset(parts[parts.length - 1]);
 }
 
 /**
