@@ -6,7 +6,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { offlineStore, openIdb, type AsyncStore } from "@/lib/offlineStore";
 import { emptyData, readData, type TrackerData } from "@/lib/tracker";
-import type { PinLock } from "@/lib/trackerLock";
+import type { DeviceLock } from "@/lib/trackerLock";
 
 const DATA_KEY = "tracker";
 const LOCK_KEY = "tracker-lock";
@@ -14,7 +14,7 @@ const LOCK_KEY = "tracker-lock";
 export interface TrackerState {
   ready: boolean;
   data: TrackerData;
-  lock: PinLock | null;
+  lock: DeviceLock | null;
 }
 
 export interface TrackerStore {
@@ -24,15 +24,15 @@ export interface TrackerStore {
   subscribe(listener: () => void): () => void;
   /** Applies `change` at once and resolves when it's saved. */
   update(change: (data: TrackerData) => TrackerData): Promise<void>;
-  setLock(lock: PinLock | null): Promise<void>;
-  /** Deletes every entry, weight and the PIN. */
+  setLock(lock: DeviceLock | null): Promise<void>;
+  /** Deletes every entry and weight, and the lock with them. */
   erase(): Promise<void>;
 }
 
-function readLock(raw: string | null): PinLock | null {
+function readLock(raw: string | null): DeviceLock | null {
   try {
-    const lock = raw ? (JSON.parse(raw) as PinLock) : null;
-    return lock && typeof lock.salt === "string" && typeof lock.hash === "string" && lock.iterations > 0 ? lock : null;
+    const lock = raw ? (JSON.parse(raw) as DeviceLock) : null;
+    return lock && typeof lock.credentialId === "string" && lock.credentialId ? { credentialId: lock.credentialId } : null;
   } catch {
     return null;
   }

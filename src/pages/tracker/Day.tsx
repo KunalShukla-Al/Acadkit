@@ -9,6 +9,11 @@ import { bump, COUNTS, emptyDay, LIMITS, removeDay, reviewDue, saveDay, type Day
 import { trackerStore, useTracker } from "@/lib/trackerStore";
 import { formatDate, todayISO } from "@acadkit/core/dates";
 
+const MINUTES = [
+  { key: "studyMin", label: "Study" },
+  { key: "exerciseMin", label: "Walk/exercise" },
+] as const;
+
 /** Saves `change`, saying so if this device refuses to keep it. */
 function save(change: (data: TrackerData) => TrackerData) {
   trackerStore()
@@ -67,11 +72,13 @@ export default function TrackerDay() {
       </div>
 
       <div className="card space-y-4 p-4">
-        <div className="flex items-center gap-2">
-          <span className="flex-1 text-sm font-semibold">Walk/exercise</span>
-          <NumberField label="Walk/exercise, minutes" value={entry.exerciseMin} max={LIMITS.exerciseMin} onChange={(n) => set({ exerciseMin: n })} className="w-20" />
-          <span className="w-8 text-sm text-muted">min</span>
-        </div>
+        {MINUTES.map(({ key, label }) => (
+          <div key={key} className="flex items-center gap-2">
+            <span className="flex-1 text-sm font-semibold">{label}</span>
+            <NumberField label={`${label}, minutes`} value={entry[key]} max={LIMITS.minutes} onChange={(n) => set({ [key]: n })} className="w-20" />
+            <span className="w-8 text-sm text-muted">min</span>
+          </div>
+        ))}
         <Field label="Slept at">
           <Input type="time" value={entry.sleptAt} onChange={(e) => set({ sleptAt: e.target.value })} />
         </Field>

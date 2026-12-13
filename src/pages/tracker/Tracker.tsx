@@ -22,14 +22,15 @@ function trackerScreen(pathname: string): Screen {
 }
 
 export interface TrackerOutlet {
-  /** Keeps the section open after a PIN is set from inside it. */
+  /** Keeps the section open when the lock is turned on from inside it. */
   keepOpen: () => void;
 }
 
 /**
  * The tracker: Today's entry, the weekly totals and the History, under
- * one bar, all kept on this device (lib/trackerStore.ts). With a PIN it
- * opens locked, and locks again on leaving or after 30 s in the background.
+ * one bar, all kept on this device (lib/trackerStore.ts). With the lock on
+ * it opens with Face ID or Touch ID, and locks again on leaving or after 30 s
+ * in the background.
  */
 export default function Tracker() {
   const { pathname } = useLocation();

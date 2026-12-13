@@ -47,11 +47,11 @@ describe("the tracker's store", () => {
     expect(reopened.get().data.days["2026-12-13"].habit).toBe(2);
   });
 
-  it("erases entries and the PIN together", async () => {
+  it("erases entries and the lock together", async () => {
     const { storage, map } = memoryStorage();
     const store = createTrackerStore(storage);
     await store.update((d) => saveDay(d, { date: "2026-12-13", habit: 1 }));
-    await store.setLock({ salt: "00", hash: "11", iterations: 1 });
+    await store.setLock({ credentialId: "AQID" });
     expect(map.size).toBe(2);
 
     await store.erase();

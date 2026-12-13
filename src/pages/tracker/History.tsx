@@ -8,9 +8,9 @@ import { useTracker } from "@/lib/trackerStore";
 import { formatDate, todayISO } from "@acadkit/core/dates";
 import type { TrackerOutlet } from "@/pages/tracker/Tracker";
 
-/** "Habit 3 · Cigarettes 4 · Soft drinks 0 · 30 min · slept 23:40" */
+/** "Habit 3 · Cigarettes 4 · Soft drinks 0 · Study 90 min · Walk 30 min · slept 23:40" */
 function numbers(e: DayEntry): string {
-  const parts = [`Habit ${e.habit}`, `Cigarettes ${e.cigarettes}`, `Soft drinks ${e.softDrinks}`, `${e.exerciseMin} min`];
+  const parts = [`Habit ${e.habit}`, `Cigarettes ${e.cigarettes}`, `Soft drinks ${e.softDrinks}`, `Study ${e.studyMin} min`, `Walk ${e.exerciseMin} min`];
   if (e.sleptAt) parts.push(`slept ${e.sleptAt}`);
   return parts.join(" · ");
 }

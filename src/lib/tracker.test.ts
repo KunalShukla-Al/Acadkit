@@ -15,6 +15,7 @@ describe("saving a day", () => {
       habit: 3,
       cigarettes: 4,
       softDrinks: 0,
+      studyMin: 0,
       exerciseMin: 0,
       sleptAt: "23:40",
       trigger: "bored after class",
@@ -28,11 +29,12 @@ describe("saving a day", () => {
       habit: -3,
       cigarettes: 1.6,
       softDrinks: 5000,
+      studyMin: -20,
       exerciseMin: 2000,
       sleptAt: "25:10",
       trigger: "x".repeat(200),
     }).days["2026-12-13"];
-    expect(day).toMatchObject({ habit: 0, cigarettes: 2, softDrinks: 999, exerciseMin: 1440, sleptAt: "" });
+    expect(day).toMatchObject({ habit: 0, cigarettes: 2, softDrinks: 999, studyMin: 0, exerciseMin: 1440, sleptAt: "" });
     expect(day.trigger).toHaveLength(80);
   });
 
@@ -60,7 +62,8 @@ describe("saving a day", () => {
       weights: { "2026-12-07": 71.5, "2026-12-14": "heavy" },
     });
     expect(Object.keys(data.days)).toEqual(["2026-12-13"]);
-    expect(data.days["2026-12-13"]).toMatchObject({ date: "2026-12-13", habit: 0, cigarettes: 2 });
+    // An entry saved before Study existed reads it as 0.
+    expect(data.days["2026-12-13"]).toMatchObject({ date: "2026-12-13", habit: 0, cigarettes: 2, studyMin: 0 });
     expect(data.weights).toEqual({ "2026-12-07": 71.5 });
     expect(data.reviewedAt).toBeNull();
     expect(readData(null)).toEqual(emptyData());
@@ -78,8 +81,8 @@ describe("weekly totals", () => {
     let data = days(emptyData(), [
       ["2026-11-30", 5, { cigarettes: 10, softDrinks: 1, exerciseMin: 20 }],
       ["2026-12-06", 4, { cigarettes: 8 }],
-      ["2026-12-07", 3, { cigarettes: 6, exerciseMin: 30 }],
-      ["2026-12-13", 3, { cigarettes: 6, softDrinks: 1, exerciseMin: 45 }],
+      ["2026-12-07", 3, { cigarettes: 6, studyMin: 90, exerciseMin: 30 }],
+      ["2026-12-13", 3, { cigarettes: 6, softDrinks: 1, studyMin: 60, exerciseMin: 45 }],
     ]);
     data = saveWeight(saveWeight(data, "2026-11-30", 72.4), "2026-12-07", 71.8);
 
@@ -90,8 +93,8 @@ describe("weekly totals", () => {
       start: "2026-12-07",
       through: "2026-12-13",
       current: false,
-      totals: { habit: 6, cigarettes: 12, softDrinks: 1, exerciseMin: 75 },
-      before: { habit: 9, cigarettes: 18, softDrinks: 1, exerciseMin: 20 },
+      totals: { habit: 6, cigarettes: 12, softDrinks: 1, studyMin: 150, exerciseMin: 75 },
+      before: { habit: 9, cigarettes: 18, softDrinks: 1, studyMin: 0, exerciseMin: 20 },
       weight: 71.8,
       weightBefore: 72.4,
     });
@@ -168,14 +171,14 @@ describe("the six-week review", () => {
 describe("CSV export", () => {
   it("writes every entry oldest first, with its week's weight", () => {
     let data = days(emptyData(), [
-      ["2026-12-13", 3, { cigarettes: 4, sleptAt: "23:40", trigger: "bored after class" }],
+      ["2026-12-13", 3, { cigarettes: 4, studyMin: 120, sleptAt: "23:40", trigger: "bored after class" }],
       ["2026-12-07", 1, { note: 'said "no", went for a walk\nfelt fine' }],
     ]);
     data = saveWeight(data, "2026-12-07", 71.8);
     expect(toCsv(data).split("\r\n")).toEqual([
-      "date,habit,cigarettes,soft_drinks,exercise_min,slept_at,trigger,note,week_start,week_weight_kg",
-      '2026-12-07,1,0,0,0,,,"said ""no"", went for a walk\nfelt fine",2026-12-07,71.8',
-      "2026-12-13,3,4,0,0,23:40,bored after class,,2026-12-07,71.8",
+      "date,habit,cigarettes,soft_drinks,study_min,exercise_min,slept_at,trigger,note,week_start,week_weight_kg",
+      '2026-12-07,1,0,0,0,0,,,"said ""no"", went for a walk\nfelt fine",2026-12-07,71.8',
+      "2026-12-13,3,4,0,120,0,23:40,bored after class,,2026-12-07,71.8",
       "",
     ]);
   });

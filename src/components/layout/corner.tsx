@@ -153,7 +153,7 @@ export function MoreButton() {
   return (
     <button
       type="button"
-      aria-label="More: history, tracker and settings"
+      aria-label="More: history and settings"
       onPointerDown={() => void loadMenu()}
       onClick={() => window.dispatchEvent(new Event(OPEN_MORE))}
       className="flex w-full items-center gap-2 rounded-2xl bg-surface-2/70 px-3.5 py-2.5 text-sm font-bold text-ink transition-colors hover:bg-surface-2"

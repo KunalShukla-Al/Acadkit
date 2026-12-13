@@ -9,6 +9,7 @@ const LINES: { key: keyof Totals; label: string; unit?: string }[] = [
   { key: "habit", label: "Habit" },
   { key: "cigarettes", label: "Cigarettes" },
   { key: "softDrinks", label: "Soft drinks" },
+  { key: "studyMin", label: "Study", unit: " min" },
   { key: "exerciseMin", label: "Walk/exercise", unit: " min" },
 ];
 

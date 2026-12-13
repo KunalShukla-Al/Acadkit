@@ -3,16 +3,11 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 /** The fixtures' today is Wednesday 7 Oct 2026, so this week is Mon 5 to Wed 7 Oct so far. */
-const corner = (page: Page) => page.getByRole("button", { name: /Calendar\. Hold for/ });
+const bar = (page: Page) => page.getByRole("navigation", { name: "Primary" }).last();
 
-/** A held corner opens the menu; a right-click is what a held finger sends. */
-async function openFromCorner(page: Page, name: RegExp) {
-  await corner(page).click({ button: "right" });
-  await page.getByRole("dialog", { name: "More" }).getByRole("button", { name }).click();
-}
-
+/** The button beside Today's greeting. */
 async function openTracker(page: Page) {
-  await openFromCorner(page, /^tracker$/i);
+  await page.getByRole("link", { name: "Tracker" }).click();
   await expect(page).toHaveURL("/tracker");
 }
 
@@ -42,6 +37,7 @@ test("a day logged in the tracker stays after a restart, adds up by week, export
   await page.getByRole("button", { name: "Habit, plus one" }).click();
   await page.getByRole("button", { name: "Habit, minus one" }).click();
   await page.getByRole("button", { name: "Cigarettes, plus one" }).click();
+  await page.getByRole("textbox", { name: "Study, minutes" }).fill("90");
   await page.getByRole("textbox", { name: "Walk/exercise, minutes" }).fill("30");
   await page.getByLabel("Slept at").fill("23:40");
   await page.getByLabel("Trigger").fill("bored after class");
@@ -59,12 +55,13 @@ test("a day logged in the tracker stays after a restart, adds up by week, export
   await page.getByRole("tab", { name: "Today" }).click();
   await expect(page.getByRole("textbox", { name: "Habit" })).toHaveValue("2");
   await expect(page.getByRole("textbox", { name: "Cigarettes" })).toHaveValue("1");
+  await expect(page.getByRole("textbox", { name: "Study, minutes" })).toHaveValue("90");
   await expect(page.getByRole("textbox", { name: "Walk/exercise, minutes" })).toHaveValue("30");
   await expect(page.getByLabel("Trigger")).toHaveValue("bored after class");
 
   await page.getByRole("tab", { name: "Week" }).click();
   const week = page.getByRole("region", { name: "Week of 5 Oct" });
-  await expect(week.getByRole("listitem")).toHaveText(["Habit: 3", "Cigarettes: 1", "Soft drinks: 0", "Walk/exercise: 30 min"]);
+  await expect(week.getByRole("listitem")).toHaveText(["Habit: 3", "Cigarettes: 1", "Soft drinks: 0", "Study: 90 min", "Walk/exercise: 30 min"]);
   await week.getByRole("textbox", { name: /^Weight/ }).fill("71.8");
   await week.getByRole("textbox", { name: /^Weight/ }).press("Enter");
   await expect(week.getByRole("textbox", { name: /^Weight/ })).toHaveValue("71.8");
@@ -73,16 +70,16 @@ test("a day logged in the tracker stays after a restart, adds up by week, export
   await page.getByRole("tab", { name: "History" }).click();
   const days = page.getByRole("list", { name: "Days logged" }).getByRole("listitem");
   await expect(days).toHaveCount(2);
-  await expect(days.first()).toContainText("Habit 2 · Cigarettes 1 · Soft drinks 0 · 30 min · slept 23:40");
+  await expect(days.first()).toContainText("Habit 2 · Cigarettes 1 · Soft drinks 0 · Study 90 min · Walk 30 min · slept 23:40");
   await expect(days.first()).toContainText("bored after class");
 
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export CSV" }).click();
   const csv = await readFile((await (await download).path())!, "utf8");
   expect(csv.replace(/^\uFEFF/, "").split("\r\n")).toEqual([
-    "date,habit,cigarettes,soft_drinks,exercise_min,slept_at,trigger,note,week_start,week_weight_kg",
-    "2026-10-05,1,0,0,0,,,,2026-10-05,71.8",
-    "2026-10-07,2,1,0,30,23:40,bored after class,,2026-10-05,71.8",
+    "date,habit,cigarettes,soft_drinks,study_min,exercise_min,slept_at,trigger,note,week_start,week_weight_kg",
+    "2026-10-05,1,0,0,0,0,,,,2026-10-05,71.8",
+    "2026-10-07,2,1,0,90,30,23:40,bored after class,,2026-10-05,71.8",
     "",
   ]);
 
@@ -93,29 +90,32 @@ test("a day logged in the tracker stays after a restart, adds up by week, export
   expect(sent.filter((s) => /bored after class|tracker/i.test(s))).toEqual([]);
 });
 
-test("a PIN locks the tracker, and only that PIN opens it", async ({ signedIn: page }) => {
+test("Face ID or Touch ID locks the tracker, and only a verified face or finger opens it", async ({ signedIn: page, browserName }) => {
+  test.skip(browserName !== "chromium", "The stand-in for Face ID is Chromium's virtual authenticator");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  });
+
   await openTracker(page);
   await page.getByRole("tab", { name: "History" }).click();
-  await page.getByRole("button", { name: "Lock with a PIN" }).click();
-  await page.getByLabel("New PIN, 4 to 8 digits").fill("4821");
-  await page.getByLabel("The same PIN again").fill("4821");
-  await page.getByRole("button", { name: "Save PIN" }).click();
-  // Setting it from inside keeps the section open.
-  await expect(page.getByRole("button", { name: "Change PIN" })).toBeVisible();
+  await page.getByRole("button", { name: "Lock with Face ID or Touch ID" }).click();
+  // Turning it on from inside keeps the section open.
+  await expect(page.getByRole("button", { name: "Turn off the lock" })).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole("tab", { name: "History" })).toHaveCount(0);
-  await page.getByLabel("PIN", { exact: true }).fill("1111");
-  await page.getByRole("button", { name: "Open" }).click();
-  await expect(page.getByRole("alert")).toHaveText("That PIN doesn't match.");
+  await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: false });
+  await page.getByRole("button", { name: "Unlock", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("That didn't unlock it. Try again.");
 
-  await page.getByLabel("PIN", { exact: true }).fill("4821");
-  await page.getByRole("button", { name: "Open" }).click();
-  await expect(page.getByRole("button", { name: "Change PIN" })).toBeVisible();
+  await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: true });
+  await page.getByRole("button", { name: "Unlock", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Turn off the lock" })).toBeVisible();
 
   // Leaving the section locks it again.
-  await openFromCorner(page, /^settings$/i);
-  await expect(page).toHaveURL("/settings");
+  await bar(page).getByRole("link", { name: "Today" }).click();
   await openTracker(page);
-  await expect(page.getByLabel("PIN", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Unlock", exact: true })).toBeVisible();
 });

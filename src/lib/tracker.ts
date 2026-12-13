@@ -11,6 +11,7 @@ export interface DayEntry {
   habit: number;
   cigarettes: number;
   softDrinks: number;
+  studyMin: number;
   exerciseMin: number;
   /** "HH:MM", or "" when not given. */
   sleptAt: string;
@@ -36,7 +37,7 @@ export const COUNTS = [
 
 export type CountKey = (typeof COUNTS)[number]["key"];
 
-export const LIMITS = { count: 999, exerciseMin: 1440, trigger: 80, note: 280, weight: [20, 300] } as const;
+export const LIMITS = { count: 999, minutes: 1440, trigger: 80, note: 280, weight: [20, 300] } as const;
 
 /** Days from the start date to the review. */
 export const REVIEW_AFTER_DAYS = 42;
@@ -46,21 +47,22 @@ export function emptyData(): TrackerData {
 }
 
 export function emptyDay(date: string): DayEntry {
-  return { date, habit: 0, cigarettes: 0, softDrinks: 0, exerciseMin: 0, sleptAt: "", trigger: "", note: "" };
+  return { date, habit: 0, cigarettes: 0, softDrinks: 0, studyMin: 0, exerciseMin: 0, sleptAt: "", trigger: "", note: "" };
 }
 
 const whole = (n: unknown, max: number) => (Number.isFinite(n) ? Math.min(max, Math.max(0, Math.round(n as number))) : 0);
 const text = (s: unknown, max: number) => (typeof s === "string" ? s.slice(0, max) : "");
 const isDate = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
-/** An entry with every field in range: counts whole and 0–999, minutes 0–1440, a real time or none, short texts. */
+/** An entry with every field in range: counts whole and 0–999, minutes 0–1440, a real time or none, short texts. An entry saved before a field existed reads it as 0. */
 export function cleanDay(entry: Partial<DayEntry> & { date: string }): DayEntry {
   return {
     date: entry.date,
     habit: whole(entry.habit, LIMITS.count),
     cigarettes: whole(entry.cigarettes, LIMITS.count),
     softDrinks: whole(entry.softDrinks, LIMITS.count),
-    exerciseMin: whole(entry.exerciseMin, LIMITS.exerciseMin),
+    studyMin: whole(entry.studyMin, LIMITS.minutes),
+    exerciseMin: whole(entry.exerciseMin, LIMITS.minutes),
     sleptAt: typeof entry.sleptAt === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.sleptAt) ? entry.sleptAt : "",
     trigger: text(entry.trigger, LIMITS.trigger),
     note: text(entry.note, LIMITS.note),
@@ -125,18 +127,20 @@ export interface Totals {
   habit: number;
   cigarettes: number;
   softDrinks: number;
+  studyMin: number;
   exerciseMin: number;
 }
 
 /** What the days from `from` to `to`, both included, add up to. */
 export function totals(days: Record<string, DayEntry>, from: string, to: string): Totals {
-  const sum: Totals = { habit: 0, cigarettes: 0, softDrinks: 0, exerciseMin: 0 };
+  const sum: Totals = { habit: 0, cigarettes: 0, softDrinks: 0, studyMin: 0, exerciseMin: 0 };
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const e = days[d];
     if (!e) continue;
     sum.habit += e.habit;
     sum.cigarettes += e.cigarettes;
     sum.softDrinks += e.softDrinks;
+    sum.studyMin += e.studyMin;
     sum.exerciseMin += e.exerciseMin;
   }
   return sum;
@@ -222,7 +226,7 @@ export function reviewDue(data: TrackerData, today: string): Review | null {
 
 // ---------- export ----------
 
-const CSV_COLUMNS = ["date", "habit", "cigarettes", "soft_drinks", "exercise_min", "slept_at", "trigger", "note", "week_start", "week_weight_kg"];
+const CSV_COLUMNS = ["date", "habit", "cigarettes", "soft_drinks", "study_min", "exercise_min", "slept_at", "trigger", "note", "week_start", "week_weight_kg"];
 
 /**
  * A cell as a spreadsheet will read it. A value starting with = + - @ would
@@ -240,7 +244,7 @@ export function toCsv(data: TrackerData): string {
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((e) => {
       const week = weekOf(e.date);
-      return [e.date, e.habit, e.cigarettes, e.softDrinks, e.exerciseMin, e.sleptAt, e.trigger, e.note, week, data.weights[week] ?? ""]
+      return [e.date, e.habit, e.cigarettes, e.softDrinks, e.studyMin, e.exerciseMin, e.sleptAt, e.trigger, e.note, week, data.weights[week] ?? ""]
         .map(cell)
         .join(",");
     });
