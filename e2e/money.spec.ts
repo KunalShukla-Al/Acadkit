@@ -240,11 +240,12 @@ test("the month reads what's left a day, with rent and an autopay set aside and 
   await budget.getByRole("button", { name: "Save ₹15,000" }).click();
 
   // 15,000 - (18,552 - 18,000) - (8,000 + 199) = 6,249, over 25 days with today.
+  await expect(october).toContainText("25 days to go");
   await expect(october).toContainText("₹6,249 left");
-  await expect(october).toContainText("₹249 a day for 25 days");
-  await expect(october).toContainText("Spent ₹18,552, ₹18,000 of it one-offs");
-  await expect(october).toContainText("₹8,199 set aside for 2 monthly payments");
-  await expect(october.getByRole("button", { name: "Budget ₹15,000" })).toBeVisible();
+  await expect(october).toContainText("₹249 a day");
+  await expect(october).toContainText("₹552 spent · ₹8,199 set aside · ₹6,249 left of ₹15,000");
+  await expect(october).toContainText("₹18,000 in one-offs, outside the budget");
+  await expect(october.getByRole("button", { name: "Budget", exact: true })).toBeVisible();
 
   const comingUp = page.getByRole("region", { name: "Coming up" }).getByRole("listitem");
   await expect(comingUp).toHaveText([
