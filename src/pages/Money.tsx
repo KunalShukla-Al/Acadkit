@@ -44,7 +44,9 @@ function Entries() {
   const { data: rules = [] } = useMoneyRules();
   const { data: upcoming = [] } = useMoneyUpcoming();
   const { data: subscriptions = [] } = useMoneySubscriptions();
-  const budget = useMoneySettings().data?.budget_paise ?? null;
+  const settings = useMoneySettings().data;
+  const budget = settings?.budget_paise ?? null;
+  const cardInUse = settings?.card_in_use ?? false;
   const categories = useMoneyCategories();
   const [openId, setOpenId] = useState<string | null>(null);
   const [sheet, setSheet] = useState<"by hand" | "budget" | "subscriptions" | "people" | null>(null);
@@ -52,7 +54,7 @@ function Entries() {
   const today = todayISO();
   const all = useMemo(() => entries.data ?? [], [entries.data]);
   const days = useMemo(() => byDay(all), [all]);
-  const roles = useMemo(() => rolesOf(all, rules), [all, rules]);
+  const roles = useMemo(() => rolesOf(all, rules, cardInUse), [all, rules, cardInUse]);
   const back = useMemo(() => paidBack(all, roles), [all, roles]);
   const thisMonth = useMemo(() => month({ entries: all, upcoming, rules, budget, today, roles }), [all, upcoming, rules, budget, today, roles]);
   const lines = useMemo(() => recurring({ subscriptions, entries: all, upcoming, rules, today }), [subscriptions, all, upcoming, rules, today]);
@@ -109,7 +111,7 @@ function Entries() {
         onClose={() => setOpenId(null)}
       />
       <ByHandSheet open={sheet === "by hand"} categories={categories} onClose={close} />
-      <BudgetSheet open={sheet === "budget"} budget={budget} onClose={close} />
+      <BudgetSheet open={sheet === "budget"} budget={budget} cardInUse={cardInUse} onClose={close} />
       <SubscriptionsSheet open={sheet === "subscriptions"} lines={lines} today={today} onClose={close} />
       <PeopleSheet open={sheet === "people"} persons={persons} rules={rules} onClose={close} />
     </div>
@@ -152,7 +154,13 @@ function Day({
                 <span className="block truncate text-sm font-semibold">{nameOf(e)}</span>
                 <span className="mt-0.5 block text-xs text-muted">{lineOf(e, rules, roles.get(e.id)!, back.get(e.id))}</span>
               </span>
-              <span className={cn("tabular shrink-0 text-sm font-semibold", roles.get(e.id) === "cancelled" && "text-muted line-through")}>
+              <span
+                className={cn(
+                  "tabular shrink-0 text-sm font-semibold",
+                  roles.get(e.id) === "cancelled" && "text-muted line-through",
+                  roles.get(e.id) === "card" && "text-muted"
+                )}
+              >
                 {e.direction === "in" && "+"}
                 {rupees(e.amount_paise)}
               </span>

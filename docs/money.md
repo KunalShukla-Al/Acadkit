@@ -33,7 +33,7 @@ line tells me what I can still spend today, and the habit tracker sees what the 
 | One-offs | One tap marks any payment one-off, and anything over ₹15,000 asks once. A one-off counts in spent and sits outside the budget |
 | People | Each person shows a running balance: what I paid them, less what they sent me. A credit can still settle one payment. ICICI spells a person differently each way, so one tap merges two names |
 | EMIs | Credit card bill payments and loan EMIs count as spending in an EMIs line |
-| Credit card | Paused until August 2027. A "card in use" setting, off for now, makes the card's own spends count and its bill a transfer. A card spend while it's off sends a notification to switch it |
+| Credit card | Paused until August 2027. A "card in use" setting, off for now and under Budget, makes the card's own spends count and its bill a transfer. A card spend while it's off sends a notification to switch it |
 | Bank charges | Spending, in a Charges line, from statements: declined-payment fees, low-balance fees, deposit fees |
 | Past texts | None imported. Reading starts at the newest message on the day it's installed |
 | Storage | Plain Supabase tables behind my login and row-level security. Balances are never kept |

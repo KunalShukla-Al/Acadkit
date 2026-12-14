@@ -70,6 +70,9 @@ existing data or installs, a minor version for new features, a patch version for
 - The tracker's week cards show Smokes & drinks spending and all spending from Money, in place of
   the price × count estimate, from what the phone already holds: the tracker still makes no
   request.
+- "Credit card in use", under Budget and off to start: while it's off, the card's own spends count
+  nowhere and its bill counts as an EMI, and a card spend sends a push to switch it on. On, the
+  card's spends count and its bill is a transfer.
 - A tracker, opened from beside Today's greeting, for cutting down habits: one entry a day (Habit,
   urges not acted on, cigarettes, soft drinks, study and walk/exercise minutes, sleep time,
   trigger, note) with +1 / −1 buttons that keep the time of each tap. Weekly totals sit against

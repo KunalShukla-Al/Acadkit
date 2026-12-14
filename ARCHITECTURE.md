@@ -119,7 +119,8 @@ Supabase <- src/api/<table>.ts <- src/hooks/useData.ts (React Query) <- pages
   It shares the tracker's lock: `useLockGate` (`src/hooks/useLockGate.ts`) reads one unlocked flag for both
   pages, which leaving them or 30 s in the background clears. `rolesOf` in
   `packages/core/src/money.ts` gives each entry one role (spend, transfer, reversed, refund, paid
-  back, a person's, income), and the month's numbers, People and subscriptions read those roles.
+  back, a person's, income, or on the card while it isn't in use), and the month's numbers, People
+  and subscriptions read those roles.
   They're worked out on the page from the entries, the announced payments and the rules; nothing
   derived is stored. `send-reminders` works out the pace nudge and the Sunday summary from the
   same rules, in a bundled copy (`money-core.generated.js`): after editing

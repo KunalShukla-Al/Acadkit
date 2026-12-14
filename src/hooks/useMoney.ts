@@ -34,7 +34,9 @@ export function useMoneyOnDevice() {
   const pin = usePin();
   const entries = useQuery({ queryKey: ["money-entries", pin], queryFn: () => fetchMoneyEntries(pin), enabled: false });
   const rules = useQuery({ queryKey: ["money-rules", pin], queryFn: () => fetchMoneyRules(pin), enabled: false });
-  const roles = useMemo(() => (entries.data ? rolesOf(entries.data, rules.data ?? []) : null), [entries.data, rules.data]);
+  const settings = useQuery({ queryKey: ["money-settings", pin], queryFn: () => fetchMoneySettings(pin), enabled: false });
+  const cardInUse = settings.data?.card_in_use ?? false;
+  const roles = useMemo(() => (entries.data ? rolesOf(entries.data, rules.data ?? [], cardInUse) : null), [entries.data, rules.data, cardInUse]);
   if (!entries.data?.length || !roles) return null;
   return { entries: entries.data, rules: rules.data ?? [], roles, asOf: entries.dataUpdatedAt };
 }
@@ -74,6 +76,18 @@ export function useSetBudget() {
     name: "money.budget",
     updater: (old, budget_paise) => ({ categories: DEFAULT_CATEGORIES, card_in_use: false, ...old, budget_paise }),
     errorMessage: "Couldn't save the budget",
+  });
+}
+
+/** Whether the credit card is in use (rolesOf in core Money). */
+export function useSetCardInUse() {
+  const pin = usePin();
+  return useOptimistic<boolean, MoneySettings | null>({
+    pin,
+    root: "money-settings",
+    name: "money.card",
+    updater: (old, card_in_use) => ({ categories: DEFAULT_CATEGORIES, budget_paise: null, ...old, card_in_use }),
+    errorMessage: "Couldn't save that",
   });
 }
 

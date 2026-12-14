@@ -164,6 +164,32 @@ test("the tracker's week reads Money's spending from this device, and asks the s
   expect(asked).toEqual([]);
 });
 
+test("the credit card counts nowhere until it's in use, then its spends count and its bill is a transfer", async ({ signedIn: page }) => {
+  await seed(page, [
+    payment("rrn:111111111111", "A CAFE", 25_000, "2026-10-07", { account: "credit" }),
+    payment("bill:1", "Credit card bill", 20_000, "2026-10-06", { kind: "emi" }),
+  ]);
+  await openMoney(page);
+  await expect(row(page, /^A CAFE Other · on the card, not counted ₹250$/)).toBeVisible();
+  await expect(day(page, "Today")).toContainText("Today");
+  await expect(day(page, "Today")).not.toContainText("Today₹250");
+  await expect(day(page, "Yesterday")).toContainText("Yesterday₹200");
+
+  await page.getByRole("button", { name: "Set a budget" }).click();
+  const sheet = page.getByRole("dialog", { name: "Monthly budget" });
+  await sheet.getByRole("switch", { name: "Credit card in use" }).click();
+  await expect(sheet.getByText("Its spends count, and its bill is a transfer.")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await expect(row(page, /^A CAFE Other ₹250$/)).toBeVisible();
+  await expect(day(page, "Today")).toContainText("Today₹250");
+  await expect(row(page, /^Credit card bill Transfer to the card ₹200$/)).toBeVisible();
+  await expect(day(page, "Yesterday")).not.toContainText("Yesterday₹200");
+  await expect
+    .poll(async () => (await serverRows<{ card_in_use: boolean }>(page.request, "money_settings")).map((r) => r.card_in_use))
+    .toEqual([true]);
+});
+
 test("the month reads what's left a day, with rent and an autopay set aside and a one-off outside the budget", async ({ signedIn: page }) => {
   await seed(page, [
     payment("rrn:111111111111", "A LANDLORD", 800_000, "2026-09-05"),

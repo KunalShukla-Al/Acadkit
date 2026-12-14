@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { categoryOf, hasCategory, isMonthly, isTransferKind, personOf, rupees, type Role, type Rule } from "@acadkit/core/money";
+import { categoryOf, hasCategory, isCardBill, isMonthly, isTransferKind, personOf, rupees, type Role, type Rule } from "@acadkit/core/money";
 import { addDays, formatDate, todayISO } from "@acadkit/core/dates";
 import type { MoneyEntry } from "@/api/money";
 import { CategoryChips } from "@/components/money/category-chips";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
-import { Switch } from "@/components/ui/switch";
+import { Toggle } from "@/components/money/toggle";
 import { useDialog } from "@/hooks/useDialog";
 import { useDeleteMoneyEntry, useRecategorise, useSetMonthly, useSetPerson, useUpdateMoneyEntry } from "@/hooks/useMoney";
 import { useResetOn } from "@/hooks/useResetOn";
@@ -81,7 +81,17 @@ export function EntrySheet({
           {role === "cancelled" && <p className="text-sm text-muted">ICICI reversed this payment, so it counts nowhere.</p>}
           {role === "reversal" && <p className="text-sm text-muted">{reversalLine(entry, entries)}</p>}
 
+          {role === "card" && (
+            <p className="text-sm text-muted">
+              The credit card isn't in use, so this counts nowhere: its bill counts when it's paid. Using the card again? Switch it on under Budget.
+            </p>
+          )}
+          {role === "transfer" && isCardBill(entry) && (
+            <p className="text-sm text-muted">The credit card is in use, so its spends count and its bill is a transfer.</p>
+          )}
+
           {role === "transfer" &&
+            !isCardBill(entry) &&
             (asSpend ? (
               <div className="space-y-2">
                 <CategoryChips categories={categories} value={null} onPick={(c) => recategorise(entry, c)} />
@@ -96,7 +106,7 @@ export function EntrySheet({
               </div>
             ))}
 
-          {hasCategory(entry) && role !== "cancelled" && (
+          {hasCategory(entry) && role !== "cancelled" && role !== "card" && !(role === "transfer" && isCardBill(entry)) && (
             <div className="space-y-2">
               <CategoryChips categories={categories} value={categoryOf(entry, rules)} onPick={(c) => recategorise(entry, c)} />
               {isTransferKind(entry) ? (
@@ -252,18 +262,6 @@ function PaysBack({
           ))}
         </ul>
       )}
-    </div>
-  );
-}
-
-function Toggle({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <div className="flex items-center gap-3">
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold">{label}</span>
-        <span className="mt-0.5 block text-xs text-muted">{hint}</span>
-      </span>
-      <Switch checked={checked} onChange={onChange} label={label} tone="accent" />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 /** How the Money page writes an entry: its name, the line under it, and the days the list groups by. */
 
-import { categoryOf, hasCategory, HABIT_CATEGORY, isMonthly, rupees, spendIn, type Recurring, type Role, type Rule } from "@acadkit/core/money";
+import { categoryOf, hasCategory, HABIT_CATEGORY, isCardBill, isMonthly, rupees, spendIn, type Recurring, type Role, type Rule } from "@acadkit/core/money";
 import type { Kind } from "@acadkit/core/icici";
 import { addDays, formatDate } from "@acadkit/core/dates";
 import type { MoneyEntry } from "@/api/money";
@@ -36,7 +36,7 @@ export function nameOf(e: Pick<MoneyEntry, "party">): string {
 
 const kindOf = (e: Pick<MoneyEntry, "account" | "kind">) => (e.kind === "card" && e.account === "credit" ? "Credit card" : KINDS[e.kind]);
 
-const CREDITS: Record<Exclude<Role, "spend" | "transfer" | "cancelled">, string> = {
+const CREDITS: Record<Exclude<Role, "spend" | "transfer" | "cancelled" | "card">, string> = {
   reversal: "Reversal",
   refund: "Refund",
   settles: "Pays back a payment",
@@ -50,8 +50,10 @@ const CREDITS: Record<Exclude<Role, "spend" | "transfer" | "cancelled">, string>
  */
 export function lineOf(e: Shown, rules: Rule[], role: Role, back = 0): string {
   if (role === "income" && (e.kind === "deposit" || e.kind === "interest")) return KINDS[e.kind];
-  if (role !== "spend" && role !== "transfer" && role !== "cancelled") return CREDITS[role];
   const what = hasCategory(e) ? categoryOf(e, rules) : kindOf(e);
+  if (role === "card") return `${e.direction === "in" ? "Refund" : what} · on the card, not counted`;
+  if (role === "transfer" && isCardBill(e)) return "Transfer to the card";
+  if (role !== "spend" && role !== "transfer" && role !== "cancelled") return CREDITS[role];
   if (role === "cancelled") return `${what} · reversed`;
   if (back > 0) return `${what} · ${rupees(back)} back`;
   if (e.one_off) return `${what} · one-off`;

@@ -5,7 +5,8 @@
  *   arriving, saying when and never what;
  * - Sunday morning, a reminder to save the week's statement;
  * - today's spend passing its pace, once that day;
- * - Sunday evening, the week against the week before.
+ * - Sunday evening, the week against the week before;
+ * - a credit card spend while the card is set as not in use, so it isn't counted.
  * The numbers come from core Money's bundled copy. No Deno or npm imports, so Vitest can load it.
  */
 
@@ -23,6 +24,7 @@ export interface Ledger {
   rules: Rule[];
   upcoming: Announced[];
   budget: number | null;
+  cardInUse: boolean;
 }
 
 /** To the rupee: a push has no room for paise. */
@@ -90,7 +92,7 @@ export function paceNudge(pin: string, date: string, ledger: Ledger) {
 /** Sunday from 20:00 IST, once: the week against the week before, and where most of it went. */
 export function weekSummary(pin: string, date: string, weekday: number, hour: number, ledger: Ledger) {
   if (weekday !== 0 || hour < 20) return [];
-  const w = week(ledger.entries, ledger.rules, date);
+  const w = week(ledger.entries, ledger.rules, date, ledger.cardInUse);
   if (w.spent <= 0 && w.before <= 0) return [];
   const diff = Math.round(w.spent / 100) - Math.round(w.before / 100);
   const against =
@@ -105,4 +107,22 @@ export function weekSummary(pin: string, date: string, weekday: number, hour: nu
       url: "/money",
     },
   ];
+}
+
+/**
+ * Each spend on the credit card while it's set as not in use, within a day of logging: it counts
+ * nowhere until the switch under Budget is on. Says the amount, never the name.
+ */
+export function cardSpends(pin: string, spends: { id: string; amount_paise: number; logged_at: string }[], cardInUse: boolean, now: number) {
+  if (cardInUse) return [];
+  return spends
+    .filter((e) => now - Date.parse(e.logged_at) < 86_400_000)
+    .map((e) => ({
+      device_id: pin,
+      kind: "money_card",
+      ref: `money_card|${e.id}`,
+      title: "A credit card payment",
+      body: `${rupees(e.amount_paise)} went on the credit card, which Money has as not in use, so it isn't counted. Using the card again? Switch it on under Budget.`,
+      url: "/money",
+    }));
 }

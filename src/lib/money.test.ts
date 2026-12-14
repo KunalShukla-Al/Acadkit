@@ -51,6 +51,12 @@ describe("lineOf", () => {
     expect(lineOf(entry({ party: "A CAFE" }), [], "spend", 50_000)).toBe("Other · ₹500 back");
   });
 
+  it("says the card's own entries aren't counted while it isn't in use", () => {
+    expect(lineOf(entry({ account: "credit" }), [], "card")).toBe("Groceries · on the card, not counted");
+    expect(lineOf(entry({ account: "credit", direction: "in", kind: "refund" }), [], "card")).toBe("Refund · on the card, not counted");
+    expect(lineOf(entry({ kind: "emi", party: "Credit card bill" }), [], "transfer")).toBe("Transfer to the card");
+  });
+
   it("files a person's payments under People", () => {
     expect(lineOf(entry({ party: "A FRIEND" }), [{ party_key: "A FRIEND", category: null, person: "A FRIEND" }], "spend")).toBe("People");
   });

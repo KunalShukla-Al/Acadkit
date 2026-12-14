@@ -155,18 +155,27 @@ export function isMonthly(e: Counted & Pick<MoneyRow, "party" | "monthly" | "one
 /**
  * What an entry does to the numbers. Out: a spend, a transfer, or cancelled by a reversal.
  * In: the reversal itself (counts nowhere), a refund or a paid-back payment (each comes off
- * spending), money from a person (their balance), or income.
+ * spending), money from a person (their balance), or income. And either way, on the credit card
+ * while it isn't in use: its bill counts instead.
  */
-export type Role = "spend" | "transfer" | "cancelled" | "reversal" | "refund" | "settles" | "person" | "income";
+export type Role = "spend" | "transfer" | "cancelled" | "reversal" | "refund" | "settles" | "person" | "income" | "card";
+
+/** The savings account paying the credit card's bill (the parser names it). */
+export function isCardBill(e: Pick<MoneyRow, "account" | "direction" | "kind" | "party">): boolean {
+  return e.account === "savings" && e.direction === "out" && e.kind === "emi" && partyKey(e.party).startsWith("CREDIT CARD BILL");
+}
 
 /**
  * Each entry's role, by id. A credit from a name already paid is a refund from that merchant,
- * unless a tap has said the name is a person.
+ * unless a tap has said the name is a person. While the card isn't in use, its own entries count
+ * nowhere and its bill is the spend (an EMI); in use, its spends count and the bill is a transfer.
  */
-export function rolesOf(entries: MoneyRow[], rules: Rule[]): Map<string, Role> {
+export function rolesOf(entries: MoneyRow[], rules: Rule[], cardInUse = false): Map<string, Role> {
   const reversed = new Set(entries.flatMap((e) => (e.reverses ? [e.reverses] : [])));
   const paid = entries.filter((e) => e.direction === "out" && !reversed.has(e.key) && !isTransfer(e)).map((e) => e.party);
   const role = (e: MoneyRow): Role => {
+    if (e.account === "credit" && !cardInUse) return "card";
+    if (cardInUse && isCardBill(e)) return reversed.has(e.key) ? "cancelled" : "transfer";
     if (e.direction === "out") return reversed.has(e.key) ? "cancelled" : isTransfer(e) ? "transfer" : "spend";
     if (e.reverses) return "reversal";
     if (e.settles) return "settles";
@@ -319,18 +328,20 @@ export function month(args: {
   rules: Rule[];
   budget: number | null;
   today: string;
+  cardInUse?: boolean;
   /** From rolesOf, when the page has them already. */
   roles?: Map<string, Role>;
 }): Month {
   const { entries, upcoming, rules, budget, today } = args;
-  const roles = args.roles ?? rolesOf(entries, rules);
+  const roles = args.roles ?? rolesOf(entries, rules, args.cardInUse);
   const start = firstOf(today);
   const thisMonth = entries.filter((e) => e.date >= start && e.date <= today);
   const sum = (role: Role) => thisMonth.reduce((total, e) => (roles.get(e.id) === role ? total + e.amount_paise : total), 0);
   const total = spent(thisMonth, roles);
   const oneOffs = spent(thisMonth.filter((e) => e.one_off === true), roles);
-  // A cancelled payment was never paid: it neither sets aside next month's nor releases this month's.
-  const aside = setAside(entries.filter((e) => roles.get(e.id) !== "cancelled" && !e.reverses), upcoming, rules, today);
+  // Only spends set aside: a cancelled payment was never paid, and a card bill paid while the
+  // card is in use is a transfer.
+  const aside = setAside(entries.filter((e) => roles.get(e.id) === "spend"), upcoming, rules, today);
   const kept = aside.reduce((sum, a) => sum + a.paise, 0);
   const daysLeft = daysBetween(today, lastOf(today)) + 1;
   const left = budget === null ? null : budget - (total - oneOffs) - kept;
@@ -351,12 +362,19 @@ const OFF_PACE: Kind[] = ["emi", "charge"];
  * Today's spend, once it passes what "a day" allowed this morning: no monthly payments, EMIs,
  * charges or one-offs, less what came back today. Null within pace, or without a budget.
  */
-export function overPace(args: { entries: MoneyRow[]; upcoming: Announced[]; rules: Rule[]; budget: number | null; today: string }): { spent: number; allowed: number } | null {
-  const { entries, upcoming, rules, budget, today } = args;
-  const allowed = month({ entries: entries.filter((e) => e.date < today), upcoming, rules, budget, today }).perDay;
+export function overPace(args: {
+  entries: MoneyRow[];
+  upcoming: Announced[];
+  rules: Rule[];
+  budget: number | null;
+  today: string;
+  cardInUse?: boolean;
+}): { spent: number; allowed: number } | null {
+  const { entries, upcoming, rules, budget, today, cardInUse } = args;
+  const allowed = month({ entries: entries.filter((e) => e.date < today), upcoming, rules, budget, today, cardInUse }).perDay;
   if (allowed === null) return null;
   const counted = entries.filter((e) => e.date === today && !e.one_off && !isMonthly(e, rules) && !OFF_PACE.includes(e.kind));
-  const total = spent(counted, rolesOf(entries, rules));
+  const total = spent(counted, rolesOf(entries, rules, cardInUse));
   return total > allowed ? { spent: total, allowed } : null;
 }
 
@@ -389,8 +407,8 @@ export interface Week {
 }
 
 /** The week to today against the week before, and where most of it went. */
-export function week(entries: MoneyRow[], rules: Rule[], today: string): Week {
-  const roles = rolesOf(entries, rules);
+export function week(entries: MoneyRow[], rules: Rule[], today: string, cardInUse = false): Week {
+  const roles = rolesOf(entries, rules, cardInUse);
   const these = spendIn(entries, rules, roles, addDays(today, -6), today);
   const [top] = [...these.byCategory].filter(([, paise]) => paise > 0).sort((a, b) => b[1] - a[1]);
   return {

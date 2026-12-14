@@ -122,14 +122,21 @@ function isMonthly(e, rules) {
 	if (e.direction !== "out" || isTransfer(e) || e.one_off) return false;
 	return e.monthly ?? ruleFor(e.party, rules, "monthly")?.monthly ?? MONTHLY_KINDS.includes(e.kind);
 }
+/** The savings account paying the credit card's bill (the parser names it). */
+function isCardBill(e) {
+	return e.account === "savings" && e.direction === "out" && e.kind === "emi" && partyKey(e.party).startsWith("CREDIT CARD BILL");
+}
 /**
 * Each entry's role, by id. A credit from a name already paid is a refund from that merchant,
-* unless a tap has said the name is a person.
+* unless a tap has said the name is a person. While the card isn't in use, its own entries count
+* nowhere and its bill is the spend (an EMI); in use, its spends count and the bill is a transfer.
 */
-function rolesOf(entries, rules) {
+function rolesOf(entries, rules, cardInUse = false) {
 	const reversed = new Set(entries.flatMap((e) => e.reverses ? [e.reverses] : []));
 	const paid = entries.filter((e) => e.direction === "out" && !reversed.has(e.key) && !isTransfer(e)).map((e) => e.party);
 	const role = (e) => {
+		if (e.account === "credit" && !cardInUse) return "card";
+		if (cardInUse && isCardBill(e)) return reversed.has(e.key) ? "cancelled" : "transfer";
 		if (e.direction === "out") return reversed.has(e.key) ? "cancelled" : isTransfer(e) ? "transfer" : "spend";
 		if (e.reverses) return "reversal";
 		if (e.settles) return "settles";
@@ -241,13 +248,13 @@ function setAside(entries, upcoming, rules, today) {
 }
 function month(args) {
 	const { entries, upcoming, rules, budget, today } = args;
-	const roles = args.roles ?? rolesOf(entries, rules);
+	const roles = args.roles ?? rolesOf(entries, rules, args.cardInUse);
 	const start = firstOf(today);
 	const thisMonth = entries.filter((e) => e.date >= start && e.date <= today);
 	const sum = (role) => thisMonth.reduce((total, e) => roles.get(e.id) === role ? total + e.amount_paise : total, 0);
 	const total = spent(thisMonth, roles);
 	const oneOffs = spent(thisMonth.filter((e) => e.one_off === true), roles);
-	const aside = setAside(entries.filter((e) => roles.get(e.id) !== "cancelled" && !e.reverses), upcoming, rules, today);
+	const aside = setAside(entries.filter((e) => roles.get(e.id) === "spend"), upcoming, rules, today);
 	const kept = aside.reduce((sum, a) => sum + a.paise, 0);
 	const daysLeft = daysBetween(today, lastOf(today)) + 1;
 	const left = budget === null ? null : budget - (total - oneOffs) - kept;
@@ -278,16 +285,17 @@ var OFF_PACE = ["emi", "charge"];
 * charges or one-offs, less what came back today. Null within pace, or without a budget.
 */
 function overPace(args) {
-	const { entries, upcoming, rules, budget, today } = args;
+	const { entries, upcoming, rules, budget, today, cardInUse } = args;
 	const allowed = month({
 		entries: entries.filter((e) => e.date < today),
 		upcoming,
 		rules,
 		budget,
-		today
+		today,
+		cardInUse
 	}).perDay;
 	if (allowed === null) return null;
-	const total = spent(entries.filter((e) => e.date === today && !e.one_off && !isMonthly(e, rules) && !OFF_PACE.includes(e.kind)), rolesOf(entries, rules));
+	const total = spent(entries.filter((e) => e.date === today && !e.one_off && !isMonthly(e, rules) && !OFF_PACE.includes(e.kind)), rolesOf(entries, rules, cardInUse));
 	return total > allowed ? {
 		spent: total,
 		allowed
@@ -312,8 +320,8 @@ function spendIn(entries, rules, roles, from, to) {
 	};
 }
 /** The week to today against the week before, and where most of it went. */
-function week(entries, rules, today) {
-	const roles = rolesOf(entries, rules);
+function week(entries, rules, today, cardInUse = false) {
+	const roles = rolesOf(entries, rules, cardInUse);
 	const these = spendIn(entries, rules, roles, addDays(today, -6), today);
 	const [top] = [...these.byCategory].filter(([, paise]) => paise > 0).sort((a, b) => b[1] - a[1]);
 	return {
@@ -387,4 +395,4 @@ function rupees(paise) {
 	})}`;
 }
 //#endregion
-export { ASK_OVER, CATCH_ALL, DEFAULT_CATEGORIES, HABIT_CATEGORY, addMonths, asksOneOff, categoryOf, hasCategory, isMonthly, isTransfer, isTransferKind, month, overPace, paidBack, people, personOf, recurring, rolesOf, ruleFor, rupees, setAside, spendIn, spent, teach, week };
+export { ASK_OVER, CATCH_ALL, DEFAULT_CATEGORIES, HABIT_CATEGORY, addMonths, asksOneOff, categoryOf, hasCategory, isCardBill, isMonthly, isTransfer, isTransferKind, month, overPace, paidBack, people, personOf, recurring, rolesOf, ruleFor, rupees, setAside, spendIn, spent, teach, week };

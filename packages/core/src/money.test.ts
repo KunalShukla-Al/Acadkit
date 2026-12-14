@@ -153,6 +153,33 @@ describe("rolesOf, spent and paidBack", () => {
   });
 });
 
+describe("the credit card in use or not", () => {
+  const coffee = row("A CAFE", 25_000, "2026-10-03", { account: "credit" });
+  const back = row("A CAFE", 5_000, "2026-10-04", { account: "credit", direction: "in", kind: "refund" });
+  const bill = row("Credit card bill", 20_000, "2026-10-05", { kind: "emi" });
+  const loan = row("Loan EMI", 300_000, "2026-10-05", { kind: "emi" });
+  const entries = [coffee, back, bill, loan];
+
+  it("off: the card's own entries count nowhere, and its bill is the spend", () => {
+    const roles = rolesOf(entries, []);
+    expect([coffee, back, bill, loan].map((e) => roles.get(e.id))).toEqual(["card", "card", "spend", "spend"]);
+    expect(spent(entries, roles)).toBe(320_000);
+  });
+
+  it("in use: the card's spends and refunds count, and its bill is a transfer", () => {
+    const roles = rolesOf(entries, [], true);
+    expect([coffee, back, bill, loan].map((e) => roles.get(e.id))).toEqual(["spend", "refund", "transfer", "spend"]);
+    expect(spent(entries, roles)).toBe(320_000);
+  });
+
+  it("sets last month's bill aside only while the card is off", () => {
+    const september = [row("Credit card bill", 20_000, "2026-09-05", { kind: "emi" })];
+    const aside = (cardInUse: boolean) => month({ entries: september, upcoming: [], rules: [], budget: 1_000_000, today: "2026-10-01", cardInUse }).setAside;
+    expect(aside(false)).toBe(20_000);
+    expect(aside(true)).toBe(0);
+  });
+});
+
 describe("people", () => {
   it("keeps one balance under every name of a person: paid to them, less what they sent", () => {
     const lent = row("RAHUL K", 10_000, "2026-10-01");

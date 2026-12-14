@@ -5,13 +5,18 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { NumberPad } from "@/components/ui/number-pad";
 import { Sheet } from "@/components/ui/sheet";
-import { useSetBudget } from "@/hooks/useMoney";
+import { Toggle } from "@/components/money/toggle";
+import { useSetBudget, useSetCardInUse } from "@/hooks/useMoney";
 import { useResetOn } from "@/hooks/useResetOn";
 import { applyKey, padInput } from "@/lib/numberPad";
 
-/** One amount for the month from the 1st: everything but one-offs and transfers, rent included. */
-export function BudgetSheet({ open, budget, onClose }: { open: boolean; budget: number | null; onClose: () => void }) {
+/**
+ * One amount for the month from the 1st: everything but one-offs and transfers, rent included.
+ * Under it, whether the credit card is in use, which decides what of the card counts.
+ */
+export function BudgetSheet({ open, budget, cardInUse, onClose }: { open: boolean; budget: number | null; cardInUse: boolean; onClose: () => void }) {
   const save = useSetBudget();
+  const setCard = useSetCardInUse();
   const [amount, setAmount] = useState("");
   const [pad, setPad] = useState(false);
 
@@ -59,6 +64,14 @@ export function BudgetSheet({ open, budget, onClose }: { open: boolean; budget: 
           </Button>
         )}
       </form>
+      <div className="mt-5 border-t pt-4">
+        <Toggle
+          label="Credit card in use"
+          hint={cardInUse ? "Its spends count, and its bill is a transfer." : "Its spends don't count; its bill counts as an EMI when it's paid."}
+          checked={cardInUse}
+          onChange={(on) => setCard.mutate(on)}
+        />
+      </div>
     </Sheet>
   );
 }

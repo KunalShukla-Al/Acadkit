@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { notYetSent } from "./jobq.ts";
 import type { MoneyRow } from "./money-core.generated.js";
-import { paceNudge, statementReminder, unreadMessages, weekSummary, type Ledger } from "./money.ts";
+import { cardSpends, paceNudge, statementReminder, unreadMessages, weekSummary, type Ledger } from "./money.ts";
 
 const NOW = Date.parse("2026-12-13T20:00:00+05:30");
 
@@ -75,7 +75,7 @@ const row = (party: string, amount_paise: number, date: string, extra: Partial<M
 
 describe("paceNudge", () => {
   // ₹9,300 a month and nothing spent before today: ₹300 a day for the 31 days of October.
-  const ledger = (entries: MoneyRow[], budget: number | null = 930_000): Ledger => ({ entries, rules: [], upcoming: [], budget });
+  const ledger = (entries: MoneyRow[], budget: number | null = 930_000): Ledger => ({ entries, rules: [], upcoming: [], budget, cardInUse: false });
 
   it("goes once today's spend passes this morning's a day, under one ref for the day", () => {
     expect(paceNudge("1234", "2026-10-01", ledger([row("ZEPTO", 25_000, "2026-10-01")]))).toEqual([]);
@@ -108,7 +108,7 @@ describe("paceNudge", () => {
 
 describe("weekSummary", () => {
   const entries = [row("A SHOP", 100_000, "2026-10-04"), row("ZEPTO", 43_200, "2026-10-07"), row("ZOMATO", 30_000, "2026-10-10")];
-  const ledger: Ledger = { entries, rules: [], upcoming: [], budget: null };
+  const ledger: Ledger = { entries, rules: [], upcoming: [], budget: null, cardInUse: false };
 
   it("sends the week against the last on Sunday evening, with the biggest category", () => {
     expect(weekSummary("1234", "2026-10-11", 0, 20, ledger)).toEqual([
@@ -130,5 +130,30 @@ describe("weekSummary", () => {
     expect(weekSummary("1234", "2026-10-25", 0, 20, ledger)).toEqual([]);
     expect(weekSummary("1234", "2026-10-11", 0, 19, ledger)).toEqual([]);
     expect(weekSummary("1234", "2026-10-10", 6, 20, ledger)).toEqual([]);
+  });
+});
+
+describe("cardSpends", () => {
+  const now = Date.parse("2026-10-07T12:00:00Z");
+  const spends = [
+    { id: "c1", amount_paise: 25_000, logged_at: "2026-10-07T09:00:00Z" },
+    { id: "c2", amount_paise: 9_900, logged_at: "2026-10-05T09:00:00Z" },
+  ];
+
+  it("tells each card spend of the last day while the card isn't in use, by amount alone", () => {
+    expect(cardSpends("1234", spends, false, now)).toEqual([
+      {
+        device_id: "1234",
+        kind: "money_card",
+        ref: "money_card|c1",
+        title: "A credit card payment",
+        body: "₹250 went on the credit card, which Money has as not in use, so it isn't counted. Using the card again? Switch it on under Budget.",
+        url: "/money",
+      },
+    ]);
+  });
+
+  it("says nothing while the card is in use", () => {
+    expect(cardSpends("1234", spends, true, now)).toEqual([]);
   });
 });
