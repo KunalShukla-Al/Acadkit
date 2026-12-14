@@ -4,8 +4,19 @@
  */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { DEFAULT_CATEGORIES, teach } from "@acadkit/core/money";
-import { fetchMoneyEntries, fetchMoneyRules, fetchMoneySettings, type MoneyEntry, type MoneyRule } from "@/api/money";
+import { DEFAULT_CATEGORIES, teach, type Lesson } from "@acadkit/core/money";
+import {
+  fetchMoneyEntries,
+  fetchMoneyRules,
+  fetchMoneySettings,
+  fetchMoneySubscriptions,
+  fetchMoneyUpcoming,
+  type EntryPatch,
+  type MoneyEntry,
+  type MoneyRule,
+  type MoneySettings,
+  type RuleRow,
+} from "@/api/money";
 import { useOptimistic, usePin } from "@/hooks/useData";
 
 export function useMoneyEntries() {
@@ -18,11 +29,37 @@ export function useMoneyRules() {
   return useQuery({ queryKey: ["money-rules", pin], queryFn: () => fetchMoneyRules(pin) });
 }
 
+export function useMoneyUpcoming() {
+  const pin = usePin();
+  return useQuery({ queryKey: ["money-upcoming", pin], queryFn: () => fetchMoneyUpcoming(pin) });
+}
+
+export function useMoneySubscriptions() {
+  const pin = usePin();
+  return useQuery({ queryKey: ["money-subscriptions", pin], queryFn: () => fetchMoneySubscriptions(pin) });
+}
+
+/** The settings row, or null before one is written. */
+export function useMoneySettings() {
+  const pin = usePin();
+  return useQuery({ queryKey: ["money-settings", pin], queryFn: () => fetchMoneySettings(pin) });
+}
+
 /** The categories in use: the settings row's, or the ones a new row would start with. */
 export function useMoneyCategories(): string[] {
+  return useMoneySettings().data?.categories ?? DEFAULT_CATEGORIES;
+}
+
+/** The monthly budget, in paise; null takes it away. */
+export function useSetBudget() {
   const pin = usePin();
-  const { data } = useQuery({ queryKey: ["money-settings", pin], queryFn: () => fetchMoneySettings(pin) });
-  return data?.categories ?? DEFAULT_CATEGORIES;
+  return useOptimistic<number | null, MoneySettings | null>({
+    pin,
+    root: "money-settings",
+    name: "money.budget",
+    updater: (old, budget_paise) => ({ categories: DEFAULT_CATEGORIES, card_in_use: false, ...old, budget_paise }),
+    errorMessage: "Couldn't save the budget",
+  });
 }
 
 /** A cash payment, logged by hand. The row is made here, so the queued write and the row on screen are one. */
@@ -60,7 +97,7 @@ export function useAddCash() {
 
 export function useUpdateMoneyEntry() {
   const pin = usePin();
-  return useOptimistic<{ id: string; patch: Pick<Partial<MoneyEntry>, "category" | "note"> }, MoneyEntry[]>({
+  return useOptimistic<{ id: string; patch: EntryPatch }, MoneyEntry[]>({
     pin,
     root: "money-entries",
     name: "money.update",
@@ -81,30 +118,45 @@ export function useDeleteMoneyEntry() {
 }
 
 /**
- * Move a spend to a category. One logged by hand keeps it on the entry. One from the bank
- * teaches its merchant instead, so every payment to it moves, however ICICI spells the name.
+ * Teach a spend something: its category, or whether it's paid monthly. One logged by hand keeps
+ * it on the entry. One from the bank teaches its name instead, so every payment to it follows,
+ * however ICICI spells the name.
  */
-export function useRecategorise() {
+function useTeach() {
   const pin = usePin();
   const qc = useQueryClient();
   const update = useUpdateMoneyEntry();
-  const rules = useOptimistic<{ party_key: string; category: string }[], MoneyRule[]>({
+  const rules = useOptimistic<RuleRow[], MoneyRule[]>({
     pin,
     root: "money-rules",
     name: "money.teach",
     updater: (old, rows) => {
-      const taught = new Map(rows.map((r) => [r.party_key, r.category]));
-      const kept = (old ?? []).map((r) => (taught.has(r.party_key) ? { ...r, category: taught.get(r.party_key)! } : r));
-      const added = rows.filter((r) => !kept.some((k) => k.party_key === r.party_key)).map((r) => ({ ...r, monthly: null, person: null }));
+      const kept = (old ?? []).map((r) => ({ ...r, ...rows.find((t) => t.party_key === r.party_key) }));
+      const added = rows
+        .filter((t) => !kept.some((k) => k.party_key === t.party_key))
+        .map((t) => ({ category: null, monthly: null, person: null, ...t }));
       return [...kept, ...added];
     },
-    errorMessage: "Couldn't move that payment",
+    errorMessage: "Couldn't save that",
   });
 
-  return (entry: MoneyEntry, category: string) => {
-    if (entry.source === "manual") return update.mutate({ id: entry.id, patch: { category } });
-    rules.mutate(teach(entry.party, category, qc.getQueryData<MoneyRule[]>(["money-rules", pin]) ?? []));
-    // Its own category would outrank the rule.
-    if (entry.category !== null) update.mutate({ id: entry.id, patch: { category: null } });
+  return (entry: MoneyEntry, lesson: Lesson) => {
+    if (entry.source === "manual") return update.mutate({ id: entry.id, patch: lesson });
+    rules.mutate(teach(entry.party, lesson, qc.getQueryData<MoneyRule[]>(["money-rules", pin]) ?? []));
+    // What's set on the entry itself would outrank the rule.
+    const field = "category" in lesson ? "category" : "monthly";
+    if (entry[field] !== null) update.mutate({ id: entry.id, patch: { [field]: null } });
   };
+}
+
+/** Move a spend, and every payment to its name, to a category. */
+export function useRecategorise() {
+  const teachIt = useTeach();
+  return (entry: MoneyEntry, category: string) => teachIt(entry, { category });
+}
+
+/** Mark a spend's name as paid monthly (rent), or not. */
+export function useSetMonthly() {
+  const teachIt = useTeach();
+  return (entry: MoneyEntry, monthly: boolean) => teachIt(entry, { monthly });
 }

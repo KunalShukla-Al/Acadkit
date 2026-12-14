@@ -27,6 +27,8 @@ const TABLE_TO_KEY: Record<string, string> = {
   money_entries: "money-entries",
   money_rules: "money-rules",
   money_settings: "money-settings",
+  money_upcoming: "money-upcoming",
+  money_subscriptions: "money-subscriptions",
 };
 
 /**

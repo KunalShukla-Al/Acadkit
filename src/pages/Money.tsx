@@ -1,23 +1,34 @@
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
-import { rupees, spent, type CategoryRule } from "@acadkit/core/money";
+import { asksOneOff, month, recurring, rupees, spent, type Rule } from "@acadkit/core/money";
 import { todayISO } from "@acadkit/core/dates";
 import type { MoneyEntry } from "@/api/money";
+import { BudgetSheet } from "@/components/money/budget-sheet";
 import { CashSheet } from "@/components/money/cash-sheet";
 import { EntrySheet } from "@/components/money/entry-sheet";
+import { ComingUp, MonthCard, OneOffQuestions } from "@/components/money/month";
+import { SubscriptionsSheet } from "@/components/money/subscriptions-sheet";
 import { LockScreen } from "@/components/tracker/lock";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { useLockGate } from "@/hooks/useLockGate";
-import { useMoneyCategories, useMoneyEntries, useMoneyRules } from "@/hooks/useMoney";
+import {
+  useMoneyCategories,
+  useMoneyEntries,
+  useMoneyRules,
+  useMoneySettings,
+  useMoneySubscriptions,
+  useMoneyUpcoming,
+} from "@/hooks/useMoney";
 import { byDay, dayLabel, lineOf, nameOf } from "@/lib/money";
 
 /** Days the list shows at first, and adds each time it's asked for more. */
 const DAYS_SHOWN = 30;
 
 /**
- * Money (docs/money.md): every payment by day, logged from ICICI's texts and emails on the Mac,
- * and cash added by hand. With the tracker's lock on, it opens with Face ID or Touch ID.
+ * Money (docs/money.md): the month against the budget, then every payment by day, logged from
+ * ICICI's texts and emails on the Mac and cash added by hand. With the tracker's lock on, it
+ * opens with Face ID or Touch ID.
  */
 export default function Money() {
   const { ready, lock, locked } = useLockGate();
@@ -29,21 +40,43 @@ export default function Money() {
 function Entries() {
   const entries = useMoneyEntries();
   const { data: rules = [] } = useMoneyRules();
+  const { data: upcoming = [] } = useMoneyUpcoming();
+  const { data: subscriptions = [] } = useMoneySubscriptions();
+  const budget = useMoneySettings().data?.budget_paise ?? null;
   const categories = useMoneyCategories();
   const [openId, setOpenId] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [sheet, setSheet] = useState<"cash" | "budget" | "subscriptions" | null>(null);
   const [shown, setShown] = useState(DAYS_SHOWN);
-  const days = useMemo(() => byDay(entries.data ?? []), [entries.data]);
   const today = todayISO();
+  const all = useMemo(() => entries.data ?? [], [entries.data]);
+  const days = useMemo(() => byDay(all), [all]);
+  const thisMonth = useMemo(() => month({ entries: all, upcoming, rules, budget, today }), [all, upcoming, rules, budget, today]);
+  const lines = useMemo(() => recurring({ subscriptions, entries: all, upcoming, rules, today }), [subscriptions, all, upcoming, rules, today]);
+  const asks = all.filter((e) => e.date.slice(0, 7) === today.slice(0, 7) && asksOneOff(e, rules));
+  const close = () => setSheet(null);
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="flex items-center gap-3 px-1">
         <h1 className="flex-1 text-2xl font-extrabold tracking-tight lg:text-3xl">Money</h1>
-        <Button type="button" variant="secondary" size="sm" onClick={() => setAdding(true)}>
+        <Button type="button" variant="secondary" size="sm" onClick={() => setSheet("cash")}>
           <Plus className="h-4 w-4" aria-hidden /> Add cash
         </Button>
       </div>
+
+      {!entries.isPending && (
+        <>
+          <MonthCard
+            month={thisMonth}
+            budget={budget}
+            today={today}
+            onBudget={() => setSheet("budget")}
+            onSubscriptions={() => setSheet("subscriptions")}
+          />
+          <OneOffQuestions entries={asks} today={today} />
+          <ComingUp items={[...thisMonth.aside, ...thisMonth.later]} today={today} />
+        </>
+      )}
 
       {entries.isPending ? (
         <Skeleton className="h-64 w-full" />
@@ -67,7 +100,9 @@ function Entries() {
         categories={categories}
         onClose={() => setOpenId(null)}
       />
-      <CashSheet open={adding} categories={categories} onClose={() => setAdding(false)} />
+      <CashSheet open={sheet === "cash"} categories={categories} onClose={close} />
+      <BudgetSheet open={sheet === "budget"} budget={budget} onClose={close} />
+      <SubscriptionsSheet open={sheet === "subscriptions"} lines={lines} today={today} onClose={close} />
     </div>
   );
 }
@@ -83,7 +118,7 @@ function Day({
   date: string;
   entries: MoneyEntry[];
   today: string;
-  rules: CategoryRule[];
+  rules: Rule[];
   onOpen: (id: string) => void;
 }) {
   const total = spent(entries);

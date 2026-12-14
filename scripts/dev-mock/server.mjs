@@ -344,6 +344,12 @@ const COLUMN_DEFAULTS = {
     note: null,
     logged_at: new Date().toISOString(),
   }),
+  money_rules: () => ({ category: null, monthly: null, person: null }),
+  money_settings: () => ({
+    budget_paise: null,
+    categories: ["Food out", "Groceries", "Travel", "Shopping", "Bills & subscriptions", "Smokes & drinks", "People", "Study", "Other"],
+    card_in_use: false,
+  }),
 };
 
 /** Apply PostgREST-style `col=eq.value` / `in.(…)` filters. */

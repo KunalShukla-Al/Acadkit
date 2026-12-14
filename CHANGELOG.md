@@ -49,6 +49,12 @@ existing data or installs, a minor version for new features, a patch version for
   every payment to that merchant moves with it, however ICICI spells the name. Cash takes the
   amount, a category and Add. Any payment keeps a note. The tracker's Face ID lock closes Money
   too, and one unlock opens both. The data export and import carry Money (export version 3).
+- Money's month: one budget from the 1st, and what's left of it with a day's share. Rent,
+  autopays, standing instructions and EMIs are set aside on the 1st, at the amount ICICI announced
+  or else last month's, and a tap marks rent monthly. A spend over ₹15,000 asks once whether it's
+  a one-off, which counts in spent but stays outside the budget. Coming up lists each payment set
+  aside and what's announced for next month; Subscriptions lists every mandate and monthly payment
+  with what it costs a month.
 - A tracker, opened from beside Today's greeting, for cutting down habits: one entry a day (Habit,
   urges not acted on, cigarettes, soft drinks, study and walk/exercise minutes, sleep time,
   trigger, note) with +1 / −1 buttons that keep the time of each tap. Weekly totals sit against

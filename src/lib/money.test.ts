@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byDay, dayLabel, describeEntry, lineOf, nameOf } from "@/lib/money";
+import { byDay, dayLabel, describeEntry, dueLabel, lineOf, nameOf, recurringLine } from "@/lib/money";
 
 const entry = (over: Partial<Parameters<typeof lineOf>[0]> = {}) => ({
   account: "savings" as const,
@@ -9,6 +9,8 @@ const entry = (over: Partial<Parameters<typeof lineOf>[0]> = {}) => ({
   category: null,
   source: "text" as const,
   date: "2026-10-07",
+  monthly: null,
+  one_off: null,
   ...over,
 });
 
@@ -25,10 +27,16 @@ describe("lineOf", () => {
     expect(lineOf(entry(), [])).toBe("Groceries");
     expect(lineOf(entry({ party: "A CAFE" }), [{ party_key: "A CAFE", category: "Food out" }])).toBe("Food out");
     expect(lineOf(entry({ kind: "transfer" }), [])).toBe("Transfer");
-    expect(lineOf(entry({ kind: "emi" }), [])).toBe("EMI");
+    expect(lineOf(entry({ kind: "emi" }), [])).toBe("EMI · monthly");
     expect(lineOf(entry({ kind: "charge" }), [])).toBe("Bank charge");
     expect(lineOf(entry({ direction: "in" }), [])).toBe("Money in");
     expect(lineOf(entry({ direction: "in", kind: "refund" }), [])).toBe("Refund");
+  });
+
+  it("says when a spend is monthly or a one-off", () => {
+    expect(lineOf(entry({ kind: "autopay", party: "AN APP" }), [])).toBe("Other · monthly");
+    expect(lineOf(entry({ party: "A LANDLORD" }), [{ party_key: "A LANDLORD", category: null, monthly: true }])).toBe("Other · monthly");
+    expect(lineOf(entry({ party: "A SHOP", one_off: true }), [])).toBe("Other · one-off");
   });
 });
 
@@ -58,5 +66,29 @@ describe("dayLabel and byDay", () => {
       ["2026-10-07", ["b"]],
       ["2026-10-06", ["a", "c"]],
     ]);
+  });
+});
+
+describe("dueLabel", () => {
+  it("says when a payment is due, or that it's passed", () => {
+    expect(dueLabel("2026-10-07", "2026-10-07")).toBe("due today");
+    expect(dueLabel("2026-10-08", "2026-10-07")).toBe("due tomorrow");
+    expect(dueLabel("2026-10-20", "2026-10-07")).toBe("due Tue, 20 Oct");
+    expect(dueLabel("2026-10-05", "2026-10-07")).toBe("was due Mon, 5 Oct");
+  });
+});
+
+describe("recurringLine", () => {
+  const line = (over: object) =>
+    recurringLine({ party: "AN APP", paid: 19_900, every: "month", perMonth: 19_900, next: "2026-10-20", ceiling: null, ...over }, "2026-10-07");
+
+  it("gives the cost each time it's paid and the next due day", () => {
+    expect(line({})).toBe("₹199 a month · due Tue, 20 Oct");
+    expect(line({ paid: 120_000, every: "year", perMonth: 10_000, next: "2027-03-01" })).toBe("₹1,200 a year, ₹100 a month · due Mon, 1 Mar, 2027");
+    expect(line({ every: null, perMonth: null, next: null })).toBe("₹199 last time");
+  });
+
+  it("gives a mandate's ceiling before its first payment", () => {
+    expect(line({ paid: null, every: null, perMonth: null, next: null, ceiling: { currency: "USD", amount: 999 } })).toBe("Up to $9.99 each time");
   });
 });
