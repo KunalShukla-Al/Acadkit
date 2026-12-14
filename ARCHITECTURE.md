@@ -112,15 +112,19 @@ Supabase <- src/api/<table>.ts <- src/hooks/useData.ts (React Query) <- pages
   separate IndexedDB database, `acadkit-tracker` (`src/lib/trackerStore.ts`), outside the query
   cache, so sign-out and account reset leave it alone and nothing syncs it. Crash reports from its
   pages are dropped (`isDeviceOnly` in `src/lib/screens.ts`), because an error's text can quote
-  what the page held.
+  what the page held. Its week cards take spending from Money's entries as this device last
+  fetched them (`useMoneyOnDevice`, a query that never runs), so the tracker makes no request.
 - Money (`/money`, [docs/money.md](docs/money.md)) is ordinary synced data in five tables
-  (migration 074), written by the Mac from ICICI's texts and emails and by the page. It shares the
-  tracker's lock: `useLockGate` (`src/hooks/useLockGate.ts`) reads one unlocked flag for both
+  (migration 074), written by the Mac from ICICI's texts, emails and statements, and by the page.
+  It shares the tracker's lock: `useLockGate` (`src/hooks/useLockGate.ts`) reads one unlocked flag for both
   pages, which leaving them or 30 s in the background clears. `rolesOf` in
   `packages/core/src/money.ts` gives each entry one role (spend, transfer, reversed, refund, paid
-  back, a person's, income), and the month's numbers, People and subscriptions read those roles.
+  back, a person's, income, or on the card while it isn't in use), and the month's numbers, People
+  and subscriptions read those roles.
   They're worked out on the page from the entries, the announced payments and the rules; nothing
-  derived is stored.
+  derived is stored. `send-reminders` works out the pace nudge and the Sunday summary from the
+  same rules, in a bundled copy (`money-core.generated.js`): after editing
+  `packages/core/src/money.ts` or a file it imports, run `node scripts/gen-edge-money.mjs`.
 
 ## Five tabs
 

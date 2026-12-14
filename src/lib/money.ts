@@ -1,6 +1,6 @@
 /** How the Money page writes an entry: its name, the line under it, and the days the list groups by. */
 
-import { categoryOf, hasCategory, isMonthly, rupees, type Recurring, type Role, type Rule } from "@acadkit/core/money";
+import { categoryOf, hasCategory, HABIT_CATEGORY, isCardBill, isMonthly, rupees, spendIn, type Recurring, type Role, type Rule } from "@acadkit/core/money";
 import type { Kind } from "@acadkit/core/icici";
 import { addDays, formatDate } from "@acadkit/core/dates";
 import type { MoneyEntry } from "@/api/money";
@@ -36,7 +36,7 @@ export function nameOf(e: Pick<MoneyEntry, "party">): string {
 
 const kindOf = (e: Pick<MoneyEntry, "account" | "kind">) => (e.kind === "card" && e.account === "credit" ? "Credit card" : KINDS[e.kind]);
 
-const CREDITS: Record<Exclude<Role, "spend" | "transfer" | "cancelled">, string> = {
+const CREDITS: Record<Exclude<Role, "spend" | "transfer" | "cancelled" | "card">, string> = {
   reversal: "Reversal",
   refund: "Refund",
   settles: "Pays back a payment",
@@ -50,12 +50,42 @@ const CREDITS: Record<Exclude<Role, "spend" | "transfer" | "cancelled">, string>
  */
 export function lineOf(e: Shown, rules: Rule[], role: Role, back = 0): string {
   if (role === "income" && (e.kind === "deposit" || e.kind === "interest")) return KINDS[e.kind];
-  if (role !== "spend" && role !== "transfer" && role !== "cancelled") return CREDITS[role];
   const what = hasCategory(e) ? categoryOf(e, rules) : kindOf(e);
+  if (role === "card") return `${e.direction === "in" ? "Refund" : what} · on the card, not counted`;
+  if (role === "transfer" && isCardBill(e)) return "Transfer to the card";
+  if (role !== "spend" && role !== "transfer" && role !== "cancelled") return CREDITS[role];
   if (role === "cancelled") return `${what} · reversed`;
   if (back > 0) return `${what} · ${rupees(back)} back`;
   if (e.one_off) return `${what} · one-off`;
+  if (e.source === "manual" && e.kind === "upi") return `${what} · until ICICI's record`;
   return isMonthly(e, rules) ? `${what} · monthly` : what;
+}
+
+/**
+ * ICICI's record of a UPI payment about to be logged by hand: a savings UPI payment of that amount
+ * within a day, not yet filed by hand, the nearest day first. The Mac fills placeholders by the
+ * same rule (matchPlaceholders in scripts/lib/money.mjs).
+ */
+export function bankRecordFor<E extends Pick<MoneyEntry, "source" | "account" | "direction" | "kind" | "amount_paise" | "date" | "category">>(
+  entries: E[],
+  amount_paise: number,
+  date: string
+): E | null {
+  const apart = (e: E) => Math.abs(Date.parse(e.date) - Date.parse(date)) / 86_400_000;
+  return (
+    entries
+      .filter(
+        (e) =>
+          e.source !== "manual" &&
+          e.account === "savings" &&
+          e.direction === "out" &&
+          e.kind === "upi" &&
+          e.amount_paise === amount_paise &&
+          e.category === null &&
+          apart(e) <= 1
+      )
+      .sort((a, b) => apart(a) - apart(b))[0] ?? null
+  );
 }
 
 /** "UPI · Wed, 7 Oct · from a text" */
@@ -105,4 +135,27 @@ export function byDay<E extends Pick<MoneyEntry, "date">>(entries: E[]): { date:
   const days = new Map<string, E[]>();
   for (const e of entries) days.set(e.date, [...(days.get(e.date) ?? []), e]);
   return [...days].sort(([a], [b]) => b.localeCompare(a)).map(([date, list]) => ({ date, entries: list }));
+}
+
+export interface TrackerSpend {
+  /** All spending, and Smokes & drinks', less what came back. */
+  all: number;
+  habit: number;
+  /** The same for the days before, while Money has them. */
+  before: { all: number; habit: number } | null;
+}
+
+/**
+ * A tracker week's spending from Money, or null for a week before Money's first entry. This week
+ * runs to today and compares with the same days last week, as the tracker's counts do.
+ */
+export function trackerSpend(entries: MoneyEntry[], rules: Rule[], roles: Map<string, Role>, start: string, today: string): TrackerSpend | null {
+  const first = entries.reduce<string | null>((min, e) => (min === null || e.date < min ? e.date : min), null);
+  const end = addDays(start, 6) < today ? addDays(start, 6) : today;
+  if (first === null || first > end) return null;
+  const read = (from: string, to: string) => {
+    const s = spendIn(entries, rules, roles, from, to);
+    return { all: s.total, habit: s.byCategory.get(HABIT_CATEGORY) ?? 0 };
+  };
+  return { ...read(start, end), before: first <= addDays(end, -7) ? read(addDays(start, -7), addDays(end, -7)) : null };
 }

@@ -96,6 +96,12 @@ export async function setMoneyBudget(pin: string, budget_paise: number | null): 
   throwIf(error);
 }
 
+/** Whether the credit card is in use: its spends count, and its bill is a transfer. */
+export async function setMoneyCard(pin: string, card_in_use: boolean): Promise<void> {
+  const { error } = await supabase.from("money_settings").upsert({ device_id: pin, card_in_use }, { onConflict: "device_id" });
+  throwIf(error);
+}
+
 /** Every Money row the account holds, for the export. */
 export async function fetchMoneyBackup(pin: string) {
   const [entries, rules, upcoming, subscriptions, settings] = await Promise.all([

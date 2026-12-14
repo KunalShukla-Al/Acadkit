@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { byDay, dayLabel, describeEntry, dueLabel, lineOf, nameOf, recurringLine } from "@/lib/money";
+import { rolesOf } from "@acadkit/core/money";
+import type { MoneyEntry } from "@/api/money";
+import { bankRecordFor, byDay, dayLabel, describeEntry, dueLabel, lineOf, nameOf, recurringLine, trackerSpend } from "@/lib/money";
 
 const entry = (over: Partial<Parameters<typeof lineOf>[0]> = {}) => ({
   account: "savings" as const,
@@ -47,6 +49,12 @@ describe("lineOf", () => {
     expect(lineOf(entry({ party: "A SHOP", one_off: true }), [], "spend")).toBe("Other · one-off");
     expect(lineOf(entry(), [], "cancelled")).toBe("Groceries · reversed");
     expect(lineOf(entry({ party: "A CAFE" }), [], "spend", 50_000)).toBe("Other · ₹500 back");
+  });
+
+  it("says the card's own entries aren't counted while it isn't in use", () => {
+    expect(lineOf(entry({ account: "credit" }), [], "card")).toBe("Groceries · on the card, not counted");
+    expect(lineOf(entry({ account: "credit", direction: "in", kind: "refund" }), [], "card")).toBe("Refund · on the card, not counted");
+    expect(lineOf(entry({ kind: "emi", party: "Credit card bill" }), [], "transfer")).toBe("Transfer to the card");
   });
 
   it("files a person's payments under People", () => {
@@ -104,5 +112,70 @@ describe("recurringLine", () => {
 
   it("gives a mandate's ceiling before its first payment", () => {
     expect(line({ paid: null, every: null, perMonth: null, next: null, ceiling: { currency: "USD", amount: 999 } })).toBe("Up to $9.99 each time");
+  });
+});
+
+let made = 0;
+const paid = (party: string, amount_paise: number, date: string, extra: Partial<MoneyEntry> = {}): MoneyEntry => {
+  made += 1;
+  return {
+    id: `p${made}`,
+    key: `rrn:${made}`,
+    account: "savings",
+    direction: "out",
+    kind: "upi",
+    date,
+    amount_paise,
+    party,
+    category: null,
+    monthly: null,
+    one_off: null,
+    reverses: null,
+    settles: null,
+    source: "text",
+    note: null,
+    logged_at: `${date}T10:00:00Z`,
+    ...extra,
+  };
+};
+
+describe("bankRecordFor", () => {
+  const record = paid("A CAFE", 12_000, "2026-10-07");
+
+  it("finds ICICI's unfiled UPI payment of that amount within a day, the nearest first", () => {
+    const further = paid("A SHOP", 12_000, "2026-10-06");
+    expect(bankRecordFor([further, record], 12_000, "2026-10-07")).toBe(record);
+    expect(bankRecordFor([further], 12_000, "2026-10-07")).toBe(further);
+  });
+
+  it("skips one filed already, another amount, a card payment, and one logged by hand", () => {
+    expect(bankRecordFor([{ ...record, category: "Food out" }], 12_000, "2026-10-07")).toBeNull();
+    expect(bankRecordFor([record], 12_100, "2026-10-07")).toBeNull();
+    expect(bankRecordFor([{ ...record, kind: "card" }], 12_000, "2026-10-07")).toBeNull();
+    expect(bankRecordFor([{ ...record, source: "manual" }], 12_000, "2026-10-07")).toBeNull();
+    expect(bankRecordFor([record], 12_000, "2026-10-09")).toBeNull();
+  });
+});
+
+describe("trackerSpend", () => {
+  // Money's first entry is Wednesday 30 Sep; tracker weeks start on Monday.
+  const entries = [
+    paid("A WINE SHOP", 40_000, "2026-09-30", { category: "Smokes & drinks" }),
+    paid("ZEPTO", 20_000, "2026-10-01"),
+    paid("A WINE SHOP", 30_000, "2026-10-06", { category: "Smokes & drinks" }),
+    paid("ZEPTO", 50_000, "2026-10-07"),
+    paid("A FRIEND", 500_000, "2026-10-07", { kind: "transfer" }),
+  ];
+  const spend = (start: string, today: string) => trackerSpend(entries, [], rolesOf(entries, []), start, today);
+
+  it("reads this week to today against the same days last week, transfers apart", () => {
+    // Mon 5 Oct to Wed 7 Oct, against Mon 28 Sep to Wed 30 Sep.
+    expect(spend("2026-10-05", "2026-10-07")).toEqual({ all: 80_000, habit: 30_000, before: { all: 40_000, habit: 40_000 } });
+  });
+
+  it("has no days before Money's first week, and nothing for a week before Money", () => {
+    expect(spend("2026-09-28", "2026-10-07")).toEqual({ all: 60_000, habit: 40_000, before: null });
+    expect(spend("2026-09-21", "2026-10-07")).toBeNull();
+    expect(trackerSpend([], [], new Map(), "2026-10-05", "2026-10-07")).toBeNull();
   });
 });

@@ -66,16 +66,16 @@ test("the Mac's payments show by day, and moving one to a category moves its mer
   await expect(page.getByRole("dialog", { name: "A FRIEND" }).getByRole("group", { name: "Category" })).toHaveCount(0);
 });
 
-test("cash takes the amount, a category and Add; it keeps a note and can be deleted", async ({ signedIn: page }) => {
+test("cash takes the amount, a category and Cash; it keeps a note and can be deleted", async ({ signedIn: page }) => {
   await openMoney(page);
   await expect(page.getByText("Nothing yet.")).toBeVisible();
 
-  await page.getByRole("button", { name: "Add cash" }).click();
-  const sheet = page.getByRole("dialog", { name: "Cash payment" });
+  await page.getByRole("button", { name: "Add payment" }).click();
+  const sheet = page.getByRole("dialog", { name: "Paid by hand" });
   await sheet.getByLabel("Amount").fill("50");
-  await expect(sheet.getByRole("button", { name: "Add ₹50" })).toBeDisabled();
+  await expect(sheet.getByRole("button", { name: "Cash ₹50" })).toBeDisabled();
   await sheet.getByRole("button", { name: "Food out" }).click();
-  await sheet.getByRole("button", { name: "Add ₹50" }).click();
+  await sheet.getByRole("button", { name: "Cash ₹50" }).click();
 
   await expect(row(page, /^Cash Food out ₹50$/)).toBeVisible();
   await expect(day(page, "Today")).toContainText("Today₹50");
@@ -107,6 +107,87 @@ test("cash takes the amount, a category and Add; it keeps a note and can be dele
   await page.getByRole("dialog", { name: "Delete this payment?" }).getByRole("button", { name: "Delete payment" }).click();
   await expect(page.getByText("Nothing yet.")).toBeVisible();
   await expect.poll(() => serverRows(page.request, "money_entries")).toEqual([]);
+});
+
+test("UPI by hand waits for ICICI's record, and files the record itself when it's already in", async ({ signedIn: page }) => {
+  await seed(page, [payment("rrn:111111111111", "A CAFE", 12_000, "2026-10-07")]);
+  await openMoney(page);
+  const add = async (amount: string, category: string) => {
+    await page.getByRole("button", { name: "Add payment" }).click();
+    const sheet = page.getByRole("dialog", { name: "Paid by hand" });
+    await sheet.getByLabel("Amount").fill(amount);
+    await sheet.getByRole("button", { name: category }).click();
+    await sheet.getByRole("button", { name: new RegExp(`^UPI ₹${amount}$`) }).click();
+  };
+
+  // No record yet: a placeholder, which the Mac fills in when the record comes.
+  await add("50", "Food out");
+  await expect(row(page, /^UPI Food out · until ICICI's record ₹50$/)).toBeVisible();
+
+  // The record is already here: it takes the category, and no second row is made.
+  await add("120", "Groceries");
+  await expect(page.getByText("ICICI's ₹120 to A CAFE is filed under Groceries")).toBeVisible();
+  await expect(row(page, /^A CAFE Groceries ₹120$/)).toBeVisible();
+  await expect(day(page, "Today")).toContainText("Today₹170");
+
+  await expect
+    .poll(async () => (await serverRows<{ party: string; source: string; account: string; kind: string; category: string }>(page.request, "money_entries")).map((e) => [e.party, e.source, e.account, e.kind, e.category]).sort())
+    .toEqual([
+      ["A CAFE", "text", "savings", "upi", "Groceries"],
+      ["UPI", "manual", "savings", "upi", "Food out"],
+    ]);
+});
+
+test("the tracker's week reads Money's spending from this device, and asks the server for none of it", async ({ signedIn: page }) => {
+  await seed(page, [
+    payment("rrn:111111111111", "A WINE SHOP", 42_000, "2026-09-30", { category: "Smokes & drinks" }),
+    payment("rrn:222222222222", "A WINE SHOP", 36_000, "2026-10-06", { category: "Smokes & drinks" }),
+    payment("rrn:333333333333", "ZEPTO", 43_200, "2026-10-07"),
+  ]);
+  await openMoney(page);
+  await expect(row(page, /^ZEPTO/)).toBeVisible();
+  await bar(page).getByRole("link", { name: "Today" }).click();
+
+  const asked: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("money_")) asked.push(r.url());
+  });
+  await page.getByRole("link", { name: "Tracker" }).click();
+  await page.getByRole("tab", { name: "Week" }).click();
+  const week = page.getByRole("region", { name: "Week of 5 Oct" });
+  // Mon 5 to Wed 7 Oct, against Mon 28 Sep to Wed 30 Sep.
+  await expect(week.getByRole("listitem").filter({ hasText: /^(Smokes & drinks|All spending|Spent):/ })).toHaveText([
+    "Smokes & drinks: ₹360, down ₹60",
+    "All spending: ₹792, up ₹372",
+  ]);
+  await expect(week).toContainText(/Spending from Money, as of \d{2}:\d{2}\./);
+  expect(asked).toEqual([]);
+});
+
+test("the credit card counts nowhere until it's in use, then its spends count and its bill is a transfer", async ({ signedIn: page }) => {
+  await seed(page, [
+    payment("rrn:111111111111", "A CAFE", 25_000, "2026-10-07", { account: "credit" }),
+    payment("bill:1", "Credit card bill", 20_000, "2026-10-06", { kind: "emi" }),
+  ]);
+  await openMoney(page);
+  await expect(row(page, /^A CAFE Other · on the card, not counted ₹250$/)).toBeVisible();
+  await expect(day(page, "Today")).toContainText("Today");
+  await expect(day(page, "Today")).not.toContainText("Today₹250");
+  await expect(day(page, "Yesterday")).toContainText("Yesterday₹200");
+
+  await page.getByRole("button", { name: "Set a budget" }).click();
+  const sheet = page.getByRole("dialog", { name: "Monthly budget" });
+  await sheet.getByRole("switch", { name: "Credit card in use" }).click();
+  await expect(sheet.getByText("Its spends count, and its bill is a transfer.")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await expect(row(page, /^A CAFE Other ₹250$/)).toBeVisible();
+  await expect(day(page, "Today")).toContainText("Today₹250");
+  await expect(row(page, /^Credit card bill Transfer to the card ₹200$/)).toBeVisible();
+  await expect(day(page, "Yesterday")).not.toContainText("Yesterday₹200");
+  await expect
+    .poll(async () => (await serverRows<{ card_in_use: boolean }>(page.request, "money_settings")).map((r) => r.card_in_use))
+    .toEqual([true]);
 });
 
 test("the month reads what's left a day, with rent and an autopay set aside and a one-off outside the budget", async ({ signedIn: page }) => {
@@ -269,7 +350,7 @@ test.describe("on a Mac-sized window", () => {
     });
     const verified = (isUserVerified: boolean) => cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified });
     const unlockButton = page.getByRole("button", { name: "Unlock", exact: true });
-    const addCash = page.getByRole("button", { name: "Add cash" });
+    const addCash = page.getByRole("button", { name: "Add payment" });
 
     await page.getByRole("link", { name: "Tracker" }).click();
     await page.getByRole("tab", { name: "Patterns" }).click();

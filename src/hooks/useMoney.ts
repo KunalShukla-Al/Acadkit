@@ -3,8 +3,10 @@
  * offline waits in the queue and lands when the phone is back online.
  */
 
+import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { DEFAULT_CATEGORIES, isTransferKind, teach, type Lesson } from "@acadkit/core/money";
+import { DEFAULT_CATEGORIES, isTransferKind, rolesOf, teach, type Lesson } from "@acadkit/core/money";
+import { bankRecordFor } from "@/lib/money";
 import {
   fetchMoneyEntries,
   fetchMoneyRules,
@@ -22,6 +24,21 @@ import { useOptimistic, usePin } from "@/hooks/useData";
 export function useMoneyEntries() {
   const pin = usePin();
   return useQuery({ queryKey: ["money-entries", pin], queryFn: () => fetchMoneyEntries(pin) });
+}
+
+/**
+ * Money's entries and rules as this device last fetched them, never fetching: the tracker reads
+ * them and makes no network call. Null until Money has entries here.
+ */
+export function useMoneyOnDevice() {
+  const pin = usePin();
+  const entries = useQuery({ queryKey: ["money-entries", pin], queryFn: () => fetchMoneyEntries(pin), enabled: false });
+  const rules = useQuery({ queryKey: ["money-rules", pin], queryFn: () => fetchMoneyRules(pin), enabled: false });
+  const settings = useQuery({ queryKey: ["money-settings", pin], queryFn: () => fetchMoneySettings(pin), enabled: false });
+  const cardInUse = settings.data?.card_in_use ?? false;
+  const roles = useMemo(() => (entries.data ? rolesOf(entries.data, rules.data ?? [], cardInUse) : null), [entries.data, rules.data, cardInUse]);
+  if (!entries.data?.length || !roles) return null;
+  return { entries: entries.data, rules: rules.data ?? [], roles, asOf: entries.dataUpdatedAt };
 }
 
 export function useMoneyRules() {
@@ -62,9 +79,28 @@ export function useSetBudget() {
   });
 }
 
-/** A cash payment, logged by hand. The row is made here, so the queued write and the row on screen are one. */
-export function useAddCash() {
+/** Whether the credit card is in use (rolesOf in core Money). */
+export function useSetCardInUse() {
   const pin = usePin();
+  return useOptimistic<boolean, MoneySettings | null>({
+    pin,
+    root: "money-settings",
+    name: "money.card",
+    updater: (old, card_in_use) => ({ categories: DEFAULT_CATEGORIES, budget_paise: null, ...old, card_in_use }),
+    errorMessage: "Couldn't save that",
+  });
+}
+
+/**
+ * A payment logged by hand: cash, or a UPI payment that ICICI's record fills in once it comes (the
+ * Mac's matchPlaceholders). When that record is already here, the category goes on it and no
+ * second row is made; it's returned so the sheet can say so. Rows are made here, so the queued
+ * write and the row on screen are one.
+ */
+export function useAddByHand() {
+  const pin = usePin();
+  const qc = useQueryClient();
+  const update = useUpdateMoneyEntry();
   const add = useOptimistic<MoneyEntry, MoneyEntry[]>({
     pin,
     root: "money-entries",
@@ -72,17 +108,24 @@ export function useAddCash() {
     updater: (old, row) => [row, ...(old ?? [])],
     errorMessage: "Couldn't add that payment",
   });
-  return (v: { amount_paise: number; category: string; date: string }) => {
+  return (v: { amount_paise: number; category: string; date: string; way: "cash" | "upi" }): MoneyEntry | null => {
+    if (v.way === "upi") {
+      const record = bankRecordFor(qc.getQueryData<MoneyEntry[]>(["money-entries", pin]) ?? [], v.amount_paise, v.date);
+      if (record) {
+        update.mutate({ id: record.id, patch: { category: v.category } });
+        return record;
+      }
+    }
     const id = crypto.randomUUID();
     add.mutate({
       id,
       key: `manual:${id}`,
-      account: "cash",
+      account: v.way === "cash" ? "cash" : "savings",
       direction: "out",
-      kind: "cash",
+      kind: v.way === "cash" ? "cash" : "upi",
       date: v.date,
       amount_paise: v.amount_paise,
-      party: "Cash",
+      party: v.way === "cash" ? "Cash" : "UPI",
       reverses: null,
       source: "manual",
       category: v.category,
@@ -92,6 +135,7 @@ export function useAddCash() {
       note: null,
       logged_at: new Date().toISOString(),
     });
+    return null;
   };
 }
 

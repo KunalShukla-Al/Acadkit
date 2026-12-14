@@ -20,6 +20,8 @@ import {
   type WeekSummary,
 } from "@/lib/tracker";
 import { trackerStore, useTracker } from "@/lib/trackerStore";
+import { useMoneyOnDevice } from "@/hooks/useMoney";
+import { trackerSpend, type TrackerSpend } from "@/lib/money";
 import { addDays, formatDate, parseISODate, todayISO } from "@acadkit/core/dates";
 
 function save(change: (data: TrackerData) => TrackerData) {
@@ -37,7 +39,23 @@ function weekRange(start: string): string {
 
 const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
-function WeekCard({ week, prices }: { week: WeekSummary; prices: TrackerData["prices"] }) {
+/** "Smokes & drinks: ₹420, down ₹60", from Money's paise. */
+function spendLine(label: string, now: number, before: number | undefined) {
+  const [r, b] = [Math.round(now / 100), before === undefined ? null : Math.round(before / 100)];
+  return `${label}: ${rupees(r)}${b === null ? "" : `, ${change(r, b, "", "₹")}`}`;
+}
+
+/** "14:05" today, else "12 Dec". */
+function asOfLabel(ms: number) {
+  const day = new Date(ms).toLocaleDateString("en-CA");
+  return day === todayISO() ? new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : formatDate(day);
+}
+
+/**
+ * A week's totals. With Money reading that week, its Smokes & drinks spending and all spending
+ * stand in for the price × count estimate.
+ */
+function WeekCard({ week, prices, spend, asOf }: { week: WeekSummary; prices: TrackerData["prices"]; spend: TrackerSpend | null; asOf?: number }) {
   const money = spent(week.totals, prices);
   const moneyBefore = week.before ? spent(week.before, prices) : null;
   const acted = control(week.totals);
@@ -57,14 +75,22 @@ function WeekCard({ week, prices }: { week: WeekSummary; prices: TrackerData["pr
             {totalLine(key === "urges" ? "Urges, didn't act" : label, week.totals[key], week.before ? week.before[key] : null, unit, week.limits[key as LimitKey])}
           </li>
         ))}
-        {money !== null && (
-          <li>
-            Spent: {rupees(money)}
-            {moneyBefore !== null && `, ${change(money, moneyBefore, "", "₹")}`}
-          </li>
+        {spend ? (
+          <>
+            <li>{spendLine("Smokes & drinks", spend.habit, spend.before?.habit)}</li>
+            <li>{spendLine("All spending", spend.all, spend.before?.all)}</li>
+          </>
+        ) : (
+          money !== null && (
+            <li>
+              Spent: {rupees(money)}
+              {moneyBefore !== null && `, ${change(money, moneyBefore, "", "₹")}`}
+            </li>
+          )
         )}
       </ul>
       {acted && <p className="tabular mt-2 text-sm text-muted">{acted}.</p>}
+      {spend && asOf !== undefined && <p className="mt-2 text-xs text-muted">Spending from Money, as of {asOfLabel(asOf)}.</p>}
       <div className="mt-3 border-t pt-3">
         <SettledField
           title="Weight"
@@ -92,7 +118,10 @@ function LimitsCard({ data, thisWeek, limits }: { data: TrackerData; thisWeek: s
     <div className="card overflow-hidden">
       <Disclosure title="Limits and prices" detail={set.length ? set.join(" · ") : "None set"}>
         <div className="space-y-3 px-4 pb-4">
-          <p className="text-xs text-muted">A limit holds from this week until you change it. Leave a field blank for none.</p>
+          <p className="text-xs text-muted">
+            A limit holds from this week until you change it. Leave a field blank for none. The prices count weeks before Money; Money's
+            spending stands in after.
+          </p>
           {LIMITED.map(({ key, label }) => (
             <SettledField
               key={key}
@@ -125,15 +154,17 @@ function LimitsCard({ data, thisWeek, limits }: { data: TrackerData; thisWeek: s
 /** Weekly totals, newest first, with Habit's on a chart above them; the limits sit under this week. */
 export default function TrackerWeek() {
   const { data } = useTracker();
+  const money = useMoneyOnDevice();
   const today = todayISO();
   const [current, ...earlier] = weeks(data, today);
+  const spendOf = (w: WeekSummary) => (money ? trackerSpend(money.entries, money.rules, money.roles, w.start, today) : null);
   return (
     <div className="space-y-4">
       <HabitChart weeks={[current, ...earlier]} />
-      <WeekCard week={current} prices={data.prices} />
+      <WeekCard week={current} prices={data.prices} spend={spendOf(current)} asOf={money?.asOf} />
       <LimitsCard data={data} thisWeek={weekOf(today)} limits={current.limits} />
       {earlier.map((w) => (
-        <WeekCard key={w.start} week={w} prices={data.prices} />
+        <WeekCard key={w.start} week={w} prices={data.prices} spend={spendOf(w)} />
       ))}
     </div>
   );

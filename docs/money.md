@@ -1,6 +1,6 @@
 # Money
 
-My spending, logged without typing. Every payment logs itself from ICICI's texts and emails, one
+My spending, logged without typing. Every payment logs itself from ICICI's texts, emails and statements, one
 line tells me what I can still spend today, and the habit tracker sees what the habit costs.
 
 ## Done means
@@ -33,14 +33,14 @@ line tells me what I can still spend today, and the habit tracker sees what the 
 | One-offs | One tap marks any payment one-off, and anything over ₹15,000 asks once. A one-off counts in spent and sits outside the budget |
 | People | Each person shows a running balance: what I paid them, less what they sent me. A credit can still settle one payment. ICICI spells a person differently each way, so one tap merges two names |
 | EMIs | Credit card bill payments and loan EMIs count as spending in an EMIs line |
-| Credit card | Paused until August 2027. A "card in use" setting, off for now, makes the card's own spends count and its bill a transfer. A card spend while it's off sends a notification to switch it |
+| Credit card | Paused until August 2027. A "card in use" setting, off for now and under Budget, makes the card's own spends count and its bill a transfer. A card spend while it's off sends a notification to switch it |
 | Bank charges | Spending, in a Charges line, from statements: declined-payment fees, low-balance fees, deposit fees |
 | Past texts | None imported. Reading starts at the newest message on the day it's installed |
 | Storage | Plain Supabase tables behind my login and row-level security. Balances are never kept |
 | Budget | One monthly amount from the 1st, covering everything but one-offs and transfers, rent included |
 | Monthly payments | Rent, autopays, standing instructions and EMIs are set aside on the 1st, so "a day" is honest from day one. Autopays are marked monthly automatically; rent with one tap |
 | Categories | Food out, Groceries, Travel, Shopping, Bills & subscriptions, Smokes & drinks, People, Study, and Other as the catch-all |
-| Habit tracker | Smokes & drinks' weekly spend replaces the tracker's price × count estimate in "Spent", and each week card also shows the week's total spend |
+| Habit tracker | Smokes & drinks' weekly spend replaces the tracker's price × count estimate in "Spent", and each week card also shows the week's total spend. The tracker reads them from Money's entries already on the phone and makes no request; the prices still count weeks before Money |
 | Lock | Shares the tracker's Face ID lock: with it on, Money asks too, and one unlock opens both |
 | Extras | Upcoming payments, a subscriptions list, an over-pace nudge and a Sunday summary |
 | Look | Three directions built on the real page; I pick one |
@@ -129,7 +129,12 @@ balances below are replaced.
 - Statements: rows are `S No`, date, remarks, withdrawal, deposit and balance. Remarks carry the UPI
   reference (`UPI/<name>/<handle>/…/<bank>/<ref>/…`), the card code (`VIN/…`, `VSI/…`) or the charge
   (`POSDEC CHG`, `MABchgs`, `CashDep Chgs`, `Int.Pd`). The balance column is read only to check
-  that the rows parsed whole.
+  that the rows parsed whole: a statement whose balances don't follow adds nothing.
+- The Mac reads an `OpTransactionHistory*.pdf` saved to Downloads after Money started, and adds
+  only rows from the day it started (`since` in `cursor.json`). A row with a reference dedupes by
+  key; one without is a copy when a stored payment has its account, direction and amount within a
+  day. A UPI payment logged by hand is filled in by the first text, email or statement row of its
+  amount within a day, and logging one whose record is already in files that record instead.
 
 ## Choices
 
@@ -151,8 +156,8 @@ balances below are replaced.
 | `money_upcoming` | payments announced but not yet taken: `due`, `amount_paise`, `party`, keyed like an entry |
 | `money_subscriptions` | standing instructions and mandates: `party`, `currency`, `max_amount`, `frequency`, `starts`, `ends`, `ended_on`, `ref` |
 | `money_settings` | the monthly budget, the categories in use, whether the credit card is in use |
-| `~/.config/acadkit/money/cursor.json` | the last message and email read, emails Mail hasn't written to disk yet, the statements read, and confirmations waiting for their debit (Mac only) |
-| `~/.config/acadkit/money/unread.jsonl` | ICICI texts and emails that matched no template (Mac only) |
+| `~/.config/acadkit/money/cursor.json` | the last message and email read, emails Mail hasn't written to disk yet, `since` (the day Money started reading; statement rows before it are skipped), and confirmations waiting for their debit (Mac only). `statements-seen` beside it marks when Downloads was last looked at |
+| `~/.config/acadkit/money/unread.jsonl` | ICICI texts, emails and statement rows that matched no template (Mac only) |
 | `<pin>/money-unread.json` | when each of those arrived, never the text: `send-reminders` pushes one notification each |
 
 The account export, import and reset cover the Money tables like the rest of my data. Test fixtures
@@ -171,7 +176,9 @@ TRAI broadcast, as an `attributedBody` blob.
 - **People** is each person's balance since install: paid to them, less received from them.
 - **Over pace** is today's spend, without monthly payments, EMIs, charges and one-offs, passing
   what "a day" allowed this morning. The nudge goes out once that day, when a payment crosses it.
-- **Sunday summary**, at 20:00: the week's spend, against the week before, and the biggest category.
+  `send-reminders` checks every 10 minutes while a budget is set.
+- **Sunday summary**, at 20:00: the week's spend (the 7 days to Sunday, less refunds), against the
+  week before, and the biggest category.
 - **Subscriptions** are the standing instructions, mandates and payments marked monthly, each with
   its monthly cost and next due date.
 

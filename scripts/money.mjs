@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * ICICI's new texts and emails into Money. scripts/mac/money.sh reads Messages and Mail, which
- * node can't open, into the state folder; this parses what it left, uploads the payments and moves
- * the cursors. A message no template matches stays in unread.jsonl on this Mac, and the phone
+ * ICICI's new texts, emails and statements into Money. scripts/mac/money.sh copies what node
+ * can't open (Messages, Mail, statements in Downloads) into the state folder; this parses what it
+ * left, uploads the payments and moves the cursors. A statement adds only rows from the day Money
+ * started reading. A message no template matches stays in unread.jsonl on this Mac, and the phone
  * hears only when it arrived (docs/money.md).
  *
  *   MONEY_STATE      the folder with cursor.json, unread.jsonl and what money.sh left
@@ -12,7 +13,9 @@ import { appendFile, readdir, readFile, rename, rm, writeFile } from "node:fs/pr
 import path from "node:path";
 import { reportJobs } from "./lib/jobs.mjs";
 import { macClient } from "./lib/mac-client.mjs";
-import { keepWaiting, planUpload, readEmails, readTexts, unreadTimes, uploadEvents } from "./lib/money.mjs";
+import { indianDay, keepWaiting, planUpload, readEmails, readTexts, unreadTimes, uploadEvents } from "./lib/money.mjs";
+import { balanced, readStatement } from "./lib/statement.mjs";
+import { parseStatementRow, toISO } from "../packages/core/src/icici.ts";
 
 const DAY = 86_400_000;
 const dir = process.env.MONEY_STATE;
@@ -63,6 +66,34 @@ async function mail(cursor) {
   return { items, unknown, patch: { mail: Math.max(cursor.mail ?? 0, ...ids), mailPending: pending } };
 }
 
+/** Statements money.sh copied from Downloads: their rows from `since`, the day Money started reading. */
+async function statements(cursor) {
+  const since = cursor.since ?? indianDay(now.toISOString());
+  const names = (await readdir(file("statements-in")).catch(() => [])).filter((n) => n.toLowerCase().endsWith(".pdf"));
+  const items = [];
+  const unknown = [];
+  for (const name of names) {
+    let rows;
+    try {
+      rows = await readStatement(await readFile(file(path.join("statements-in", name))));
+    } catch (err) {
+      console.error(`${now.toISOString()} money: couldn't read the statement ${name}: ${err.message}`);
+      continue;
+    }
+    if (!balanced(rows)) {
+      console.error(`${now.toISOString()} money: the statement ${name} didn't read whole (its balances don't follow), so none of it was added`);
+      continue;
+    }
+    for (const row of rows) {
+      if ((toISO(row.date) ?? "") < since) continue;
+      const entry = parseStatementRow(row);
+      if (entry) items.push({ event: { type: "entry", entry }, at: now.toISOString() });
+      else unknown.push({ at: now.toISOString(), text: row.remarks });
+    }
+  }
+  return { items, unknown, patch: { since } };
+}
+
 async function run() {
   const cursor = JSON.parse(await readFile(file("cursor.json"), "utf8").catch(() => "null")) ?? {};
   const problems = [];
@@ -75,6 +106,7 @@ async function run() {
     if (problem) problems.push(problem);
     else read.push({ source, ...(await reader(cursor)) });
   }
+  read.push({ source: "statement", ...(await statements(cursor)) });
 
   // Waiting confirmations ride with the first batch; a confirmation's source never reaches a row.
   let waiting = keepWaiting(cursor.waiting ?? [], now.getTime());
@@ -134,7 +166,7 @@ try {
   ran = { at: Date.now(), ok: false, note: String(err.message).slice(0, 140) };
 } finally {
   // What money.sh copied out of Messages and Mail goes once it's read.
-  await Promise.all(["texts.json", "mail-ids", "mail-in"].map((name) => rm(file(name), { recursive: true, force: true })));
+  await Promise.all(["texts.json", "mail-ids", "mail-in", "statements-in"].map((name) => rm(file(name), { recursive: true, force: true })));
 }
 if (supabase) await reportJobs({ supabase, pin, ran: { money: ran } });
 process.exit(ran.ok ? 0 : 1);

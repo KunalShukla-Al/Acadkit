@@ -8,7 +8,7 @@ import { deleteArchive } from "@/api/history";
 import { deleteMark, insertMark, updateMark } from "@/api/marks";
 import { setPlanTick } from "@/api/runup";
 import { setDeskProgress } from "@/api/desk";
-import { addMoneyEntry, deleteMoneyEntry, setMoneyBudget, setRules, updateMoneyEntry } from "@/api/money";
+import { addMoneyEntry, deleteMoneyEntry, setMoneyBudget, setMoneyCard, setRules, updateMoneyEntry } from "@/api/money";
 import { setSuggestionStatus } from "@/api/suggestions";
 
 /** Every write the app can make, addressable by name. */
@@ -47,6 +47,7 @@ export const MUTATION_FNS = {
   "money.delete": (_pin: string, v: any) => deleteMoneyEntry(v),
   "money.teach": (pin: string, v: any) => setRules(pin, v),
   "money.budget": (pin: string, v: any) => setMoneyBudget(pin, v),
+  "money.card": (pin: string, v: any) => setMoneyCard(pin, v),
 
   "suggestions.status": (_pin: string, v: any) =>
     setSuggestionStatus(v.id, v.status, v.decided_at ?? null),

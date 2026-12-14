@@ -60,6 +60,21 @@ existing data or installs, a minor version for new features, a patch version for
   outside spent until a tap counts it as spending, and the month shows money in and transfers on a
   line of their own. A tap says a name is a person: their payments file under People, and People
   keeps each person's balance, with one tap to merge two of ICICI's spellings.
+- Statements: an iMobile statement saved to Downloads on the Mac adds what texts and emails
+  missed, from the day Money started reading, and its balances are checked before any of it is
+  added. A UPI payment paid by hand waits for ICICI's record, which takes its place and keeps its
+  category and note; logging one whose record is already in files that record instead. A push on
+  Sunday morning asks for the week's statement.
+- Money's pushes: one when today's spend passes what "a day" allowed this morning, once a day,
+  and on Sunday at 20:00 the week's spend against the week before, with where most of it went.
+- The tracker's week cards show Smokes & drinks spending and all spending from Money, in place of
+  the price × count estimate, from what the phone already holds: the tracker still makes no
+  request.
+- Three trial looks for Money's month card, opened with `?look=number`, `gauge` or `ledger` on
+  `/money`, until one is picked; without it the page is unchanged.
+- "Credit card in use", under Budget and off to start: while it's off, the card's own spends count
+  nowhere and its bill counts as an EMI, and a card spend sends a push to switch it on. On, the
+  card's spends count and its bill is a transfer.
 - A tracker, opened from beside Today's greeting, for cutting down habits: one entry a day (Habit,
   urges not acted on, cigarettes, soft drinks, study and walk/exercise minutes, sleep time,
   trigger, note) with +1 / −1 buttons that keep the time of each tap. Weekly totals sit against
