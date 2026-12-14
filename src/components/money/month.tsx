@@ -14,14 +14,17 @@ export function MonthCard({
   today,
   onBudget,
   onSubscriptions,
+  onPeople,
 }: {
   month: Month;
   budget: number | null;
   today: string;
   onBudget: () => void;
   onSubscriptions: () => void;
+  onPeople: () => void;
 }) {
-  const { left, perDay, daysLeft, spent, oneOffs, aside, setAside } = month;
+  const { left, perDay, daysLeft, spent, oneOffs, moneyIn, transfers, aside, setAside } = month;
+  const moved = [moneyIn > 0 && `${rupees(moneyIn)} in`, transfers > 0 && `${rupees(transfers)} in transfers`].filter(Boolean).join(" · ");
   const name = formatDate(today, { day: undefined, month: "long" });
 
   return (
@@ -44,7 +47,7 @@ export function MonthCard({
         </div>
       )}
 
-      {(left !== null || setAside > 0) && (
+      {(left !== null || setAside > 0 || moved) && (
         <div className="tabular space-y-0.5 text-sm text-muted">
           {left !== null && (
             <p>
@@ -57,15 +60,19 @@ export function MonthCard({
               {rupees(setAside)} set aside for {aside.length} monthly payment{aside.length === 1 ? "" : "s"}
             </p>
           )}
+          {moved && <p>{moved}</p>}
         </div>
       )}
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button type="button" variant="secondary" size="sm" onClick={onBudget}>
           {budget === null ? "Set a budget" : `Budget ${rupees(budget)}`}
         </Button>
         <Button type="button" variant="ghost" size="sm" onClick={onSubscriptions}>
           Subscriptions
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={onPeople}>
+          People
         </Button>
       </div>
     </section>

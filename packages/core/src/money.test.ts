@@ -1,5 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, asksOneOff, categoryOf, hasCategory, isMonthly, month, recurring, ruleFor, rupees, setAside, spent, teach, type MoneyRow } from "./money.ts";
+import { partyKey } from "./icici.ts";
+import {
+  addMonths,
+  asksOneOff,
+  categoryOf,
+  hasCategory,
+  isMonthly,
+  isTransfer,
+  month,
+  paidBack,
+  people,
+  recurring,
+  rolesOf,
+  ruleFor,
+  rupees,
+  setAside,
+  spent,
+  teach,
+  type MoneyRow,
+} from "./money.ts";
 
 const rule = (party_key: string, category: string | null) => ({ party_key, category });
 
@@ -58,18 +77,100 @@ describe("teach", () => {
   });
 });
 
-describe("hasCategory and spent", () => {
-  const e = (direction: "out" | "in", kind: "upi" | "transfer" | "emi" | "charge" | "cash", amount_paise: number) => ({ direction, kind, amount_paise });
+let made = 0;
+/** A spend, as the Mac writes it from a text. */
+const row = (party: string, amount_paise: number, date: string, extra: Partial<MoneyRow> = {}): MoneyRow => {
+  made += 1;
+  return {
+    id: `e${made}`,
+    key: `rrn:${made}`,
+    account: "savings",
+    direction: "out",
+    kind: "upi",
+    date,
+    amount_paise,
+    party,
+    category: null,
+    monthly: null,
+    one_off: null,
+    reverses: null,
+    settles: null,
+    ...extra,
+  };
+};
+
+describe("hasCategory and isTransfer", () => {
+  const day = "2026-10-07";
 
   it("sorts spends into categories and gives the rest their own lines", () => {
-    expect(hasCategory(e("out", "upi", 1))).toBe(true);
-    expect(hasCategory(e("out", "cash", 1))).toBe(true);
-    for (const kind of ["transfer", "emi", "charge"] as const) expect(hasCategory(e("out", kind, 1))).toBe(false);
-    expect(hasCategory(e("in", "upi", 1))).toBe(false);
+    expect(hasCategory(row("A CAFE", 1, day))).toBe(true);
+    expect(hasCategory(row("Cash", 1, day, { account: "cash", kind: "cash" }))).toBe(true);
+    for (const kind of ["transfer", "emi", "charge"] as const) expect(hasCategory(row("A NAME", 1, day, { kind }))).toBe(false);
+    expect(hasCategory(row("A FRIEND", 1, day, { direction: "in" }))).toBe(false);
   });
 
-  it("adds up money out, transfers aside", () => {
-    expect(spent([e("out", "upi", 43_200), e("out", "emi", 100_000), e("out", "transfer", 500_000), e("in", "upi", 320_000)])).toBe(143_200);
+  it("holds money sent to an account, or taken out at a branch, as a transfer until it's given a category", () => {
+    expect(isTransfer(row("Acct XX1234", 1, day, { kind: "transfer" }))).toBe(true);
+    expect(isTransfer(row("Cash at a branch", 1, day, { kind: "cash" }))).toBe(true);
+    expect(isTransfer(row("Cash", 1, day, { account: "cash", kind: "cash" }))).toBe(false);
+    const counted = row("Acct XX1234", 1, day, { kind: "transfer", category: "Travel" });
+    expect(isTransfer(counted)).toBe(false);
+    expect(hasCategory(counted)).toBe(true);
+  });
+});
+
+describe("rolesOf, spent and paidBack", () => {
+  const cafe = row("A CAFE", 80_000, "2026-10-06");
+  const zepto = row("ZEPTO", 43_200, "2026-10-07");
+  const entries = [
+    cafe,
+    zepto,
+    row("Acct XX1234", 500_000, "2026-10-06", { kind: "transfer" }),
+    row("UPI reversal", 43_200, "2026-10-07", { direction: "in", kind: "refund", reverses: zepto.key }),
+    row("A CAFE BANDRA", 12_000, "2026-10-07", { direction: "in" }),
+    row("A STRANGER", 100_000, "2026-10-07", { direction: "in" }),
+    row("A ROOMMATE", 40_000, "2026-10-07", { direction: "in", settles: cafe.id }),
+    row("A PARENT", 1_000_000, "2026-10-05", { direction: "in", kind: "transfer" }),
+  ];
+  const roles = rolesOf(entries, []);
+
+  it("says what each entry does: a reversal cancels its payment, and money from a name already paid is a refund", () => {
+    expect(entries.map((e) => roles.get(e.id))).toEqual(["spend", "cancelled", "transfer", "reversal", "refund", "income", "settles", "income"]);
+  });
+
+  it("adds up spending, less refunds and paid-back payments", () => {
+    // 800 at the cafe, less its 120 refund and the 400 paid back; the reversed Zepto order counts nowhere.
+    expect(spent(entries, roles)).toBe(28_000);
+    expect(paidBack(entries, roles)).toEqual(new Map([[cafe.id, 40_000]]));
+  });
+
+  it("takes money from a person as theirs, not a refund", () => {
+    const pair = [row("A FRIEND", 30_000, "2026-10-06"), row("A FRIEND", 10_000, "2026-10-07", { direction: "in" })];
+    expect(rolesOf(pair, []).get(pair[1].id)).toBe("refund");
+    expect(rolesOf(pair, [{ party_key: "A FRIEND", category: null, person: "A FRIEND" }]).get(pair[1].id)).toBe("person");
+  });
+});
+
+describe("people", () => {
+  it("keeps one balance under every name of a person: paid to them, less what they sent", () => {
+    const lent = row("RAHUL K", 10_000, "2026-10-01");
+    const entries = [
+      row("RAHUL K", 30_000, "2026-10-02"),
+      row("Acct XX1234", 200_000, "2026-10-03", { kind: "transfer" }),
+      row("RAHUL KUMAR", 50_000, "2026-10-04", { direction: "in" }),
+      // Paid back one payment: it comes off that payment instead.
+      row("RAHUL K", 20_000, "2026-10-05", { direction: "in", settles: lent.id }),
+      // Reversed: never paid.
+      row("RAHUL K", 5_000, "2026-10-06", { key: "rrn:rev-me" }),
+      row("UPI reversal", 5_000, "2026-10-06", { direction: "in", kind: "refund", reverses: "rrn:rev-me" }),
+      lent,
+      row("A CAFE", 12_000, "2026-10-06"),
+    ];
+    const rules = [
+      { party_key: "RAHUL K", category: null, person: "Rahul" },
+      { party_key: partyKey("Acct XX1234"), category: null, person: "Rahul" },
+    ];
+    expect(people(entries, rules, rolesOf(entries, rules))).toEqual([{ name: "Rahul", paid: 240_000, received: 50_000 }]);
   });
 });
 
@@ -79,19 +180,6 @@ describe("rupees", () => {
     expect(rupees(200_360)).toBe("₹2,003.60");
     expect(rupees(5_000)).toBe("₹50");
   });
-});
-
-/** A spend, as the Mac writes it from a text. */
-const row = (party: string, amount_paise: number, date: string, extra: Partial<MoneyRow> = {}): MoneyRow => ({
-  direction: "out",
-  kind: "upi",
-  date,
-  amount_paise,
-  party,
-  category: null,
-  monthly: null,
-  one_off: null,
-  ...extra,
 });
 
 describe("isMonthly", () => {
@@ -172,7 +260,7 @@ describe("month", () => {
 
   it("reads a known month: rent and the autopay set aside, the one-off outside, the transfer apart", () => {
     const m = month({ entries, upcoming, rules, budget: 1_500_000, today: "2026-10-07" });
-    expect(m).toMatchObject({ spent: 1_855_200, oneOffs: 1_800_000, setAside: 819_900, daysLeft: 25 });
+    expect(m).toMatchObject({ spent: 1_855_200, oneOffs: 1_800_000, setAside: 819_900, daysLeft: 25, transfers: 500_000, moneyIn: 0 });
     // 15,000 - 552 - 8,199 = 6,249 left, over 25 days with today
     expect(m.left).toBe(624_900);
     expect(m.perDay).toBe(24_900);

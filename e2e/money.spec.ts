@@ -183,6 +183,80 @@ test("the month reads what's left a day, with rent and an autopay set aside and 
   expect(shop?.one_off).toBe(true);
 });
 
+test("money in: a reversal cancels its payment, refunds and paybacks come off spending, a transfer counts with a tap, and a person keeps one balance under two names", async ({
+  signedIn: page,
+}) => {
+  await seed(page, [
+    payment("rrn:111111111111", "ZEPTO MARKETPLA", 43_200, "2026-10-07"),
+    payment("reversal:111111111111", "UPI reversal", 43_200, "2026-10-07", { direction: "in", kind: "refund", reverses: "rrn:111111111111" }),
+    payment("rrn:222222222222", "A CAFE", 80_000, "2026-10-06"),
+    payment("rrn:333333333333", "A CAFE", 12_000, "2026-10-07", { direction: "in" }),
+    payment("rrn:444444444444", "Acct XX1234", 500_000, "2026-10-06", { kind: "transfer" }),
+    payment("rrn:555555555555", "RAHUL K", 30_000, "2026-10-05"),
+    payment("rrn:666666666666", "R K SHARMA", 20_000, "2026-10-04"),
+    payment("rrn:777777777777", "RAHUL KUMAR", 50_000, "2026-10-06", { direction: "in" }),
+    payment("rrn:888888888888", "A ROOMMATE", 40_000, "2026-10-07", { direction: "in" }),
+  ]);
+  await openMoney(page);
+  const october = page.getByRole("region", { name: "October" });
+
+  // The reversed order counts nowhere; money back from names already paid comes off spending.
+  await expect(row(page, /^ZEPTO MARKETPLA Groceries · reversed ₹432$/)).toBeVisible();
+  await expect(row(page, /^UPI reversal Reversal \+₹432$/)).toBeVisible();
+  await expect(row(page, /^A CAFE Refund \+₹120$/)).toBeVisible();
+  await expect(october).toContainText("₹680 spent");
+  await expect(october).toContainText("₹400 in · ₹5,000 in transfers");
+
+  // Each spelling of the friend is a person: their payments file under People, and their money is theirs.
+  for (const name of ["RAHUL K", "R K SHARMA"]) {
+    await row(page, new RegExp(`^${name} Other`)).click();
+    await page.getByRole("dialog", { name }).getByRole("switch", { name: "A person" }).click();
+    await page.keyboard.press("Escape");
+    await expect(row(page, new RegExp(`^${name} People`))).toBeVisible();
+  }
+  await expect(october).toContainText("₹1,180 spent");
+  await expect(october).toContainText("₹900 in");
+
+  // The roommate's money pays back the café.
+  await row(page, /^A ROOMMATE Money in/).click();
+  const roommate = page.getByRole("dialog", { name: "A ROOMMATE" });
+  await roommate.getByRole("button", { name: "Pays back a payment" }).click();
+  await roommate.getByRole("group", { name: "Pays back" }).getByRole("button", { name: /^A CAFE · Yesterday/ }).click();
+  await expect(roommate).toContainText("A CAFE · Yesterday · ₹800");
+  await page.keyboard.press("Escape");
+  await expect(row(page, /^A CAFE Other · ₹400 back ₹800$/)).toBeVisible();
+  await expect(october).toContainText("₹780 spent");
+
+  // One transfer counts as spending; it moves alone.
+  await row(page, /^Acct XX1234 Transfer/).click();
+  const transfer = page.getByRole("dialog", { name: "Acct XX1234" });
+  await transfer.getByRole("button", { name: "Count as spending" }).click();
+  await transfer.getByRole("button", { name: "Travel" }).click();
+  await page.keyboard.press("Escape");
+  await expect(row(page, /^Acct XX1234 Travel ₹5,000$/)).toBeVisible();
+  await expect(october).toContainText("₹5,780 spent");
+  await expect(october).not.toContainText("in transfers");
+
+  // Two names, one person.
+  await october.getByRole("button", { name: "People" }).click();
+  const peopleSheet = page.getByRole("dialog", { name: "People" });
+  await expect(peopleSheet.getByRole("listitem")).toHaveText([/^R K SHARMAPaid ₹200 · got ₹0₹200 out/, /^RAHUL KPaid ₹300 · got ₹500₹200 in/]);
+  await peopleSheet.getByRole("button", { name: /^R K SHARMA/ }).click();
+  await peopleSheet.getByRole("group", { name: "Same person as" }).getByRole("button", { name: "RAHUL K" }).click();
+  await expect(peopleSheet.getByRole("listitem")).toHaveText([/^RAHUL KPaid ₹500 · got ₹500Even/]);
+
+  await expect
+    .poll(async () => (await serverRows<{ party_key: string; person: string | null }>(page.request, "money_rules")).map((r) => [r.party_key, r.person]).sort())
+    .toEqual([
+      ["R K SHARMA", "RAHUL K"],
+      ["RAHUL K", "RAHUL K"],
+    ]);
+  const saved = await serverRows<{ id: string; party: string; direction: string; settles: string | null; category: string | null }>(page.request, "money_entries");
+  const cafe = saved.find((e) => e.party === "A CAFE" && e.direction === "out");
+  expect(saved.find((e) => e.party === "A ROOMMATE")?.settles).toBe(cafe?.id);
+  expect(saved.find((e) => e.party === "Acct XX1234")?.category).toBe("Travel");
+});
+
 test.describe("on a Mac-sized window", () => {
   test.use({ viewport: { width: 1280, height: 860 }, isMobile: false, hasTouch: false });
 

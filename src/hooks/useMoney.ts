@@ -4,7 +4,7 @@
  */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { DEFAULT_CATEGORIES, teach, type Lesson } from "@acadkit/core/money";
+import { DEFAULT_CATEGORIES, isTransferKind, teach, type Lesson } from "@acadkit/core/money";
 import {
   fetchMoneyEntries,
   fetchMoneyRules,
@@ -118,15 +118,31 @@ export function useDeleteMoneyEntry() {
 }
 
 /**
- * Teach a spend something: its category, or whether it's paid monthly. One logged by hand keeps
- * it on the entry. One from the bank teaches its name instead, so every payment to it follows,
- * however ICICI spells the name.
+ * Teach an entry something: its category, whether it's paid monthly, or the person it is. One
+ * from the bank teaches its name, so every payment to it follows, however ICICI spells the name.
+ * One logged by hand keeps it on itself, and so does a transfer's category: one transfer to an
+ * account says nothing about the next.
  */
 function useTeach() {
   const pin = usePin();
   const qc = useQueryClient();
   const update = useUpdateMoneyEntry();
-  const rules = useOptimistic<RuleRow[], MoneyRule[]>({
+  const rules = useSetRules();
+
+  return (entry: MoneyEntry, lesson: Lesson) => {
+    if ("category" in lesson && (entry.source === "manual" || isTransferKind(entry))) return update.mutate({ id: entry.id, patch: lesson });
+    if ("monthly" in lesson && entry.source === "manual") return update.mutate({ id: entry.id, patch: lesson });
+    rules.mutate(teach(entry.party, lesson, qc.getQueryData<MoneyRule[]>(["money-rules", pin]) ?? []));
+    // What's set on the entry itself would outrank the rule.
+    if ("category" in lesson && entry.category !== null) update.mutate({ id: entry.id, patch: { category: null } });
+    if ("monthly" in lesson && entry.monthly !== null) update.mutate({ id: entry.id, patch: { monthly: null } });
+  };
+}
+
+/** Rule rows written as given: merging two people names every spelling of one after the other. */
+function useSetRules() {
+  const pin = usePin();
+  return useOptimistic<RuleRow[], MoneyRule[]>({
     pin,
     root: "money-rules",
     name: "money.teach",
@@ -139,24 +155,33 @@ function useTeach() {
     },
     errorMessage: "Couldn't save that",
   });
-
-  return (entry: MoneyEntry, lesson: Lesson) => {
-    if (entry.source === "manual") return update.mutate({ id: entry.id, patch: lesson });
-    rules.mutate(teach(entry.party, lesson, qc.getQueryData<MoneyRule[]>(["money-rules", pin]) ?? []));
-    // What's set on the entry itself would outrank the rule.
-    const field = "category" in lesson ? "category" : "monthly";
-    if (entry[field] !== null) update.mutate({ id: entry.id, patch: { [field]: null } });
-  };
 }
 
-/** Move a spend, and every payment to its name, to a category. */
+/** Move a spend, and every payment to its name, to a category. A transfer moves alone; null makes it a transfer again. */
 export function useRecategorise() {
   const teachIt = useTeach();
-  return (entry: MoneyEntry, category: string) => teachIt(entry, { category });
+  return (entry: MoneyEntry, category: string | null) => teachIt(entry, { category });
 }
 
 /** Mark a spend's name as paid monthly (rent), or not. */
 export function useSetMonthly() {
   const teachIt = useTeach();
   return (entry: MoneyEntry, monthly: boolean) => teachIt(entry, { monthly });
+}
+
+/** Say an entry's name is a person, under that name, or that it isn't. */
+export function useSetPerson() {
+  const teachIt = useTeach();
+  return (entry: MoneyEntry, person: string | null) => teachIt(entry, { person });
+}
+
+/** One person under two names: every rule naming `from` names `into` instead. Null says they aren't a person. */
+export function useMergePerson() {
+  const pin = usePin();
+  const qc = useQueryClient();
+  const rules = useSetRules();
+  return (from: string, into: string | null) => {
+    const all = qc.getQueryData<MoneyRule[]>(["money-rules", pin]) ?? [];
+    rules.mutate(all.filter((r) => r.person === from).map((r) => ({ party_key: r.party_key, person: into })));
+  };
 }

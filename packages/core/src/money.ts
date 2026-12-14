@@ -1,7 +1,8 @@
 /**
- * Money's categories (docs/money.md): what decides an entry's category, and what one tap teaches.
- * A rule names a merchant by its normalised name (partyKey) and covers every spelling that starts
- * the same, so moving one Zepto payment moves `ZEPTO`, `ZEPTO MAR` and `VIN*Zepto` with it.
+ * Money's rules (docs/money.md): what each entry counts as, its category, what one tap teaches,
+ * and the month's numbers. A rule names a merchant or a person by its normalised name (partyKey)
+ * and covers every spelling that starts the same, so moving one Zepto payment moves `ZEPTO`,
+ * `ZEPTO MAR` and `VIN*Zepto` with it.
  */
 
 import { partyKey, sameParty, type Account, type Direction, type Frequency, type Kind } from "./icici.ts";
@@ -25,6 +26,8 @@ export const DEFAULT_CATEGORIES = [
 
 /** Where a spend no rule covers goes. */
 export const CATCH_ALL = "Other";
+/** Where a payment to a person goes, unless it's filed elsewhere. */
+const PEOPLE = "People";
 
 /** Merchants every account starts with, matched on the start of a word. Instamart comes before Swiggy, whose name it shares. */
 const SEEDED: [string, string][] = [
@@ -39,15 +42,19 @@ const SEEDED: [string, string][] = [
   ["MAKEMYTRIP", "Travel"],
 ];
 
-/** What one tap taught about a name: its category, and whether it's paid monthly (rent). Null is untaught. */
+/** What one tap taught about a name: its category, whether it's paid monthly (rent), and the person it is. Null is untaught. */
 export interface Rule {
   party_key: string;
   category: string | null;
   monthly?: boolean | null;
+  person?: string | null;
 }
 
 /** An entry as the rules read it. */
 export interface MoneyRow {
+  id: string;
+  key: string;
+  account: MoneyAccount;
   direction: Direction;
   kind: Kind;
   date: string;
@@ -56,6 +63,10 @@ export interface MoneyRow {
   category: string | null;
   monthly: boolean | null;
   one_off: boolean | null;
+  /** A reversal names the key of the payment it undoes. */
+  reverses: string | null;
+  /** A credit can pay back one payment, named by its id. */
+  settles: string | null;
 }
 
 /** A payment the bank announced but hasn't taken yet. */
@@ -65,13 +76,25 @@ export interface Announced {
   party: string;
 }
 
+type Counted = Pick<MoneyRow, "direction" | "kind" | "account" | "category">;
+
+/** Money sent to an account, or cash taken out at a branch: a transfer until it's given a category. */
+export function isTransferKind(e: Pick<MoneyRow, "kind" | "account">): boolean {
+  return e.kind === "transfer" || (e.kind === "cash" && e.account === "savings");
+}
+
+/** Money moved rather than spent: outside spent and the budget. A category of its own makes it a spend. */
+export function isTransfer(e: Counted): boolean {
+  return e.direction === "out" && isTransferKind(e) && e.category === null;
+}
+
 /** Spends sort into categories. Transfers, EMIs, charges and money in each have a line of their own. */
-export function hasCategory(e: { direction: Direction; kind: Kind }): boolean {
-  return e.direction === "out" && e.kind !== "transfer" && e.kind !== "emi" && e.kind !== "charge";
+export function hasCategory(e: Counted): boolean {
+  return e.direction === "out" && !isTransfer(e) && e.kind !== "emi" && e.kind !== "charge";
 }
 
 /** The rule that sets `field` for a party: this spelling's own, else the longest spelling that starts the same. */
-export function ruleFor<R extends Rule>(party: string, rules: R[], field: "category" | "monthly" = "category"): R | null {
+export function ruleFor<R extends Rule>(party: string, rules: R[], field: "category" | "monthly" | "person" = "category"): R | null {
   const key = partyKey(party);
   let best: R | null = null;
   for (const r of rules) {
@@ -87,13 +110,24 @@ function seeded(party: string): string | null {
   return SEEDED.find(([name]) => words.includes(` ${name}`))?.[1] ?? null;
 }
 
-/** A spend's category: its own, else its name's rule, else a seeded merchant's, else Other. */
-export function categoryOf(entry: { party: string; category: string | null }, rules: Rule[]): string {
-  return entry.category ?? ruleFor(entry.party, rules)?.category ?? seeded(entry.party) ?? CATCH_ALL;
+/** The person a name belongs to, once a tap has said it's a person. */
+export function personOf(party: string, rules: Rule[]): string | null {
+  return ruleFor(party, rules, "person")?.person ?? null;
 }
 
-/** What one tap teaches: a category, or whether the name is paid monthly. */
-export type Lesson = { category: string } | { monthly: boolean };
+/** A spend's category: its own, else its name's rule, else People for a person, else a seeded merchant's, else Other. */
+export function categoryOf(entry: { party: string; category: string | null }, rules: Rule[]): string {
+  return (
+    entry.category ??
+    ruleFor(entry.party, rules)?.category ??
+    (personOf(entry.party, rules) ? PEOPLE : null) ??
+    seeded(entry.party) ??
+    CATCH_ALL
+  );
+}
+
+/** What one tap teaches about a name: its category, whether it's paid monthly, or the person it is. */
+export type Lesson = { category: string | null } | { monthly: boolean } | { person: string | null };
 
 /**
  * The rule rows one tap writes: this spelling's, and every spelling a rule already covers that
@@ -109,14 +143,77 @@ export function teach<L extends Lesson>(party: string, lesson: L, rules: Rule[])
 const MONTHLY_KINDS: Kind[] = ["autopay", "standing", "emi"];
 
 /** A spend paid every month: as marked on it, else as its name's rule says, else by its kind. A one-off never is. */
-export function isMonthly(e: Pick<MoneyRow, "direction" | "kind" | "party" | "monthly" | "one_off">, rules: Rule[]): boolean {
-  if (e.direction !== "out" || e.kind === "transfer" || e.one_off) return false;
+export function isMonthly(e: Counted & Pick<MoneyRow, "party" | "monthly" | "one_off">, rules: Rule[]): boolean {
+  if (e.direction !== "out" || isTransfer(e) || e.one_off) return false;
   return e.monthly ?? ruleFor(e.party, rules, "monthly")?.monthly ?? MONTHLY_KINDS.includes(e.kind);
 }
 
-/** Money out, transfers aside: what a day's spending adds up to. */
-export function spent(entries: { direction: Direction; kind: Kind; amount_paise: number }[]): number {
-  return entries.reduce((sum, e) => (e.direction === "out" && e.kind !== "transfer" ? sum + e.amount_paise : sum), 0);
+// ---------- what each entry counts as ----------
+
+/**
+ * What an entry does to the numbers. Out: a spend, a transfer, or cancelled by a reversal.
+ * In: the reversal itself (counts nowhere), a refund or a paid-back payment (each comes off
+ * spending), money from a person (their balance), or income.
+ */
+export type Role = "spend" | "transfer" | "cancelled" | "reversal" | "refund" | "settles" | "person" | "income";
+
+/**
+ * Each entry's role, by id. A credit from a name already paid is a refund from that merchant,
+ * unless a tap has said the name is a person.
+ */
+export function rolesOf(entries: MoneyRow[], rules: Rule[]): Map<string, Role> {
+  const reversed = new Set(entries.flatMap((e) => (e.reverses ? [e.reverses] : [])));
+  const paid = entries.filter((e) => e.direction === "out" && !reversed.has(e.key) && !isTransfer(e)).map((e) => e.party);
+  const role = (e: MoneyRow): Role => {
+    if (e.direction === "out") return reversed.has(e.key) ? "cancelled" : isTransfer(e) ? "transfer" : "spend";
+    if (e.reverses) return "reversal";
+    if (e.settles) return "settles";
+    if (personOf(e.party, rules)) return "person";
+    if (e.kind === "refund" || (e.kind === "upi" && paid.some((p) => sameParty(p, e.party)))) return "refund";
+    return "income";
+  };
+  return new Map(entries.map((e) => [e.id, role(e)]));
+}
+
+/** Spending, less what came back to it: refunds and paid-back payments. */
+export function spent(entries: Pick<MoneyRow, "id" | "amount_paise">[], roles: Map<string, Role>): number {
+  return entries.reduce((sum, e) => {
+    const role = roles.get(e.id);
+    if (role === "spend") return sum + e.amount_paise;
+    return role === "refund" || role === "settles" ? sum - e.amount_paise : sum;
+  }, 0);
+}
+
+/** What credits have paid back of each payment, by the payment's id. */
+export function paidBack(entries: MoneyRow[], roles: Map<string, Role>): Map<string, number> {
+  const back = new Map<string, number>();
+  for (const e of entries) if (e.settles && roles.get(e.id) === "settles") back.set(e.settles, (back.get(e.settles) ?? 0) + e.amount_paise);
+  return back;
+}
+
+/** One person, under every name of theirs: what I paid them and what they sent back. */
+export interface Person {
+  name: string;
+  paid: number;
+  received: number;
+}
+
+/**
+ * Each person's running balance since install: paid to them (spends and transfers alike), less
+ * received from them. A credit that pays back one payment stays out of it.
+ */
+export function people(entries: MoneyRow[], rules: Rule[], roles: Map<string, Role>): Person[] {
+  const byName = new Map<string, Person>();
+  for (const e of entries) {
+    const name = personOf(e.party, rules);
+    const role = roles.get(e.id);
+    if (!name || role === "cancelled") continue;
+    const p = byName.get(name) ?? { name, paid: 0, received: 0 };
+    if (e.direction === "out") p.paid += e.amount_paise;
+    else if (role === "person") p.received += e.amount_paise;
+    byName.set(name, p);
+  }
+  return [...byName.values()].sort((a, b) => Math.abs(b.paid - b.received) - Math.abs(a.paid - a.received) || a.name.localeCompare(b.name));
 }
 
 // ---------- the month ----------
@@ -164,7 +261,7 @@ export function setAside(entries: MoneyRow[], upcoming: Announced[], rules: Rule
   const start = firstOf(today);
   const end = lastOf(today);
   const lastStart = addMonths(start, -1);
-  const out = (e: MoneyRow) => e.direction === "out" && e.kind !== "transfer";
+  const out = (e: MoneyRow) => e.direction === "out" && !isTransfer(e);
   const thisMonth = entries.filter((e) => out(e) && e.date >= start && e.date <= today);
 
   const items: Aside[] = [];
@@ -195,9 +292,13 @@ export function setAside(entries: MoneyRow[], upcoming: Announced[], rules: Rule
 
 /** The month so far, as the Money page heads it. */
 export interface Month {
-  /** Money out from the 1st to today, transfers aside, one-offs included. */
+  /** Spending from the 1st to today, one-offs included, less refunds and paid-back payments. */
   spent: number;
   oneOffs: number;
+  /** Income and money from people this month; refunds and paybacks are in spent instead. */
+  moneyIn: number;
+  /** Money moved this month: transfers out and cash taken out at a branch. */
+  transfers: number;
   aside: Aside[];
   setAside: number;
   /** Announced for after this month: shown as coming up, not set aside yet. */
@@ -210,13 +311,24 @@ export interface Month {
   daysLeft: number;
 }
 
-export function month(args: { entries: MoneyRow[]; upcoming: Announced[]; rules: Rule[]; budget: number | null; today: string }): Month {
+export function month(args: {
+  entries: MoneyRow[];
+  upcoming: Announced[];
+  rules: Rule[];
+  budget: number | null;
+  today: string;
+  /** From rolesOf, when the page has them already. */
+  roles?: Map<string, Role>;
+}): Month {
   const { entries, upcoming, rules, budget, today } = args;
+  const roles = args.roles ?? rolesOf(entries, rules);
   const start = firstOf(today);
   const thisMonth = entries.filter((e) => e.date >= start && e.date <= today);
-  const total = spent(thisMonth);
-  const oneOffs = spent(thisMonth.filter((e) => e.one_off === true));
-  const aside = setAside(entries, upcoming, rules, today);
+  const sum = (role: Role) => thisMonth.reduce((total, e) => (roles.get(e.id) === role ? total + e.amount_paise : total), 0);
+  const total = spent(thisMonth, roles);
+  const oneOffs = spent(thisMonth.filter((e) => e.one_off === true), roles);
+  // A cancelled payment was never paid: it neither sets aside next month's nor releases this month's.
+  const aside = setAside(entries.filter((e) => roles.get(e.id) !== "cancelled" && !e.reverses), upcoming, rules, today);
   const kept = aside.reduce((sum, a) => sum + a.paise, 0);
   const daysLeft = daysBetween(today, lastOf(today)) + 1;
   const left = budget === null ? null : budget - (total - oneOffs) - kept;
@@ -225,7 +337,7 @@ export function month(args: { entries: MoneyRow[]; upcoming: Announced[]; rules:
     .filter((u) => u.due > lastOf(today))
     .sort((a, b) => a.due.localeCompare(b.due))
     .map((u) => ({ party: u.party, paise: u.amount_paise, due: u.due, announced: true }));
-  return { spent: total, oneOffs, aside, setAside: kept, later, left, perDay, daysLeft };
+  return { spent: total, oneOffs, moneyIn: sum("income") + sum("person"), transfers: sum("transfer"), aside, setAside: kept, later, left, perDay, daysLeft };
 }
 
 /** Over this, a spend asks once whether it's a one-off. */
@@ -233,7 +345,7 @@ export const ASK_OVER = 1_500_000;
 
 /** A spend over ₹15,000 that isn't monthly and hasn't been answered yet. */
 export function asksOneOff(e: MoneyRow, rules: Rule[]): boolean {
-  return e.direction === "out" && e.kind !== "transfer" && e.amount_paise > ASK_OVER && e.one_off === null && !isMonthly(e, rules);
+  return e.direction === "out" && !isTransfer(e) && e.amount_paise > ASK_OVER && e.one_off === null && !isMonthly(e, rules);
 }
 
 // ---------- subscriptions ----------
