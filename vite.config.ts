@@ -1,6 +1,6 @@
 import path from "path";
 import { webcrypto } from "node:crypto";
-import { defineConfig } from "vite";
+import { defineConfig, type ResolvedConfig } from "vite";
 
 // Node 18 lacks the global webcrypto that workbox's minifier expects
 if (!globalThis.crypto) {
@@ -13,6 +13,7 @@ import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { backgrounds } from "./src/design/css.ts";
 import babel from "@rolldown/plugin-babel";
 import { VitePWA } from "vite-plugin-pwa";
+import { withPolicy } from "./src/lib/csp.ts";
 
 /**
  * pdf.js decodes some image codecs in WebAssembly and fetches the modules
@@ -89,6 +90,27 @@ function touchIcon() {
 }
 
 /**
+ * index.html's Content-Security-Policy (src/lib/csp.ts), hashed against the
+ * page as it is served. Dev gets it too, so every end-to-end test runs under
+ * the policy the phone gets.
+ */
+function securityPolicy() {
+  let supabaseUrl: string | undefined;
+  let dev = false;
+  return {
+    name: "security-policy",
+    configResolved(config: ResolvedConfig) {
+      supabaseUrl = config.env.VITE_SUPABASE_URL;
+      dev = config.command === "serve";
+    },
+    transformIndexHtml: {
+      order: "post" as const,
+      handler: (html: string) => withPolicy(html, { supabaseUrl, dev }),
+    },
+  };
+}
+
+/**
  * The file viewer's libraries (PDF, Word, PowerPoint, code, sheets), each
  * in a chunk of its own. They're ~2 MB and only ever run with a file in
  * hand, which needs the network anyway, so the service worker fetches
@@ -110,6 +132,7 @@ export default defineConfig({
     pdfjsWasm(),
     themeTokens(),
     touchIcon(),
+    securityPolicy(),
     react(),
     // The React Compiler memoizes components and hooks; lint keeps src within its rules.
     babel({ presets: [reactCompilerPreset()] }),
