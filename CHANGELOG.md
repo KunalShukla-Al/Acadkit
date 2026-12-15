@@ -80,8 +80,10 @@ existing data or installs, a minor version for new features, a patch version for
 - The tracker's week cards show Smokes & drinks spending and all spending from Money, in place of
   the price × count estimate, from what the phone already holds: the tracker still makes no
   request.
-- Three trial looks for Money's month card, opened with `?look=number`, `gauge` or `ledger` on
-  `/money`, until one is picked; without it the page is unchanged.
+- Money's page takes the ledger look: what's left and a day's share on one line, a bar of the
+  budget split into spent, set aside and left, and each day as a passbook block where a filled dot
+  marks what counts as spending and an empty one what doesn't. One-offs show under the figures as
+  outside the budget.
 - "Credit card in use", under Budget and off to start: while it's off, the card's own spends count
   nowhere and its bill counts as an EMI, and a card spend sends a push to switch it on. On, the
   card's spends count and its bill is a transfer.
