@@ -1,11 +1,12 @@
 # Portal check
 
 My Mac reads the student portal's attendance and academic calendar at 13:00 and 18:00, and its
-marks once a day, and checks them against what I keep in AcadKit. When a teacher marks me wrong,
+marks and exam timetable once a day, and checks them against what I keep in AcadKit. When a teacher marks me wrong,
 Attendance and my phone say which subject and which class. When a mark goes up on the portal,
 Marks and my phone say so. When the college moves a holiday or a day order, Calendar and my phone
-say which days. Nothing I entered by hand is ever changed, except a declared holiday the college
-calendar now carries.
+say which days. When the exam timetable is out, each end-sem becomes a deadline with its hall and
+seat. Nothing I entered by hand is ever changed, except a declared holiday the college calendar
+now carries.
 
 ## Setup
 
@@ -18,11 +19,11 @@ calendar now carries.
 
 ## Modes
 
-| Mode | Attendance | Marks | Calendar | Cards and pushes |
-|---|---|---|---|---|
-| Off | The portal's last snapshot, plus my marking since | As I entered them | The built-in rotation and my declared days | None |
-| Shadow | As off | As off | As off | What differs, new marks, calendar changes, sign-in alerts |
-| On | My marking alone; the portal's % beside each subject that differs | A mark new on the portal is added | The college's day orders and holidays | As shadow; each attendance reading becomes the portal snapshot |
+| Mode | Attendance | Marks | Calendar | End-sems | Cards and pushes |
+|---|---|---|---|---|---|
+| Off | The portal's last snapshot, plus my marking since | As I entered them | The built-in rotation and my declared days | As I entered them | None |
+| Shadow | As off | As off | As off | As off | What differs, new marks, calendar changes, the exam timetable, sign-in alerts |
+| On | My marking alone; the portal's % beside each subject that differs | A mark new on the portal is added | The college's day orders and holidays | Each becomes a deadline | As shadow; each attendance reading becomes the portal snapshot |
 
 I run a shadow week before turning it on, to see that its alerts are right. Off is also the
 pause switch.
@@ -81,6 +82,19 @@ runs later. The check reads FET on every run.
 - **Sanity.** Every date appears once and in order, and every day order is 1 to 5. A read that
   doesn't hold together is kept out whole.
 
+## Exam timetable
+
+The Mac reads the Exam Time Table once a day, with the marks. Each row is an exam: course code,
+"12-MAY-2027 FN (09:30-12:30)", hall and seat. A course without an end-sem lists "- -" and is
+left out. Exams for courses AcadKit doesn't have are another semester's.
+
+- **New.** One push when exams first appear: "The exam timetable is out: 4 exams". With the
+  check on, each becomes an End Sem deadline at its start time, marked as from the portal.
+- **Moved.** When the portal moves an exam it gave me, the deadline follows it.
+- **Differs.** When I typed an end-sem on another day, a push says both. Mine stays.
+- **Hall and seat.** They're added once the college assigns them, with a push. The deadline's
+  sheet shows them on exam day.
+
 ## When it can't read
 
 | What happened | What I see | What it does next |
@@ -92,6 +106,8 @@ runs later. The check reads FET on every run.
 | The marks page fails | The Marks card | Tries again at the next check time |
 | The calendar skips a day or misreads an order | A push and the Calendar card | Keeps it out until the next check |
 | The calendar page fails | The Calendar card | Tries again at the next check time |
+| An exam's date doesn't read | A push and the Deadlines card | Keeps the timetable out until tomorrow |
+| The exam timetable page fails | The Deadlines card | Tries again tomorrow |
 | The Mac was asleep at 13:00 or 18:00 | Nothing | Runs when it wakes |
 | No report for over a day | The 20:00 push and the card | Nothing |
 

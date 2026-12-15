@@ -10,9 +10,11 @@ import {
   marksDue,
   marksSeen,
   problemsWith,
+  problemsWithExams,
   problemsWithMarks,
   readAttendance,
   readCalendarTable,
+  readExamTable,
   readMarkComponents,
   readMarkTotals,
   slotOf,
@@ -30,6 +32,7 @@ describe("what the browser may load", () => {
     expect(allowed(portal("/students/report/studentAttendanceDetails.jsp"), "xhr")).toBe(true);
     expect(allowed(portal("/students/report/studentInternalMarkDetailsInner.jsp"), "xhr")).toBe(true);
     expect(allowed(portal("/students/report/AcademicCalenderDetailsInner.jsp"), "xhr")).toBe(true);
+    expect(allowed(portal("/students/transaction/StudentExamTimeTable.jsp"), "xhr")).toBe(true);
     expect(allowed(portal("/resources/js/vendor/Chart.min.js"), "xhr")).toBe(true);
     expect(allowed("https://accounts.google.com/v3/signin/accountchooser", "document")).toBe(true);
     expect(allowed("about:blank", "document")).toBe(true);
@@ -306,5 +309,66 @@ describe("the calendar", () => {
         url: "/calendar",
       },
     ]);
+  });
+});
+
+describe("the exam timetable", () => {
+  const headers = ["Sem/Year/Trim", "Subject Code", "Subject Description", "Date & Session", "Hall No.", "Seat No.", "May -2027"];
+  const rows = [
+    ["May -2027"],
+    ["IV", "21CSC204J", "DESIGN AND ANALYSIS OF ALGORITHMS", "12-MAY-2027 FN (09:30-12:30)", "H101\nFIRST FLOOR\nTech Park", "14"],
+    ["IV", "21MAB204T", "PROBABILITY AND QUEUEING THEORY", "14-MAY-2027 AN (02:00-05:00)", "", ""],
+    ["IV", "21LEM202T", "UNIVERSAL HUMAN VALUES", "- -", "", ""],
+  ];
+
+  it("reads each exam's day, session, times, hall and seat, and leaves out a course without one", () => {
+    expect(readExamTable({ headers, rows })).toEqual([
+      { code: "21CSC204J", date: "2027-05-12", session: "FN", start: "09:30", end: "12:30", hall: "H101 FIRST FLOOR Tech Park", seat: "14", said: "12-MAY-2027 FN (09:30-12:30)" },
+      { code: "21MAB204T", date: "2027-05-14", session: "AN", start: "14:00", end: "17:00", hall: null, seat: null, said: "14-MAY-2027 AN (02:00-05:00)" },
+    ]);
+  });
+
+  it("holds back a date it can't read, and stops when a column it needs is gone", () => {
+    const exams = readExamTable({ headers, rows: [["IV", "21CSC204J", "DAA", "after the break", "", ""]] });
+    expect(problemsWithExams(exams)).toEqual(['21CSC204J\'s date reads "after the break"']);
+    expect(() => readExamTable({ headers: ["Subject Code", "Hall No."], rows })).toThrow(/exam timetable's columns changed/);
+  });
+
+  const exam = (code: string, over: Record<string, unknown> = {}) => ({
+    code,
+    label: code === "21CSC204J" ? "DAA" : "PQT",
+    portal: { code, date: "2027-05-12", session: "FN", start: "09:30", end: "12:30", hall: null, seat: null },
+    mine: null,
+    state: "new",
+    seats: false,
+    said: { title: "…", body: "…" },
+    ...over,
+  });
+  const alerts = (list: unknown[]) =>
+    buildReport({ at: "2027-04-20T18:02:00+05:30", mode: "on", outcome: "ok", exams: { at: "2027-04-20T18:02:00+05:30", outcome: "ok", note: null, exams: list, unmatched: [] } }).alerts;
+
+  it("announces a new timetable in one push, then each move, difference and seat once, to Deadlines", () => {
+    const pushed = alerts([
+      exam("21CSC204J", { added: true }),
+      exam("21MAB204T", { portal: { code: "21MAB204T", date: "2027-05-14", session: "AN", start: "14:00", end: "17:00", hall: null, seat: null }, added: true }),
+    ]);
+    expect(pushed).toEqual([
+      {
+        ref: "portal-exams|21CSC204J=2027-05-12FN,21MAB204T=2027-05-14AN",
+        title: "The exam timetable is out: 2 exams",
+        body: "DAA Wed, 12 May FN; PQT Fri, 14 May AN. Added to your deadlines.",
+        url: "/deadlines",
+      },
+    ]);
+    expect(alerts([exam("21CSC204J", { state: "moved", mine: { id: "d", due_date: "2027-05-10T04:00:00.000Z", fromPortal: true } })])[0].ref).toBe(
+      "portal-exam-moved|21CSC204J|2027-05-12|09:30"
+    );
+    expect(alerts([exam("21CSC204J", { state: "differs", mine: { id: "d", due_date: "2027-05-10T04:00:00.000Z", fromPortal: false } })])[0].ref).toBe(
+      "portal-exam-differs|21CSC204J|2027-05-12|2027-05-10"
+    );
+    expect(alerts([exam("21CSC204J", { state: "match", seats: true, portal: { code: "21CSC204J", date: "2027-05-12", session: "FN", start: "09:30", end: "12:30", hall: "H101", seat: "14" } })])[0].ref).toBe(
+      "portal-exam-seat|21CSC204J|H101|14"
+    );
+    expect(alerts([exam("21CSC204J", { state: "match", said: null })])).toEqual([]);
   });
 });

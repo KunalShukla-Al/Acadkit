@@ -1,6 +1,6 @@
 /**
  * The portal check's rules on the Mac (scripts/portal-check.mjs): which requests
- * the browser may make, reading the attendance, marks and calendar tables, what a
+ * the browser may make, reading the attendance, marks, calendar and exam tables, what a
  * reading must pass before it's trusted, when a check is due, and the report AcadKit reads.
  */
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { labelMatchKey } from "@acadkit/core/componentLabel";
 import { announceMarks, scoreText } from "@acadkit/core/portalMarks";
+import { announceExams, readSession } from "@acadkit/core/portalExams";
 
 export const STATE_DIR = path.join(homedir(), "Library", "Application Support", "AcadKit");
 export const PROFILE = path.join(homedir(), "Library", "Application Support", "AcadKitBrowser");
@@ -36,6 +37,7 @@ const PORTAL_PAGES = new Set([
   "/srmiststudentportal/students/report/studentInternalMarkDetailsInner.jsp",
   "/srmiststudentportal/students/report/AcademicCalenderDetails.jsp",
   "/srmiststudentportal/students/report/AcademicCalenderDetailsInner.jsp",
+  "/srmiststudentportal/students/transaction/StudentExamTimeTable.jsp",
 ]);
 const SIGN_IN_HOSTS = new Set(["accounts.google.com", "accounts.youtube.com"]);
 const ASSETS = new Set(["stylesheet", "script", "image", "font", "media"]);
@@ -253,6 +255,48 @@ export function readCalendarTable(table) {
     });
 }
 
+// ---------- reading the exam timetable ----------
+
+/**
+ * The Exam Time Table: each exam's code, date, session, times, hall and seat. A course
+ * without an end-sem lists its date as "- -" and is left out. Throws when a column it needs
+ * is gone.
+ */
+export function readExamTable(table) {
+  const col = (re) => table.headers.findIndex((h) => re.test(String(h).trim()));
+  const code = col(/subject\s*code/i);
+  const when = col(/date\s*&\s*session/i);
+  const hall = col(/^hall/i);
+  const seat = col(/^seat/i);
+  if (code < 0 || when < 0) throw new Error(`the exam timetable's columns changed: ${table.headers.join(" | ")}`);
+  const text = (cell) => {
+    const t = String(cell ?? "").replace(/\s+/g, " ").trim();
+    return /^[-–]?$/.test(t) ? null : t;
+  };
+  return table.rows
+    // A month's heading row ("November -2026") has one cell and no course code.
+    .filter((cells) => /\d/.test(String(cells[code] ?? "")) && /\w/.test(String(cells[when] ?? "")))
+    .map((cells) => ({
+      code: String(cells[code]).trim().toUpperCase(),
+      ...(readSession(String(cells[when] ?? "")) ?? { date: null, session: null, start: null, end: null }),
+      hall: hall < 0 ? null : text(cells[hall]),
+      seat: seat < 0 ? null : text(cells[seat]),
+      said: String(cells[when] ?? "").trim(),
+    }));
+}
+
+/** What's wrong with an exam timetable read; any problem holds it back whole. */
+export function problemsWithExams(exams) {
+  const problems = [];
+  const seen = new Set();
+  for (const e of exams) {
+    if (seen.has(e.code)) problems.push(`${e.code} appears twice`);
+    seen.add(e.code);
+    if (!e.date) problems.push(`${e.code}'s date reads "${e.said}"`);
+  }
+  return problems;
+}
+
 // ---------- when a check is due ----------
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -343,7 +387,7 @@ export function latest(readings) {
  * subject's check, the last marks read, and the pushes send-reminders makes
  * from them. A push's ref stays the same while its cause does, so each is sent once.
  */
-export function buildReport({ at, mode, outcome, note = null, subjects = [], unmatched = [], marks = null, calendar = null }) {
+export function buildReport({ at, mode, outcome, note = null, subjects = [], unmatched = [], marks = null, calendar = null, exams = null }) {
   const day = at.slice(0, 10);
   const alerts = [];
   if (outcome === "signed_out") {
@@ -371,7 +415,33 @@ export function buildReport({ at, mode, outcome, note = null, subjects = [], unm
   }
   alerts.push(...marksAlerts(marks));
   alerts.push(...calendarAlerts(calendar));
-  return { v: 1, at, mode, outcome, note, subjects, unmatched, marks, calendar, alerts };
+  alerts.push(...examsAlerts(exams));
+  return { v: 1, at, mode, outcome, note, subjects, unmatched, marks, calendar, exams, alerts };
+}
+
+/** The exams' pushes: a new timetable in one, then each move, each end-sem of mine on another day, and each hall and seat. */
+function examsAlerts(exams) {
+  if (exams?.outcome === "held") {
+    return [{ ref: `portal-exams-held|${exams.at.slice(0, 10)}`, title: "The portal's exam timetable didn't read right", body: `AcadKit kept it out. ${exams.note ?? ""}`.trim(), url: "/deadlines" }];
+  }
+  if (exams?.outcome !== "ok") return [];
+  const alerts = [];
+  const fresh = exams.exams.filter((c) => c.state === "new");
+  if (fresh.length) {
+    const said = announceExams(fresh, fresh.every((c) => c.added));
+    alerts.push({ ref: `portal-exams|${fresh.map((c) => `${c.code}=${c.portal.date}${c.portal.session ?? ""}`).join(",")}`, ...said, url: "/deadlines" });
+  }
+  for (const c of exams.exams) {
+    if (!c.said || c.state === "new") continue;
+    const ref =
+      c.state === "moved"
+        ? `portal-exam-moved|${c.code}|${c.portal.date}|${c.portal.start ?? c.portal.session ?? ""}`
+        : c.state === "differs"
+          ? `portal-exam-differs|${c.code}|${c.portal.date}|${c.mine?.due_date.slice(0, 10) ?? ""}`
+          : `portal-exam-seat|${c.code}|${c.portal.hall ?? ""}|${c.portal.seat ?? ""}`;
+    alerts.push({ ref, ...c.said, url: "/deadlines" });
+  }
+  return alerts;
 }
 
 /** The calendar's push: a new semester's calendar, or the days it changed; and a read that didn't hold together. */

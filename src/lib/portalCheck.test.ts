@@ -5,6 +5,8 @@ import {
   baselines,
   calendarHeadline,
   calendarLines,
+  examsHeadline,
+  examsLines,
   headline,
   marksHeadline,
   marksWorthSaying,
@@ -12,6 +14,8 @@ import {
   worthSaying,
   type PortalCalendar,
   type PortalCheckReport,
+  type PortalExamCheck,
+  type PortalExams,
   type PortalCheckSubject,
   type PortalMarkCheck,
   type PortalMarks,
@@ -170,6 +174,46 @@ describe("the calendar card", () => {
     expect(calendarLines(calendar({ changes: ahead, applied: true, absorbed: ["2027-01-15", "2027-01-22"] }))).toEqual([
       "Classes 7 Jan to 5 May, 8 holidays.",
       "2 of your declared days are on it, so AcadKit dropped them.",
+    ]);
+  });
+});
+
+describe("the exams card", () => {
+  const check = (code: string, date: string, over: Partial<PortalExamCheck> = {}): PortalExamCheck => ({
+    code,
+    id: code,
+    label: code === "A" ? "DAA" : "OS",
+    portal: { code, date, session: "FN", start: "09:30", end: "12:30", hall: "H101", seat: "14" },
+    mine: null,
+    state: "match",
+    seats: false,
+    said: null,
+    ...over,
+  });
+  const exams = (list: PortalExamCheck[], outcome: PortalExams["outcome"] = "ok"): PortalExams => ({
+    at: "2027-04-20T18:02:00+05:30",
+    outcome,
+    note: null,
+    exams: list,
+    unmatched: [],
+  });
+
+  it("leads with a difference, then end-sems AcadKit lacks", () => {
+    const said = { title: "…", body: "…" };
+    expect(examsHeadline(exams([check("A", "2027-05-12", { state: "differs", said }), check("B", "2027-05-14", { state: "new", said })]))).toEqual({
+      tone: "bad",
+      text: "1 end-sem differs from the portal",
+    });
+    expect(examsHeadline(exams([check("B", "2027-05-14", { state: "new", said })]))).toEqual({ tone: "warn", text: "1 end-sem on the portal isn't in AcadKit" });
+    expect(examsHeadline(exams([check("B", "2027-05-14", { state: "new", added: true, said })]))).toEqual({ tone: "good", text: "Your end-sems match the portal" });
+    expect(examsHeadline(exams([]))).toEqual({ tone: "good", text: "No end-sems on the portal yet" });
+    expect(examsHeadline(null)).toBeNull();
+  });
+
+  it("lists every end-sem soonest first, with its hall and seat", () => {
+    expect(examsLines(exams([check("B", "2027-05-14"), check("A", "2027-05-12")]))).toEqual([
+      { key: "A", differs: false, title: "DAA end-sem: Wed, 12 May, 9:30 AM to 12:30 PM", body: "Hall H101, seat 14." },
+      { key: "B", differs: false, title: "OS end-sem: Fri, 14 May, 9:30 AM to 12:30 PM", body: "Hall H101, seat 14." },
     ]);
   });
 });

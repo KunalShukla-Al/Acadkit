@@ -1,11 +1,12 @@
 /**
  * The Mac's portal check, as the app shows it. The Mac (scripts/portal-check.mjs) leaves
- * <pin>/portal-check.json; this is its shape and what the Attendance, Marks and Calendar cards
- * say about it.
+ * <pin>/portal-check.json; this is its shape and what the Attendance, Marks, Calendar and
+ * Deadlines cards say about it.
  */
 import type { CheckState, SubjectCheck } from "@acadkit/core/portalCheck";
 import type { MarkCheck, Score } from "@acadkit/core/portalMarks";
 import type { CalendarChange } from "@acadkit/core/portalCalendar";
+import { examWhen, type ExamCheck } from "@acadkit/core/portalExams";
 import type { PortalCheckMode, PortalSnapshot } from "@acadkit/core/types";
 import { formatDate } from "@acadkit/core/dates";
 
@@ -61,6 +62,24 @@ export interface PortalCalendar {
   said?: { title: string; body: string } | null;
 }
 
+export interface PortalExamCheck extends ExamCheck {
+  /** The subject's id and short name in AcadKit. */
+  id: string;
+  label: string;
+  /** The check on has just written it into my deadlines. */
+  added?: boolean;
+  said: { title: string; body: string } | null;
+}
+
+/** The Mac's last read of the Exam Time Table, once a day. */
+export interface PortalExams {
+  at: string;
+  outcome: Exclude<PortalOutcome, "signed_out" | "blocked">;
+  note: string | null;
+  exams: PortalExamCheck[];
+  unmatched: string[];
+}
+
 /** What scripts/lib/portal.mjs buildReport writes. */
 export interface PortalCheckReport {
   v: 1;
@@ -74,6 +93,8 @@ export interface PortalCheckReport {
   marks?: PortalMarks | null;
   /** Null until the Mac first reads the calendar. */
   calendar?: PortalCalendar | null;
+  /** Null until the Mac first reads the exam timetable. */
+  exams?: PortalExams | null;
 }
 
 /** The check runs twice a day: a report older than a day and a bit means it has stopped. */
@@ -202,4 +223,35 @@ export function calendarLines(calendar: PortalCalendar | null | undefined): stri
     lines.push(calendar.applied ? `${days}, so AcadKit dropped ${absorbed === 1 ? "it" : "them"}.` : `${days}. AcadKit drops ${absorbed === 1 ? "it" : "them"} once the check is on.`);
   }
   return lines;
+}
+
+/** The Deadlines card's first line; null before the Mac first reads the exam timetable. */
+export function examsHeadline(exams: PortalExams | null | undefined): Headline | null {
+  if (!exams) return null;
+  switch (exams.outcome) {
+    case "held":
+      return { tone: "warn", text: "The portal's exam timetable didn't read right, so AcadKit kept it out." };
+    case "failed":
+      return { tone: "warn", text: `The last exam timetable read failed${exams.note ? `: ${exams.note}` : "."}` };
+    case "other_semester":
+      return { tone: "good", text: "The portal's exam timetable is still last semester's." };
+  }
+  if (!exams.exams.length) return { tone: "good", text: "No end-sems on the portal yet" };
+  const differ = exams.exams.filter((c) => c.state === "differs").length;
+  if (differ) return { tone: "bad", text: `${differ} ${differ === 1 ? "end-sem differs" : "end-sems differ"} from the portal` };
+  const missing = exams.exams.filter((c) => (c.state === "new" || c.state === "moved") && !c.added).length;
+  if (missing) return { tone: "warn", text: `${missing} ${missing === 1 ? "end-sem on the portal isn't" : "end-sems on the portal aren't"} in AcadKit` };
+  return { tone: "good", text: "Your end-sems match the portal" };
+}
+
+/** The Deadlines card's lines: every end-sem on the portal, soonest first, with its hall and seat once known. */
+export function examsLines(exams: PortalExams | null | undefined): Array<{ key: string; differs: boolean; title: string; body: string }> {
+  if (exams?.outcome !== "ok") return [];
+  return [...exams.exams]
+    .sort((a, b) => a.portal.date.localeCompare(b.portal.date))
+    .map((c) => {
+      const seat = [c.portal.hall && `Hall ${c.portal.hall}`, c.portal.seat && `seat ${c.portal.seat}`].filter(Boolean).join(", ");
+      const line = c.said ?? { title: `${c.label} end-sem: ${examWhen(c.portal)}`, body: seat ? `${seat}.` : "In your deadlines." };
+      return { key: c.code, differs: c.state === "differs", ...line };
+    });
 }

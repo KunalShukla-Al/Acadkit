@@ -18,6 +18,7 @@ import { labelMatchKey } from "@acadkit/core/componentLabel";
 import { assessmentFor } from "@acadkit/core/plan";
 import { getDayInfo, semesterWindow } from "@acadkit/core/calendar";
 import { DEFAULT_DUE_TIME, describeDueTime, suggestDueTime } from "@acadkit/core/dueTime";
+import { EXAM_SOURCE } from "@acadkit/core/portalExams";
 import { formatPrep, prepWindows } from "@/lib/prep";
 import { formatDate, formatTime, todayISO } from "@acadkit/core/dates";
 import type { Deadline, DeadlinePriority, DeadlineType, Subject } from "@acadkit/core/types";
@@ -268,7 +269,9 @@ export function DeadlineSheet({ open, onClose, deadline, defaultDate }: Deadline
         )}
 
         {deadline?.source && (
-          <p className="text-[11px] text-muted">Read from {deadline.source.split("/").pop()}.</p>
+          <p className="text-[11px] text-muted">
+            {deadline.source.startsWith(EXAM_SOURCE) ? deadline.source : `Read from ${deadline.source.split("/").pop()}`}.
+          </p>
         )}
 
         <div className="flex gap-2.5 pt-1">

@@ -167,3 +167,39 @@ test("Calendar names each day ahead that the college calendar would change", asy
   await expect(page.getByRole("heading", { name: /calendar/i }).first()).toBeVisible();
   await expect(card).toHaveCount(0);
 });
+
+test("Deadlines lists each end-sem on the portal with its hall and seat, and one that differs from mine", async ({ signedIn: page }) => {
+  await mode(page, "shadow");
+  const [dsa, os] = await serverRows<{ id: string; code: string }>(page.request, "subjects");
+  const exam = (code: string, date: string, hall: string | null, seat: string | null) => ({ code, date, session: "AN", start: "14:00", end: "17:00", hall, seat });
+  await report(page, {
+    exams: {
+      at: AT,
+      outcome: "ok",
+      note: null,
+      unmatched: [],
+      exams: [
+        { code: os.code, id: os.id, label: "OS", portal: exam(os.code, "2026-11-30", "H101", "14"), mine: null, state: "match", seats: false, said: null },
+        {
+          code: dsa.code,
+          id: dsa.id,
+          label: "DSA",
+          portal: exam(dsa.code, "2026-11-27", null, null),
+          mine: { id: "d", due_date: "2026-11-26T08:30:00.000Z", fromPortal: false, source: null },
+          state: "differs",
+          seats: false,
+          said: { title: "DSA end-sem: the portal says Fri, 27 Nov", body: "You have it on Thu, 26 Nov. Yours stays." },
+        },
+      ],
+    },
+  });
+  await page.goto("/deadlines");
+  const card = page.getByRole("region", { name: "Exam timetable" });
+  await expect(card).toContainText(/exam timetable · shadow week/i);
+  await expect(card).toContainText("1 end-sem differs from the portal");
+  await expect(card.getByRole("listitem")).toHaveText([
+    "DSA end-sem: the portal says Fri, 27 NovYou have it on Thu, 26 Nov. Yours stays.",
+    "OS end-sem: Mon, 30 Nov, 2:00 PM to 5:00 PMHall H101, seat 14.",
+  ]);
+  await expect(card).toContainText("Read yesterday, 6:02 PM · once a day");
+});
