@@ -159,7 +159,8 @@ async function readPortal() {
   await ctx.route("**/*", (route) => {
     const request = route.request();
     if (allowed(request.url(), request.resourceType())) return route.continue();
-    log(`blocked ${request.method()} ${new URL(request.url()).pathname}`);
+    const { host, pathname } = new URL(request.url());
+    log(`blocked ${request.method()} ${host}${pathname}`);
     return route.abort("blockedbyclient");
   });
   try {
