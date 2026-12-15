@@ -43,6 +43,10 @@ existing data or installs, a minor version for new features, a patch version for
 
 ### Added
 
+- Money: a small model on the Mac reads an ICICI text or email no template reads, and proposes the
+  payment it records. It waits under "To confirm" with Add and Dismiss, and a notification says
+  so. The model finds the amount, name, date and reference, each kept only if the message carries
+  it; the message's own words decide the account, the direction and whether it's a payment.
 - Two-step sign-in: Settings → Account sets up an authenticator app (scan the code, open it in the
   iPhone's Passwords, or type the key), and every new sign-in and password reset then asks for its
   six-digit code. The database refuses the account's data to a session without it.

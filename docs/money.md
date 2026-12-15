@@ -45,7 +45,7 @@ line tells me what I can still spend today, and the habit tracker sees what the 
 | Lock | Shares the tracker's Face ID lock: with it on, Money asks too, and one unlock opens both |
 | Extras | Upcoming payments, a subscriptions list, an over-pace nudge and a Sunday summary |
 | Look | The ledger, picked from three built on the real page: what's left and a day's share on one line, a bar of the budget split into spent, set aside and left, and each day as a passbook block where a filled dot marks what counts |
-| Unknown wording | An ICICI text or email that matches no template stays on the Mac, and my phone gets a notification saying when it arrived. The parser learns it from there |
+| Unknown wording | An ICICI text or email that matches no template stays on the Mac. A small model on the Mac reads it, and a payment the message bears out waits under "To confirm" in Money, with a notification. Anything else gets a notification saying when it arrived. The parser learns it from there |
 
 ## How a payment travels
 
@@ -65,8 +65,9 @@ line tells me what I can still spend today, and the habit tracker sees what the 
    a bill pay or a card bill paid by net banking renames that entry, whichever arrives first.
 5. A statement PDF in Downloads is read the same way. Each row that matches no entry, by UPI
    reference or by amount within a day, becomes one.
-6. Anything from ICICI that matches no template stays in a file on the Mac, and my phone gets one
-   notification with the time it arrived.
+6. Anything from ICICI that matches no template stays in a file on the Mac. A text or email goes
+   to the local model next ([below](#the-local-model)). A payment it proposes waits in Money for a
+   tap; for anything else my phone gets one notification with the time it arrived.
 7. The phone picks the entries up on its next refresh. Notifications go out through AcadKit's
    existing push.
 
@@ -143,7 +144,7 @@ balances below are replaced.
 | --- | --- |
 | The Mac reads everything | The Mac already does AcadKit's private work ([ADR 0001](adr/0001-the-mac-is-the-brain.md)) and has the agents, Full Disk Access and the Supabase key. It's awake most of the day. |
 | Mail, not the Gmail API | Nothing new to sign in to and no token to lapse. Mail only has to stay open. |
-| Rules, no AI in version 1 | ICICI's texts follow fixed templates. Rules are exact, instant and testable. A local model can take the leftovers later ([ADR 0002](adr/0002-ai-stays-local.md)). |
+| Rules first, a model for the leftovers | ICICI's texts follow fixed templates. Rules are exact, instant and testable, so they read everything they can. The local model only proposes, and only what the message bears out ([ADR 0002](adr/0002-ai-stays-local.md)). |
 | Amounts in whole paise | No rounding errors in totals. |
 | Merchants by normalised name | ICICI writes one merchant many ways (`ZEPTO`, `ZEPTO MAR`, `ZEPTO MARKETPLA`, `VIN*Zepto`). Rules match the normalised name, so one tap covers every spelling. Seeded rules cover the common ones: Blinkit, Zepto and Instamart are Groceries; Zomato, Swiggy and District are Food out; IRCTC, ConfirmTkt and MakeMyTrip are Travel. |
 | The tracker reads Money, never the reverse | The tracker stays on the device. It reads Money's numbers from the phone's cache, and nothing of the tracker goes up. |
@@ -159,7 +160,9 @@ balances below are replaced.
 | `money_settings` | the monthly budget, the categories in use, whether the credit card is in use |
 | `~/.config/acadkit/money/cursor.json` | the last message and email read, emails Mail hasn't written to disk yet, `since` (the day Money started reading; statement rows before it are skipped), and confirmations waiting for their debit (Mac only). `statements-seen` beside it marks when Downloads was last looked at |
 | `~/.config/acadkit/money/unread.jsonl` | ICICI texts, emails and statement rows that matched no template (Mac only) |
-| `<pin>/money-unread.json` | when each of those arrived, never the text: `send-reminders` pushes one notification each |
+| `<pin>/money-unread.json` | when each of those arrived, never the text, leaving out the ones proposed: `send-reminders` pushes one notification each |
+| `suggestions`, kind `payment` | a payment the local model proposed (migration 081): the entry and its key, the source and when the message came, never its words. `send-reminders` pushes each once |
+| `~/.config/acadkit/models/qwen2.5-1.5b-instruct-q4_k_m.gguf` | the local model, 1.1 GB (Mac only) |
 
 The account export, import and reset cover the Money tables like the rest of my data. Test fixtures
 are written by hand: no real names, references or balances. The one real fixture is ICICI's public
@@ -202,11 +205,44 @@ TRAI broadcast, as an `attributedBody` blob.
 11. Design: three directions on the real page, I pick one, then the polish pass.
 12. One real payment, end to end, by text, by email and on the next statement.
 
+## The local model
+
+Qwen2.5 1.5B Instruct (Q4_K_M) through llama.cpp's `llama-completion`, on the Mac
+(`scripts/lib/moneyModel.mjs`). It reads one message at a time, at temperature 0, in a fixed JSON
+shape, and finds four things: the amount, the name, the date and the reference. A model this small
+mislabels the rest (on made-up messages it called an OTP a payment, and a UPI debit not one), so
+the message's own words decide them:
+
+| Field | Decided by |
+| --- | --- |
+| Whether it can be a payment | no OTP, reminder, offer or failure words, and a word for money moving: debited, used, received, credited… |
+| Account | "Credit Card" in the message, else savings |
+| Direction | that word; the model only breaks a tie ("debited … credited") |
+| Kind | UPI, IMPS/NEFT/RTGS, e-mandate, EMI, debit card, refund or interest in the message, else the model's |
+| Amount | the model's, kept only if the message writes it after Rs, INR or ₹, and not as a balance or a limit |
+| Name | the model's, as the message spells it (spaces the model dropped come back); never one with an account or card number |
+| Reference | the model's if the message carries those twelve digits, else the message's one twelve-digit number |
+| Date | the model's if the message writes it, else the message's one date, else the day it came; never later than that day, nor more than 45 days before |
+
+A payment received on the credit card proposes nothing: it's the savings debit seen from the other
+side, and that debit logs it. On eleven made-up messages in wordings the templates don't read, the
+six payments came out right, and the OTP, offer, reminder, decline and card payment proposed
+nothing. A message takes 2–3 seconds.
+
+The proposal carries the entry and its key, so Add logs it exactly as the Mac would have, and a
+statement that brought it since makes Add only settle it. Dismiss lets it go. Without the model or
+llama.cpp, the Mac goes on as before: it says when a message came. `MONEY_MODEL` and `MONEY_LLAMA`
+point elsewhere.
+
 ## Tests that prove it
 
 - Parser: each wording becomes the right entry, and every notice, OTP, decline and offer becomes
   nothing. Checked once against every ICICI text, email and statement row on the Mac: none unread.
 - Dedupe: one payment by text, email and statement gives one entry, and re-reading adds nothing.
+- Local model: a reading becomes an entry only with an amount and a name the message carries, and
+  the message's words decide the account, direction and kind. An OTP, a reminder, a balance, a
+  made-up name or a card payment received proposes nothing. Add logs the proposed entry, Dismiss
+  lets it go.
 - Decoder: a real `attributedBody` blob gives the right text.
 - Statement: rows that match entries add nothing; a charge row adds one charge; reading the same
   PDF twice adds nothing.

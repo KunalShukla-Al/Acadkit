@@ -1,5 +1,6 @@
 import { labelMatchKey } from "@acadkit/core/componentLabel";
 import { derivedTitle } from "@/lib/deadlines";
+import type { Kind as MoneyKind } from "@acadkit/core/icici";
 import type { Assessment, Deadline, DeadlineType, MarkComponentType, Subject } from "@acadkit/core/types";
 
 /**
@@ -35,9 +36,26 @@ export interface PlanSuggestionPayload {
   components: { label: string; type: MarkComponentType; max: number }[];
 }
 
+/** A payment this Mac's model read from an ICICI message no template reads (scripts/lib/moneyModel.mjs, migration 081). */
+export interface PaymentSuggestionPayload {
+  account: "savings" | "credit";
+  direction: "out" | "in";
+  kind: MoneyKind;
+  date: string;
+  paise: number;
+  party: string;
+  ref: string | null;
+  /** The entry's key, as the Mac would have uploaded it. */
+  key: string;
+  source: "text" | "email";
+  /** When the message arrived. */
+  at: string;
+}
+
 export type Suggestion =
   | (SuggestionBase & { kind: "deadline"; payload: DeadlineSuggestionPayload })
-  | (SuggestionBase & { kind: "plan"; payload: PlanSuggestionPayload });
+  | (SuggestionBase & { kind: "plan"; payload: PlanSuggestionPayload })
+  | (SuggestionBase & { kind: "payment"; payload: PaymentSuggestionPayload });
 
 interface SuggestionBase {
   id: string;
@@ -53,6 +71,7 @@ interface SuggestionBase {
 
 export type DeadlineSuggestion = Extract<Suggestion, { kind: "deadline" }>;
 export type PlanSuggestion = Extract<Suggestion, { kind: "plan" }>;
+export type PaymentSuggestion = Extract<Suggestion, { kind: "payment" }>;
 export interface DeadlineOffer {
   suggestion: DeadlineSuggestion;
   subject: Subject | null;

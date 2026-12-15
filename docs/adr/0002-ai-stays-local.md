@@ -21,6 +21,7 @@ Every model runs on my Mac, and no part of AcadKit holds a key to a model API:
 | Autopilot, past papers | qwen3-vl:8b-instruct | Ollama on the Mac (`scripts/lib/ollama.mjs`) |
 | Embeddings | gte-small | the Mac (`scripts/embedder`); a search's query alone is embedded by the study-search function |
 | Lectures | whisper.cpp large-v3-turbo | the Mac (`scripts/lib/whisper.mjs`) |
+| Money's unread ICICI messages | Qwen2.5 1.5B Instruct (Q4_K_M) | llama.cpp on the Mac (`scripts/lib/moneyModel.mjs`) |
 
 Siri's questions and the explainers don't use a model: Siri's grammar is rules
 (`packages/core/src/ask.ts`), and an explainer plays the working that core already computes.

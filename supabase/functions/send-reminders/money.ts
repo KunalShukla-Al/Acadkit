@@ -58,6 +58,27 @@ export function unreadMessages(pin: string, file: UnreadFile | null, now: number
     }));
 }
 
+/** A payment this Mac's model read from a message no rule could (scripts/lib/moneyModel.mjs), as the suggestion holds it. */
+export interface Proposed {
+  key: string;
+  created_at: string;
+  payload: { paise: number; party: string; direction: "out" | "in" };
+}
+
+/** Each payment the model proposed in the last day, once: confirming it is Money's. */
+export function proposedPayments(pin: string, rows: Proposed[], now: number) {
+  return rows
+    .filter((r) => now - Date.parse(r.created_at) < 86_400_000)
+    .map((r) => ({
+      device_id: pin,
+      kind: "money_proposal",
+      ref: `money_proposal|${r.key}`,
+      title: "A payment to confirm",
+      body: `${whole(r.payload.paise)} ${r.payload.direction === "in" ? "from" : "to"} ${r.payload.party}, from a message no rule could read. Add it in Money if it's right.`,
+      url: "/money",
+    }));
+}
+
 /** Sunday from 09:00 IST, once, while Money has entries: save the week's statement to Downloads on the Mac. */
 export function statementReminder(pin: string, date: string, weekday: number, hour: number, inUse: boolean) {
   if (!inUse || weekday !== 0 || hour < 9 || hour >= 12) return [];

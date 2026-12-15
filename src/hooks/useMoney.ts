@@ -19,7 +19,8 @@ import {
   type MoneySettings,
   type RuleRow,
 } from "@/api/money";
-import { useOptimistic, usePin } from "@/hooks/useData";
+import { useDecideSuggestion, useOptimistic, usePin } from "@/hooks/useData";
+import type { PaymentSuggestion } from "@/lib/suggestions";
 
 export function useMoneyEntries() {
   const pin = usePin();
@@ -115,17 +116,22 @@ export function useSetGoals() {
  * second row is made; it's returned so the sheet can say so. Rows are made here, so the queued
  * write and the row on screen are one.
  */
-export function useAddByHand() {
+function useAddEntry() {
   const pin = usePin();
-  const qc = useQueryClient();
-  const update = useUpdateMoneyEntry();
-  const add = useOptimistic<MoneyEntry, MoneyEntry[]>({
+  return useOptimistic<MoneyEntry, MoneyEntry[]>({
     pin,
     root: "money-entries",
     name: "money.add",
     updater: (old, row) => [row, ...(old ?? [])],
     errorMessage: "Couldn't add that payment",
   });
+}
+
+export function useAddByHand() {
+  const pin = usePin();
+  const qc = useQueryClient();
+  const update = useUpdateMoneyEntry();
+  const add = useAddEntry();
   return (v: { amount_paise: number; category: string; date: string; way: "cash" | "upi" }): MoneyEntry | null => {
     if (v.way === "upi") {
       const record = bankRecordFor(qc.getQueryData<MoneyEntry[]>(["money-entries", pin]) ?? [], v.amount_paise, v.date);
@@ -154,6 +160,42 @@ export function useAddByHand() {
       logged_at: new Date().toISOString(),
     });
     return null;
+  };
+}
+
+/**
+ * Add a payment the Mac's model proposed, as the Mac would have logged it, and settle the proposal.
+ * One a statement has logged since under the same key is only settled.
+ */
+export function useConfirmPayment() {
+  const pin = usePin();
+  const qc = useQueryClient();
+  const add = useAddEntry();
+  const decide = useDecideSuggestion();
+  return (s: PaymentSuggestion) => {
+    const p = s.payload;
+    const logged = (qc.getQueryData<MoneyEntry[]>(["money-entries", pin]) ?? []).some((e) => e.key === p.key);
+    if (!logged) {
+      add.mutate({
+        id: crypto.randomUUID(),
+        key: p.key,
+        account: p.account,
+        direction: p.direction,
+        kind: p.kind,
+        date: p.date,
+        amount_paise: p.paise,
+        party: p.party,
+        reverses: null,
+        source: p.source,
+        category: null,
+        monthly: null,
+        one_off: null,
+        settles: null,
+        note: null,
+        logged_at: p.at,
+      });
+    }
+    decide.mutate({ id: s.id, status: "accepted" });
   };
 }
 

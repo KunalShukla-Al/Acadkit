@@ -181,6 +181,14 @@ describe("unreadTimes", () => {
     const lines = Array.from({ length: 25 }, (_, i) => ({ at: `t${i}`, text: "secret", source: "text" }));
     expect(unreadTimes(lines)).toEqual(lines.slice(5).map((l) => l.at));
   });
+
+  it("leaves out a message the model proposed a payment for", () => {
+    const lines = [
+      { at: "t1", text: "secret", source: "text" },
+      { at: "t2", text: "secret", source: "email", proposed: "payment:aaaa" },
+    ];
+    expect(unreadTimes(lines)).toEqual(["t1"]);
+  });
 });
 
 /** A stored or new row, as the upload compares them. */
