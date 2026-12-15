@@ -187,11 +187,8 @@ export function calendarHeadline(calendar: PortalCalendar | null | undefined): H
 /** The Calendar card's lines: the semester it sets, each day ahead that differs, and the declared days it carries. */
 export function calendarLines(calendar: PortalCalendar | null | undefined): string[] {
   if (calendar?.outcome !== "ok" || !calendar.start || !calendar.end) return [];
-  const lines = [
-    calendar.endNamed
-      ? `Classes ${formatDate(calendar.start)} to ${formatDate(calendar.end)}, ${calendar.holidays ?? 0} holidays.`
-      : `Classes from ${formatDate(calendar.start)}, ${calendar.holidays ?? 0} holidays. It doesn't name my last working day.`,
-  ];
+  const lines = [`Classes ${formatDate(calendar.start)} to ${formatDate(calendar.end)}, ${calendar.holidays ?? 0} holidays.`];
+  if (!calendar.endNamed) lines.push("It doesn't name your year's last working day, so the end date is AcadKit's own.");
   if (!calendar.applied) {
     for (const c of (calendar.changes ?? []).slice(0, 5)) lines.push(`${formatDate(c.date, { weekday: "short" })}: ${c.was} → ${c.now}`);
     const more = (calendar.changes?.length ?? 0) - 5;

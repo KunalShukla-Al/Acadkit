@@ -222,9 +222,9 @@ export function marksSeen(subjects) {
 
 // ---------- reading the calendar ----------
 
-/** "21-07-2026" → "2026-07-21", or null. */
+/** "21-07-2026" → "2026-07-21", or null. Today's row carries a badge: "15-12-2026Today". */
 export function dmyDate(text) {
-  const m = String(text ?? "").trim().match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  const m = String(text ?? "").trim().match(/^(\d{1,2})-(\d{1,2})-(\d{4})(?!\d)/);
   return m ? `${m[3]}-${pad(Number(m[2]))}-${pad(Number(m[1]))}` : null;
 }
 

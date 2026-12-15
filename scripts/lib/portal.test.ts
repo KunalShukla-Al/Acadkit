@@ -268,7 +268,7 @@ describe("the calendar", () => {
   const rows = [
     ["06-01-2027", "Wednesday", "Working day", "Wk 0", "-", "Enrolment Day - B.Tech - I,II,III,IV (Year)"],
     ["07-01-2027", "Thursday", "Working day", "Wk 1", "Day 1", "-"],
-    ["15-01-2027", "Friday", "Holiday", "Wk 2", "-", "Pongal"],
+    ["15-01-2027Today", "Friday", "Holiday", "Wk 2", "-", "Pongal"],
     ["Total", "", "", "", "", ""],
   ];
 

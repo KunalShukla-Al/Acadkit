@@ -149,7 +149,7 @@ describe("planCalendar", () => {
     ]);
     expect(describeCalendar(plan, false)).toEqual({
       title: "The college calendar changed 2 days",
-      body: "Tue, 12 Jan: Pongal → Day 2; Wed, 13 Jan: Day 2 → Thaipoosam. AcadKit keeps its own until the check is on.",
+      body: "Tue, 12 Jan: Pongal → Day 2; Wed, 13 Jan: Day 2 → Thaipoosam. AcadKit follows it once the check is on.",
     });
   });
 
@@ -184,7 +184,7 @@ describe("planCalendar", () => {
     expect(plan).toMatchObject({ end: "2027-01-15", endNamed: false });
     expect(plan.earlier).toBe(3);
     expect(describeCalendar(plan, false)?.body).toBe(
-      "Classes from 4 Jan, 2 holidays. It doesn't name my last working day, so AcadKit keeps its own. AcadKit keeps its own until the check is on."
+      "Classes from 4 Jan, 2 holidays. It doesn't name your year's last working day, so the semester still ends 15 Jan. AcadKit follows it once the check is on."
     );
   });
 });

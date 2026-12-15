@@ -174,12 +174,12 @@ const day = (iso: string) => formatDate(iso, { weekday: "short" });
 
 /** The push and the card's lines for a plan; null when nothing would change. */
 export function describeCalendar(plan: CalendarPlan, applied: boolean): { title: string; body: string } | null {
-  const follows = applied ? "AcadKit follows it now." : "AcadKit keeps its own until the check is on.";
+  const follows = applied ? "AcadKit follows it now." : "AcadKit follows it once the check is on.";
   if (plan.first) {
     const holidays = Object.keys(plan.calendar.holidays).filter((d) => d >= plan.start && d <= plan.end).length;
     const span = plan.endNamed ? `${formatDate(plan.start)} to ${formatDate(plan.end)}` : `from ${formatDate(plan.start)}`;
     const differs = plan.changes.length ? ` It differs from AcadKit's on ${plan.changes.length} ${plan.changes.length === 1 ? "day" : "days"} ahead.` : "";
-    const end = plan.endNamed ? "" : " It doesn't name my last working day, so AcadKit keeps its own.";
+    const end = plan.endNamed ? "" : ` It doesn't name your year's last working day, so the semester still ends ${formatDate(plan.end)}.`;
     return {
       title: "The college calendar for this semester is out",
       body: `Classes ${span}, ${holidays} ${holidays === 1 ? "holiday" : "holidays"}.${differs}${end} ${follows}`,
