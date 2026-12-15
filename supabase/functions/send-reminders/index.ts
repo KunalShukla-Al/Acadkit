@@ -4,6 +4,7 @@ import webpush from "npm:web-push@3.6.7";
 import { dispatchConfig, dispatchDeliver, needsDueCount, shouldDispatch } from "./dispatch.ts";
 import { jobsFor, notYetSent, parseMode } from "./jobq.ts";
 import { cardSpends, LEDGER_COLUMNS, ledgerSince, paceNudge, statementReminder, unreadMessages, weekSummary, type Ledger } from "./money.ts";
+import { portalMessages } from "./portal.ts";
 import { vapidFor, vapidKeys } from "./vapid.ts";
 import {
   addDays,
@@ -78,7 +79,7 @@ Deno.serve(async (req) => {
   if (deviceIds.length === 0) return new Response(JSON.stringify({ sent: 0, ms: Date.now() - started }));
 
   for (const pin of deviceIds) {
-    const [{ data: settings }, { data: subjects }, { data: timetable }, { data: attendance }, { data: deadlines }, { data: snapshots }] =
+    const [{ data: settings }, { data: subjects }, { data: timetable }, { data: attendance }, { data: deadlines }, { data: snapshots }, { data: portal }] =
       await Promise.all([
         sb.from("settings").select("declared_holidays,sem_start,sem_end").eq("device_id", pin).maybeSingle(),
         sb.from("subjects").select("id,name,code,short_name,medical_leave").eq("device_id", pin),
@@ -86,7 +87,10 @@ Deno.serve(async (req) => {
         sb.from("attendance").select("subject_id,date,start_time,status").eq("device_id", pin),
         sb.from("deadlines").select("id,title,type,subject_id,due_date,status").eq("device_id", pin),
         sb.from("portal_snapshots").select("subject_code,conducted,absent,as_of,synced_at").eq("device_id", pin),
+        // Its own query: a database without migration 075 fails only this one.
+        sb.from("settings").select("portal_check").eq("device_id", pin).maybeSingle(),
       ]);
+    const portalCheck = String(portal?.portal_check ?? "off");
 
     const subjName = new Map((subjects ?? []).map((s) => [s.id, s.name]));
 
@@ -134,8 +138,12 @@ Deno.serve(async (req) => {
       const s = (subjects ?? []).find((x) => x.id === id);
       return s ? short(s) : "A subject";
     };
-    /** What a subject's attendance is read from: its marks, on top of the portal's count when synced. */
-    const snapByCode = new Map((snapshots ?? []).map((s) => [String(s.subject_code).trim().toUpperCase(), s]));
+    /**
+     * What a subject's attendance is read from: its marks, on top of the portal's count when synced.
+     * With the portal check on, my own marks alone, as the app shows them.
+     */
+    const baselines = portalCheck === "on" ? [] : (snapshots ?? []);
+    const snapByCode = new Map(baselines.map((s) => [String(s.subject_code).trim().toUpperCase(), s]));
     const dataFor = (id: string): AttendanceData => {
       const code = ((subjects ?? []).find((x) => x.id === id)?.code as string | null)?.trim().toUpperCase();
       const snap = code ? snapByCode.get(code) : undefined;
@@ -300,13 +308,27 @@ Deno.serve(async (req) => {
       // cut short mid-upload: the next run reads it whole
     }
 
-    // 9) Sunday morning: save the week's statement, while Money is in use (money.ts).
+    // 9) The portal check's alerts (scripts/portal-check.mjs), once each, and at 20:00 a word if it
+    //    has stopped, unless the Mac's own quiet push already said so.
+    if (portalCheck !== "off") {
+      const { data: file } = await sb.storage.from("study-files").download(`${pin}/portal-check.json`);
+      let report = null;
+      try {
+        report = file ? JSON.parse(await file.text()) : null;
+      } catch {
+        // cut short mid-upload: the next run reads it whole
+      }
+      const said = portalMessages(pin, report, { now: Date.now(), mode: portalCheck, hour: ist.getHours(), date });
+      msgs.push(...said.filter((m) => m.kind !== "portal_quiet" || !msgs.some((x) => x.device_id === pin && x.kind === "mac_quiet")));
+    }
+
+    // 10) Sunday morning: save the week's statement, while Money is in use (money.ts).
     if (ist.getDay() === 0) {
       const { count } = await sb.from("money_entries").select("id", { count: "exact", head: true }).eq("device_id", pin);
       msgs.push(...statementReminder(pin, date, ist.getDay(), ist.getHours(), (count ?? 0) > 0));
     }
 
-    // 10) Today's spend past its pace (with a budget), and Sunday evening's week (money.ts).
+    // 11) Today's spend past its pace (with a budget), and Sunday evening's week (money.ts).
     const sundayEvening = ist.getDay() === 0 && ist.getHours() >= 20;
     const { data: money } = await sb.from("money_settings").select("budget_paise, card_in_use").eq("device_id", pin).maybeSingle();
     const budget = money?.budget_paise ?? null;
@@ -323,7 +345,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    // 11) A credit card spend while the card is set as not in use (money.ts).
+    // 12) A credit card spend while the card is set as not in use (money.ts).
     if (!cardInUse) {
       const { data: spends } = await sb
         .from("money_entries")

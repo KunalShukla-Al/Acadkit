@@ -8,6 +8,7 @@ import type {
   Grade,
   MarkComponentType,
   MarkSource,
+  PortalCheckMode,
   PortalSnapshotHistory,
   SubjectArchiveRow,
   SubjectType,
@@ -40,7 +41,7 @@ type Narrowed = {
   attendance: Shaped<Tables["attendance"], { status: AttendanceStatus }>;
   marks: Shaped<Tables["marks"], { component_type: MarkComponentType; source: MarkSource }>;
   deadlines: Shaped<Tables["deadlines"], { type: DeadlineType; status: DeadlineStatus; priority: DeadlinePriority }>;
-  settings: Shaped<Tables["settings"], { declared_holidays: DeclaredHoliday[] }>;
+  settings: Shaped<Tables["settings"], { declared_holidays: DeclaredHoliday[]; portal_check: PortalCheckMode }>;
   semester_archives: Shaped<Tables["semester_archives"], { summary: SubjectArchiveRow[] }>;
   portal_snapshot_history: Shaped<Tables["portal_snapshot_history"], { source: PortalSnapshotHistory["source"] }>;
   suggestions: Shaped<

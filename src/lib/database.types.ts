@@ -878,6 +878,7 @@ export type Database = {
           id: string;
           min_attendance: number;
           name: string | null;
+          portal_check: string;
           sem_end: string | null;
           sem_start: string | null;
           semester: number;
@@ -896,6 +897,7 @@ export type Database = {
           id?: string;
           min_attendance?: number;
           name?: string | null;
+          portal_check?: string;
           sem_end?: string | null;
           sem_start?: string | null;
           semester?: number;
@@ -914,6 +916,7 @@ export type Database = {
           id?: string;
           min_attendance?: number;
           name?: string | null;
+          portal_check?: string;
           sem_end?: string | null;
           sem_start?: string | null;
           semester?: number;

@@ -244,6 +244,8 @@ export interface SemesterArchive {
   archived_at?: string;
 }
 
+export type PortalCheckMode = "off" | "shadow" | "on";
+
 export interface Settings {
   id: string;
   device_id: string;
@@ -268,6 +270,8 @@ export interface Settings {
   theme_mode?: string | null;
   /** Evening minutes the study planner may use each day (migration 029). */
   study_evening_minutes?: number;
+  /** The Mac's portal check (migration 075): off, shadow (report only) or on. */
+  portal_check?: PortalCheckMode;
 }
 
 // ---------- what an archived semester keeps (src/lib/archivePattern.ts builds them) ----------
