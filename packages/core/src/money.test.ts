@@ -4,6 +4,7 @@ import {
   addMonths,
   asksOneOff,
   categoryOf,
+  goalMonth,
   hasCategory,
   isMonthly,
   isTransfer,
@@ -11,7 +12,9 @@ import {
   overPace,
   paidBack,
   people,
+  readGoals,
   recurring,
+  retimeGoal,
   rolesOf,
   ruleFor,
   rupees,
@@ -19,6 +22,7 @@ import {
   spent,
   teach,
   week,
+  type Goal,
   type MoneyRow,
 } from "./money.ts";
 
@@ -314,6 +318,35 @@ describe("month", () => {
   });
 });
 
+describe("goals", () => {
+  const laptop: Goal = { id: "g1", name: "Laptop", target_paise: 6_000_000, monthly_paise: 2_000_000, from: "2026-10-01", saved_paise: 0 };
+
+  it("sets a goal's share aside on the 1st, until the last share tops it up to its target", () => {
+    expect(goalMonth(laptop, "2026-09-30")).toMatchObject({ share: 0, saved: 0 });
+    expect(goalMonth(laptop, "2026-10-07")).toMatchObject({ share: 2_000_000, saved: 2_000_000 });
+    expect(goalMonth({ ...laptop, target_paise: 5_000_000 }, "2026-12-01")).toMatchObject({ share: 1_000_000, saved: 5_000_000 });
+    expect(goalMonth(laptop, "2027-01-15")).toMatchObject({ share: 0, saved: 6_000_000 });
+  });
+
+  it("keeps what's saved when the monthly amount changes, and goes on from this month", () => {
+    const changed = retimeGoal(laptop, 1_000_000, "2026-11-20");
+    expect(changed).toMatchObject({ from: "2026-11-01", saved_paise: 2_000_000, monthly_paise: 1_000_000 });
+    expect(goalMonth(changed, "2026-11-20")).toMatchObject({ share: 1_000_000, saved: 3_000_000 });
+    expect(goalMonth(changed, "2026-12-01")).toMatchObject({ share: 1_000_000, saved: 4_000_000 });
+  });
+
+  it("takes each goal's share out of the month like a monthly payment", () => {
+    const m = month({ entries: [], upcoming: [], rules: [], budget: 5_000_000, today: "2026-10-07", goals: [laptop] });
+    expect(m).toMatchObject({ setAside: 2_000_000, left: 3_000_000 });
+    expect(m.goals.map((g) => g.goal.name)).toEqual(["Laptop"]);
+  });
+
+  it("reads only whole goals back", () => {
+    expect(readGoals([laptop, { ...laptop, id: "g2", monthly_paise: 0 }, { ...laptop, id: "g3", from: "2026-10-07" }, null, "x"])).toEqual([laptop]);
+    expect(readGoals({ goals: [] })).toEqual([]);
+  });
+});
+
 describe("overPace", () => {
   // The month above, this morning: ₹6,801 left over 25 days is ₹272 a day.
   const before = [
@@ -325,6 +358,12 @@ describe("overPace", () => {
   const upcoming = [{ due: "2026-10-20", amount_paise: 19_900, party: "AN APP" }];
   const today = "2026-10-07";
   const pace = (entries: MoneyRow[], budget: number | null = 1_500_000) => overPace({ entries: [...before, ...entries], upcoming, rules, budget, today });
+
+  it("counts a goal's share before working out the day's pace", () => {
+    const goal: Goal = { id: "g1", name: "Laptop", target_paise: 6_000_000, monthly_paise: 250_000, from: "2026-10-01", saved_paise: 0 };
+    // ₹6,801 - ₹2,500 = ₹4,301 left over 25 days is ₹172 a day.
+    expect(overPace({ entries: [...before, row("ZEPTO", 20_000, today)], upcoming, rules, budget: 1_500_000, today, goals: [goal] })).toEqual({ spent: 20_000, allowed: 17_200 });
+  });
 
   it("passes this morning's a day once today's spend is over it", () => {
     expect(pace([row("ZEPTO", 20_000, today)])).toBeNull();

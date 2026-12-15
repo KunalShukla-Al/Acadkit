@@ -301,6 +301,66 @@ export function setAside(entries: MoneyRow[], upcoming: Announced[], rules: Rule
   return items.sort((a, b) => a.due.localeCompare(b.due) || a.party.localeCompare(b.party));
 }
 
+// ---------- goals ----------
+
+/** A savings goal: `monthly_paise` set aside on each 1st from `from`, until it reaches its target. */
+export interface Goal {
+  id: string;
+  name: string;
+  target_paise: number;
+  monthly_paise: number;
+  /** The first month it sets aside from, YYYY-MM-01. */
+  from: string;
+  /** What it had saved before `from`: changing the monthly amount starts it over from that month. */
+  saved_paise: number;
+}
+
+/** A goal this month: its share set aside on the 1st, and saved with it. */
+export interface GoalMonth {
+  goal: Goal;
+  share: number;
+  saved: number;
+}
+
+const monthsFrom = (from: string, to: string) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
+
+/** Saved before this month: each month since `from` at its monthly amount, up to the target. */
+function savedBefore(goal: Goal, today: string): number {
+  return Math.min(goal.target_paise, goal.saved_paise + Math.max(0, monthsFrom(goal.from, today)) * goal.monthly_paise);
+}
+
+export function goalMonth(goal: Goal, today: string): GoalMonth {
+  const before = savedBefore(goal, today);
+  const share = monthsFrom(goal.from, today) < 0 ? 0 : Math.min(goal.monthly_paise, goal.target_paise - before);
+  return { goal, share, saved: before + share };
+}
+
+/** A new monthly amount from this month on, keeping what the old one saved. */
+export function retimeGoal(goal: Goal, monthly_paise: number, today: string): Goal {
+  return { ...goal, monthly_paise, saved_paise: savedBefore(goal, today), from: firstOf(today) };
+}
+
+/** Goals as stored, keeping only the ones whole enough to count. */
+export function readGoals(raw: unknown): Goal[] {
+  if (!Array.isArray(raw)) return [];
+  const whole = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
+  return raw.flatMap((g: Partial<Goal>) =>
+    g &&
+    typeof g.id === "string" &&
+    typeof g.name === "string" &&
+    g.name.trim() &&
+    whole(g.target_paise) &&
+    g.target_paise > 0 &&
+    whole(g.monthly_paise) &&
+    g.monthly_paise > 0 &&
+    typeof g.from === "string" &&
+    /^\d{4}-\d{2}-01$/.test(g.from) &&
+    whole(g.saved_paise)
+      ? [{ id: g.id, name: g.name.trim().slice(0, 40), target_paise: g.target_paise, monthly_paise: g.monthly_paise, from: g.from, saved_paise: g.saved_paise }]
+      : []
+  );
+}
+
 /** The month so far, as the Money page heads it. */
 export interface Month {
   /** Spending from the 1st to today, one-offs included, less refunds and paid-back payments. */
@@ -311,6 +371,8 @@ export interface Month {
   /** Money moved this month: transfers out and cash taken out at a branch. */
   transfers: number;
   aside: Aside[];
+  goals: GoalMonth[];
+  /** Kept back on the 1st: the monthly payments, and each goal's share. */
   setAside: number;
   /** Announced for after this month: shown as coming up, not set aside yet. */
   later: Aside[];
@@ -329,6 +391,7 @@ export function month(args: {
   budget: number | null;
   today: string;
   cardInUse?: boolean;
+  goals?: Goal[];
   /** From rolesOf, when the page has them already. */
   roles?: Map<string, Role>;
 }): Month {
@@ -342,7 +405,8 @@ export function month(args: {
   // Only spends set aside: a cancelled payment was never paid, and a card bill paid while the
   // card is in use is a transfer.
   const aside = setAside(entries.filter((e) => roles.get(e.id) === "spend"), upcoming, rules, today);
-  const kept = aside.reduce((sum, a) => sum + a.paise, 0);
+  const goals = (args.goals ?? []).map((g) => goalMonth(g, today));
+  const kept = aside.reduce((sum, a) => sum + a.paise, 0) + goals.reduce((sum, g) => sum + g.share, 0);
   const daysLeft = daysBetween(today, lastOf(today)) + 1;
   const left = budget === null ? null : budget - (total - oneOffs) - kept;
   const perDay = left === null ? null : left > 0 ? Math.floor(left / daysLeft / 100) * 100 : 0;
@@ -350,7 +414,7 @@ export function month(args: {
     .filter((u) => u.due > lastOf(today))
     .sort((a, b) => a.due.localeCompare(b.due))
     .map((u) => ({ party: u.party, paise: u.amount_paise, due: u.due, announced: true }));
-  return { spent: total, oneOffs, moneyIn: sum("income") + sum("person"), transfers: sum("transfer"), aside, setAside: kept, later, left, perDay, daysLeft };
+  return { spent: total, oneOffs, moneyIn: sum("income") + sum("person"), transfers: sum("transfer"), aside, goals, setAside: kept, later, left, perDay, daysLeft };
 }
 
 // ---------- pushes ----------
@@ -369,9 +433,10 @@ export function overPace(args: {
   budget: number | null;
   today: string;
   cardInUse?: boolean;
+  goals?: Goal[];
 }): { spent: number; allowed: number } | null {
-  const { entries, upcoming, rules, budget, today, cardInUse } = args;
-  const allowed = month({ entries: entries.filter((e) => e.date < today), upcoming, rules, budget, today, cardInUse }).perDay;
+  const { entries, upcoming, rules, budget, today, cardInUse, goals } = args;
+  const allowed = month({ entries: entries.filter((e) => e.date < today), upcoming, rules, budget, today, cardInUse, goals }).perDay;
   if (allowed === null) return null;
   const counted = entries.filter((e) => e.date === today && !e.one_off && !isMonthly(e, rules) && !OFF_PACE.includes(e.kind));
   const total = spent(counted, rolesOf(entries, rules, cardInUse));

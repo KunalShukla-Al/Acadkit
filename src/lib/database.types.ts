@@ -624,18 +624,21 @@ export type Database = {
           card_in_use: boolean;
           categories: string[];
           device_id: string;
+          goals: NonNullable<Json>;
         };
         Insert: {
           budget_paise?: number | null;
           card_in_use?: boolean;
           categories?: string[];
           device_id: string;
+          goals?: NonNullable<Json>;
         };
         Update: {
           budget_paise?: number | null;
           card_in_use?: boolean;
           categories?: string[];
           device_id?: string;
+          goals?: NonNullable<Json>;
         };
         Relationships: [];
       };

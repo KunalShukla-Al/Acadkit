@@ -5,7 +5,7 @@
 
 import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { DEFAULT_CATEGORIES, isTransferKind, rolesOf, teach, type Lesson } from "@acadkit/core/money";
+import { DEFAULT_CATEGORIES, isTransferKind, readGoals, rolesOf, teach, type Goal, type Lesson } from "@acadkit/core/money";
 import { bankRecordFor } from "@/lib/money";
 import {
   fetchMoneyEntries,
@@ -74,7 +74,7 @@ export function useSetBudget() {
     pin,
     root: "money-settings",
     name: "money.budget",
-    updater: (old, budget_paise) => ({ categories: DEFAULT_CATEGORIES, card_in_use: false, ...old, budget_paise }),
+    updater: (old, budget_paise) => ({ categories: DEFAULT_CATEGORIES, card_in_use: false, goals: [], ...old, budget_paise }),
     errorMessage: "Couldn't save the budget",
   });
 }
@@ -86,8 +86,26 @@ export function useSetCardInUse() {
     pin,
     root: "money-settings",
     name: "money.card",
-    updater: (old, card_in_use) => ({ categories: DEFAULT_CATEGORIES, budget_paise: null, ...old, card_in_use }),
+    updater: (old, card_in_use) => ({ categories: DEFAULT_CATEGORIES, budget_paise: null, goals: [], ...old, card_in_use }),
     errorMessage: "Couldn't save that",
+  });
+}
+
+/** The savings goals, whole ones only. */
+export function useMoneyGoals(): Goal[] {
+  const goals = useMoneySettings().data?.goals;
+  return useMemo(() => readGoals(goals), [goals]);
+}
+
+/** Every savings goal, saved as one list. */
+export function useSetGoals() {
+  const pin = usePin();
+  return useOptimistic<Goal[], MoneySettings | null>({
+    pin,
+    root: "money-settings",
+    name: "money.goals",
+    updater: (old, goals) => ({ categories: DEFAULT_CATEGORIES, budget_paise: null, card_in_use: false, ...old, goals }),
+    errorMessage: "Couldn't save the goal",
   });
 }
 

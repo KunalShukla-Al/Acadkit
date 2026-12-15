@@ -6,6 +6,7 @@
 import { supabase } from "@/lib/supabase";
 import type { Insert, Row } from "@/lib/database";
 import { isMissingTable, throwIf } from "@/api/db";
+import type { Goal } from "@acadkit/core/money";
 
 export type MoneyEntry = Omit<Row<"money_entries">, "device_id">;
 export type MoneyRule = Omit<Row<"money_rules">, "device_id">;
@@ -37,7 +38,7 @@ export async function fetchMoneyRules(pin: string): Promise<MoneyRule[]> {
 
 /** The settings row, or null before one is written. */
 export async function fetchMoneySettings(pin: string): Promise<MoneySettings | null> {
-  const { data, error } = await supabase.from("money_settings").select("budget_paise, categories, card_in_use").eq("device_id", pin).maybeSingle();
+  const { data, error } = await supabase.from("money_settings").select("budget_paise, categories, card_in_use, goals").eq("device_id", pin).maybeSingle();
   if (!isMissingTable(error)) throwIf(error);
   return data;
 }
@@ -93,6 +94,12 @@ export async function fetchMoneySubscriptions(pin: string): Promise<MoneySubscri
 /** The monthly budget; null takes it away. A new row gets the table's categories. */
 export async function setMoneyBudget(pin: string, budget_paise: number | null): Promise<void> {
   const { error } = await supabase.from("money_settings").upsert({ device_id: pin, budget_paise }, { onConflict: "device_id" });
+  throwIf(error);
+}
+
+/** Every savings goal, as one list on the settings row. */
+export async function setMoneyGoals(pin: string, goals: Goal[]): Promise<void> {
+  const { error } = await supabase.from("money_settings").upsert({ device_id: pin, goals }, { onConflict: "device_id" });
   throwIf(error);
 }
 
