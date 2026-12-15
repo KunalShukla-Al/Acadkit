@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Installed by npm run mac:install, which fills in __HOME__ and __REPO__. The portal check (scripts/portal-check.mjs). -->
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>com.acadkit.portalcheck</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>-c</string>
+        <string>cd "__REPO__" &amp;&amp; npm run -s portal:check</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict><key>PATH</key><string>/opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string></dict>
+    <!-- 13:00 and 18:00. Asleep then, launchd starts it at wake. -->
+    <key>StartCalendarInterval</key>
+    <array>
+        <dict><key>Hour</key><integer>13</integer><key>Minute</key><integer>0</integer></dict>
+        <dict><key>Hour</key><integer>18</integer><key>Minute</key><integer>0</integer></dict>
+    </array>
+    <!-- And every half hour, for retries and a Mac that slept: a run that isn't due exits at once. -->
+    <key>StartInterval</key><integer>1800</integer>
+    <key>StandardOutPath</key><string>__HOME__/Library/Logs/AcadKit/portal-check.log</string>
+    <key>StandardErrorPath</key><string>__HOME__/Library/Logs/AcadKit/portal-check.log</string>
+</dict>
+</plist>
