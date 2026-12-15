@@ -1,10 +1,9 @@
 import { MarkHabitsCard } from "@/components/insights/habits-card";
-import { useMemo, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useMemo, useState, type CSSProperties } from "react";
 import { jumpTargetId } from "@/lib/jump";
 import { motion } from "motion/react";
 import { Plus, Target } from "lucide-react";
 import { ShareImageButton } from "@/components/share-image-button";
-import { PortalMarksCard } from "@/components/portal-check-card";
 import { Badge, Dot, Skeleton } from "@/components/ui/misc";
 import { SgpaDial } from "@/components/viz/sgpa-dial";
 import { GradeBadge } from "@/components/viz/grade-badge";
@@ -206,9 +205,13 @@ export default function Marks() {
   return <MarksInner />;
 }
 
+/** The portal check's marks card, loaded only while the check runs, so Marks stays light without it. */
+const PortalMarksCard = lazy(() => import("@/components/portal-check-card").then((m) => ({ default: m.PortalMarksCard })));
+
 function MarksInner() {
   const { data: subjects, isLoading: sLoading } = useSubjects();
   const { data: marks, isLoading: mLoading } = useMarks();
+  const portalCheck = useSettings().data?.portal_check ?? "off";
 
   const [sheetSubject, setSheetSubject] = useState<Subject | null>(null);
   const [sheetMark, setSheetMark] = useState<Mark | null>(null);
@@ -293,7 +296,11 @@ function MarksInner() {
       ) : (
       <>
       <div className="space-y-4">
-            <PortalMarksCard />
+            {portalCheck !== "off" && (
+              <Suspense fallback={null}>
+                <PortalMarksCard />
+              </Suspense>
+            )}
             <section className="card flex flex-col items-center gap-4 p-6">
               <SgpaDial sgpa={result.sgpa} />
               <p className="flex items-center gap-2 text-sm font-semibold text-muted">
