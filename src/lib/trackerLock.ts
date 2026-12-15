@@ -1,16 +1,25 @@
 /**
  * The tracker's optional lock: Face ID or Touch ID, through a passkey this
  * device keeps for the app (WebAuthn, platform authenticator). It closes
- * Tracker and Money both. Opening asks the device to confirm it's you;
- * nothing goes to a server, so the lock keeps them closed to someone holding
- * the unlocked phone, and the data underneath is not encrypted.
+ * Tracker and Money both. Opening asks the device to confirm it's you, and
+ * the passkey's secret then opens the tracker's sealed entries
+ * (trackerSeal.ts). Nothing goes to a server.
  */
 
 import { useSyncExternalStore } from "react";
+import { SALTS, type SealPurpose } from "@/lib/trackerSeal";
 
 export interface DeviceLock {
   /** The passkey's id, base64url. */
   credentialId: string;
+  /** False once the passkey has been asked for a secret and gave none: the lock then closes the screen only. */
+  encrypts?: boolean;
+}
+
+/** What an unlock gives: whether the device checked a face or finger, and the passkey's secret if it has one. */
+export interface Unlocked {
+  verified: boolean;
+  secret: BufferSource | null;
 }
 
 /** How long the app can sit in the background before the section locks again. */
@@ -35,8 +44,12 @@ export async function canLock(): Promise<boolean> {
   }
 }
 
-/** Makes the passkey; the device asks for Face ID or Touch ID. Null if that was cancelled. */
-export async function makeLock(): Promise<DeviceLock | null> {
+/**
+ * Makes the passkey; the device asks for Face ID or Touch ID. Its secret comes
+ * with it where the device gives one at creation; otherwise an unlock gets it.
+ * Null if that was cancelled.
+ */
+export async function makeLock(): Promise<{ lock: DeviceLock; secret: BufferSource | null } | null> {
   try {
     const credential = (await navigator.credentials.create({
       publicKey: {
@@ -48,45 +61,55 @@ export async function makeLock(): Promise<DeviceLock | null> {
           { type: "public-key", alg: -257 },
         ],
         authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },
+        // The secret the entries are sealed with comes from this (trackerSeal.ts).
+        extensions: { prf: { eval: { first: SALTS.data } } },
         timeout: 60_000,
       },
     })) as PublicKeyCredential | null;
-    return credential ? { credentialId: b64url(credential.rawId) } : null;
+    if (!credential) return null;
+    return { lock: { credentialId: b64url(credential.rawId) }, secret: credential.getClientExtensionResults().prf?.results?.first ?? null };
   } catch {
     return null;
   }
 }
 
+const REFUSED: Unlocked = { verified: false, secret: null };
+
 /**
- * Asks the device to confirm it's you with the lock's passkey. True only when
- * it did and says it checked a face or fingerprint (the UV flag), not just a tap.
+ * Asks the device to confirm it's you with the lock's passkey. Verified only
+ * when it did and says it checked a face or fingerprint (the UV flag), not
+ * just a tap. The passkey's secret for `purpose` comes with it, where the
+ * device can make one.
  */
-export async function unlock(lock: DeviceLock): Promise<boolean> {
+export async function unlock(lock: Pick<DeviceLock, "credentialId">, purpose: SealPurpose = "data"): Promise<Unlocked> {
   try {
     const credential = (await navigator.credentials.get({
       publicKey: {
         challenge: random(32),
         allowCredentials: [{ type: "public-key", id: unb64url(lock.credentialId) }],
         userVerification: "required",
+        extensions: { prf: { eval: { first: SALTS[purpose] } } },
         timeout: 60_000,
       },
     })) as PublicKeyCredential | null;
     const data = (credential?.response as AuthenticatorAssertionResponse | undefined)?.authenticatorData;
     // authenticatorData: 32 bytes of rpIdHash, then the flags; bit 2 is "user verified".
-    return !!data && data.byteLength > 32 && (new Uint8Array(data)[32] & 0x04) !== 0;
+    const verified = !!data && data.byteLength > 32 && (new Uint8Array(data)[32] & 0x04) !== 0;
+    if (!verified) return REFUSED;
+    return { verified, secret: credential?.getClientExtensionResults().prf?.results?.first ?? null };
   } catch {
-    return false;
+    return REFUSED;
   }
 }
 
-let asking: Promise<boolean> | null = null;
+let asking: Promise<Unlocked> | null = null;
 
 /**
  * unlock(), one at a time: a second ask while the device is still asking
  * gets the same answer. So a tap on the way in can start the check (Safari
  * shows Face ID only from a tap) and the lock screen can wait on it.
  */
-export function unlockOnce(lock: DeviceLock): Promise<boolean> {
+export function unlockOnce(lock: DeviceLock): Promise<Unlocked> {
   asking ??= unlock(lock).finally(() => {
     asking = null;
   });
@@ -117,4 +140,11 @@ export function setUnlocked(value: boolean): void {
 /** Whether the lock is open right now. */
 export function useUnlocked(): boolean {
   return useSyncExternalStore(subscribe, () => unlocked);
+}
+
+/** Runs `then` each time the lock closes again: the tracker's store drops its key and entries. */
+export function onRelock(then: () => void): () => void {
+  return subscribe(() => {
+    if (!unlocked) then();
+  });
 }

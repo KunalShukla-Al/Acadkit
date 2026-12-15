@@ -24,6 +24,20 @@ const savedDays = (page: Page) =>
       })
   );
 
+/** What the tracker's database holds under `key`, as stored. */
+const stored = (page: Page, key: string) =>
+  page.evaluate(
+    (key) =>
+      new Promise<string | null>((resolve) => {
+        const open = indexedDB.open("acadkit-tracker", 1);
+        open.onsuccess = () => {
+          const get = open.result.transaction("kv").objectStore("kv").get(key);
+          get.onsuccess = () => resolve((get.result as string | undefined) ?? null);
+        };
+      }),
+    key
+  );
+
 test("a day logged in the tracker stays after a restart, adds up by week, shows its patterns, exports and imports, and never leaves the device", async ({ signedIn: page }) => {
   // Everything the page sends past its own origin from here on, to check none of it carries an entry.
   const sent: string[] = [];
@@ -165,6 +179,93 @@ test("Face ID or Touch ID locks the tracker, asks on the way in, and only a veri
   await openTracker(page);
   await expect(unlockButton).toBeEnabled();
   await expect(page.getByRole("tab", { name: "Today" })).toHaveCount(0);
+});
+
+test("with the lock on, the entries are encrypted on the device and open only with Face ID", async ({ signedIn: page, browserName }) => {
+  test.skip(browserName !== "chromium", "The stand-in for Face ID is Chromium's virtual authenticator");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: { protocol: "ctap2", ctap2Version: "ctap2_1", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: true, automaticPresenceSimulation: true },
+  });
+
+  // Exact: Patterns has a "Triggers" section too.
+  const trigger = page.getByLabel("Trigger", { exact: true });
+
+  await openTracker(page);
+  await trigger.fill("bored after class");
+  await expect.poll(() => savedDays(page)).toEqual(["2026-10-07"]);
+  await page.getByRole("tab", { name: "Patterns" }).click();
+  await page.getByRole("button", { name: "Lock with Face ID or Touch ID" }).click();
+  await expect(page.getByText("only your Face ID or Touch ID passkey opens them or a backup of them")).toBeVisible();
+
+  // On the device: a sealed envelope, and no open copy.
+  expect(await stored(page, "tracker")).toBeNull();
+  const sealed = await stored(page, "tracker-sealed");
+  expect(Object.keys(JSON.parse(sealed!))).toEqual(["iv", "ct"]);
+  expect(sealed).not.toContain("bored");
+
+  // After a restart the entries open with Face ID, as they were.
+  await page.reload();
+  await page.getByRole("tab", { name: "Today" }).click();
+  await expect(page).toHaveURL("/tracker");
+  await expect(trigger).toHaveValue("bored after class");
+
+  // A face that isn't checked opens nothing.
+  await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: false });
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Unlock", exact: true })).toBeEnabled();
+  await expect(trigger).toHaveCount(0);
+});
+
+test("a backup is sealed, and opens on an erased tracker only with the passkey that made it", async ({ signedIn: page, browserName }) => {
+  test.skip(browserName !== "chromium", "The stand-in for Face ID is Chromium's virtual authenticator");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: { protocol: "ctap2", ctap2Version: "ctap2_1", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: true, automaticPresenceSimulation: true },
+  });
+  const trigger = page.getByLabel("Trigger", { exact: true });
+
+  await openTracker(page);
+  await trigger.fill("bored after class");
+  await expect.poll(() => savedDays(page)).toEqual(["2026-10-07"]);
+  await page.getByRole("tab", { name: "Patterns" }).click();
+  await page.getByRole("button", { name: "Lock with Face ID or Touch ID" }).click();
+  await expect(page.getByRole("button", { name: "Turn off the lock" })).toBeVisible();
+
+  // Face ID seals it; the second tap saves it.
+  await page.getByRole("button", { name: "Back up" }).click();
+  const saved = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save backup" }).click();
+  const download = await saved;
+  expect(download.suggestedFilename()).toBe("tracker-backup-2026-10-07.json");
+  const file = await readFile((await download.path())!, "utf8");
+  expect(JSON.parse(file)).toMatchObject({ kind: "acadkit-tracker-backup", v: 1, savedOn: "2026-10-07" });
+  expect(file).not.toContain("bored");
+
+  await page.getByRole("button", { name: "Erase all" }).click();
+  await page.getByRole("button", { name: "Erase", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Lock with Face ID or Touch ID" })).toBeVisible();
+
+  const restore = async () => {
+    await page.getByLabel("Backup to restore").setInputFiles({ name: "tracker-backup-2026-10-07.json", mimeType: "application/json", buffer: Buffer.from(file) });
+    await page.getByRole("button", { name: "Restore", exact: true }).last().click();
+  };
+
+  // With its passkey, everything comes back.
+  await restore();
+  await expect(page.getByText("Restored", { exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Today" }).click();
+  await expect(page).toHaveURL("/tracker");
+  await expect(trigger).toHaveValue("bored after class");
+
+  // Without it, the backup stays shut.
+  const { credentials } = await cdp.send("WebAuthn.getCredentials", { authenticatorId });
+  await cdp.send("WebAuthn.removeCredential", { authenticatorId, credentialId: credentials[0].credentialId });
+  await page.getByRole("tab", { name: "Patterns" }).click();
+  await restore();
+  await expect(page.getByText("That didn't open the backup")).toBeVisible();
 });
 
 /** A finger dragged sideways across the tracker's page by `dx` pixels (a mouse doesn't swipe). */

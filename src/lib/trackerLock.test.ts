@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { canLock, makeLock, shouldRelock, unlock, unlockOnce } from "./trackerLock";
+import { SALTS } from "./trackerSeal";
 
 /** authenticatorData: 32 bytes of rpIdHash, the flags byte, then a 4-byte counter. */
 const authData = (flags: number) => {
@@ -30,10 +31,20 @@ describe("the tracker's Face ID / Touch ID lock", () => {
   });
 
   it("makes a passkey on this device that needs a face or fingerprint, and keeps only its id", async () => {
-    const { create } = device({ create: async () => ({ rawId: new Uint8Array([251, 255, 1]).buffer }) });
-    expect(await makeLock()).toEqual({ credentialId: "-_8B" });
+    const secret = new Uint8Array(32).fill(7).buffer;
+    const made = (prf?: ArrayBuffer) => async () => ({
+      rawId: new Uint8Array([251, 255, 1]).buffer,
+      getClientExtensionResults: () => (prf ? { prf: { enabled: true, results: { first: prf } } } : { prf: { enabled: true } }),
+    });
+    const { create } = device({ create: made(secret) });
+    expect(await makeLock()).toEqual({ lock: { credentialId: "-_8B" }, secret });
     const { publicKey } = create.mock.calls[0][0];
     expect(publicKey?.authenticatorSelection).toMatchObject({ authenticatorAttachment: "platform", userVerification: "required" });
+    expect(publicKey?.extensions?.prf?.eval?.first).toEqual(SALTS.data);
+
+    // A device that gives the secret only on an unlock.
+    device({ create: made() });
+    expect(await makeLock()).toEqual({ lock: { credentialId: "-_8B" }, secret: null });
   });
 
   it("sets no lock when the prompt is cancelled", async () => {
@@ -41,18 +52,33 @@ describe("the tracker's Face ID / Touch ID lock", () => {
     expect(await makeLock()).toBeNull();
   });
 
-  it("opens only when the device checked a face or fingerprint with that passkey", async () => {
-    const { get } = device({ get: async () => ({ response: { authenticatorData: authData(0x05) } }) });
-    expect(await unlock({ credentialId: "-_8B" })).toBe(true);
+  it("opens only when the device checked a face or fingerprint with that passkey, and brings its secret", async () => {
+    const secret = new Uint8Array(32).fill(7).buffer;
+    const answer = (flags: number, prf?: ArrayBuffer) => async () => ({
+      response: { authenticatorData: authData(flags) },
+      getClientExtensionResults: () => (prf ? { prf: { results: { first: prf } } } : {}),
+    });
+    const { get } = device({ get: answer(0x05, secret) });
+    expect(await unlock({ credentialId: "-_8B" })).toEqual({ verified: true, secret });
     const { publicKey } = get.mock.calls[0][0];
     expect([...(publicKey?.allowCredentials?.[0].id as Uint8Array)]).toEqual([251, 255, 1]);
     expect(publicKey?.userVerification).toBe("required");
+    expect(publicKey?.extensions?.prf?.eval?.first).toEqual(SALTS.data);
 
-    // Present but not verified (flag 0x01 only), or cancelled: stays shut.
-    device({ get: async () => ({ response: { authenticatorData: authData(0x01) } }) });
-    expect(await unlock({ credentialId: "-_8B" })).toBe(false);
+    // A backup asks for the other secret.
+    const backup = device({ get: answer(0x05, secret) });
+    await unlock({ credentialId: "-_8B" }, "backup");
+    expect(backup.get.mock.calls[0][0].publicKey?.extensions?.prf?.eval?.first).toEqual(SALTS.backup);
+
+    // A passkey that makes no secret still opens; the lock then closes the screen only.
+    device({ get: answer(0x05) });
+    expect(await unlock({ credentialId: "-_8B" })).toEqual({ verified: true, secret: null });
+
+    // Present but not verified (flag 0x01 only), or cancelled: stays shut, with no secret.
+    device({ get: answer(0x01, secret) });
+    expect(await unlock({ credentialId: "-_8B" })).toEqual({ verified: false, secret: null });
     device({ get: async () => Promise.reject(new DOMException("cancelled", "NotAllowedError")) });
-    expect(await unlock({ credentialId: "-_8B" })).toBe(false);
+    expect(await unlock({ credentialId: "-_8B" })).toEqual({ verified: false, secret: null });
   });
 
   it("asks once at a time: the tap's ask and the lock screen's share one answer", async () => {
@@ -62,8 +88,8 @@ describe("the tracker's Face ID / Touch ID lock", () => {
     const fromTap = unlockOnce(lock);
     const fromScreen = unlockOnce(lock);
     expect(get).toHaveBeenCalledTimes(1);
-    answer({ response: { authenticatorData: authData(0x05) } });
-    expect(await Promise.all([fromTap, fromScreen])).toEqual([true, true]);
+    answer({ response: { authenticatorData: authData(0x05) }, getClientExtensionResults: () => ({}) });
+    expect((await Promise.all([fromTap, fromScreen])).map((u) => u.verified)).toEqual([true, true]);
 
     // Once answered, the next ask is a new one.
     void unlockOnce(lock);
