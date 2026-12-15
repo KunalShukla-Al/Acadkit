@@ -1,8 +1,9 @@
 # Portal check
 
-My Mac reads the student portal's attendance at 13:00 and 18:00 and checks it against my own
-marks. When a teacher marks me wrong, Attendance and my phone say which subject and which class.
-It never changes my marks.
+My Mac reads the student portal's attendance at 13:00 and 18:00, and its marks once a day, and
+checks them against what I keep in AcadKit. When a teacher marks me wrong, Attendance and my
+phone say which subject and which class. When a mark goes up on the portal, Marks and my phone
+say so. Nothing I entered by hand is ever changed.
 
 ## Setup
 
@@ -15,16 +16,16 @@ It never changes my marks.
 
 ## Modes
 
-| Mode | Attendance numbers | Card and pushes |
-|---|---|---|
-| Off | The portal's last snapshot, plus my marks since | None |
-| Shadow | As off | What differs, and sign-in alerts |
-| On | My marks alone; the portal's % beside each subject that differs | As shadow; the Mac also saves each reading as the portal snapshot |
+| Mode | Attendance | Marks | Cards and pushes |
+|---|---|---|---|
+| Off | The portal's last snapshot, plus my marking since | As I entered them | None |
+| Shadow | As off | As off | What differs, new marks, sign-in alerts |
+| On | My marking alone; the portal's % beside each subject that differs | A mark new on the portal is added | As shadow; each attendance reading becomes the portal snapshot |
 
 I run a shadow week before turning it on, to see that its alerts are right. Off is also the
 pause switch.
 
-## How it tells a wrong mark from a late one
+## How it tells a wrong attendance mark from a late one
 
 Teachers enter attendance late but in order. So if the portal has counted N hours of a subject,
 those are my first N classes of it. The check compares only those N, and a class the portal
@@ -38,6 +39,23 @@ alert goes away on its own.
 It also says when the portal still counts an OD hour as absent, and when the portal has fewer
 absences than I marked.
 
+## Marks
+
+The Mac reads Internal Mark Details once a day, in the 18:00 check or the first run after it.
+Each subject's View Details lists its components with the day each was entered:
+FT, FJ, FP, FML and FMT are formative tests, LLT and LLJ are labs, PBL is a project.
+
+- **Matching.** A portal component lines up with my mark of the same test in any dialect: FJ-II,
+  FT-2 and CT2 are one test. A score I typed out of the paper's total (38/50) matches the portal's
+  scaled one (11.4/15).
+- **New on the portal.** Since the last read, one push per subject: "DAA: 2 new marks on the
+  portal". The first read only sets the baseline. With the check on, the mark is added to my
+  marks as a portal mark.
+- **Differs.** When I typed a different score, Marks and a push say both. My mark stays.
+- **Changed.** When the portal corrects a mark it gave me, the check on follows it.
+- **Sanity.** Each subject's components add up to its total to the hundredth. A read that
+  doesn't is held back whole.
+
 ## When it can't read
 
 | What happened | What I see | What it does next |
@@ -45,6 +63,8 @@ absences than I marked.
 | Google wants a sign-in | A push and the card: open AcadKit Browser | Two more tries, then the next check time |
 | The portal's firewall turned it away | A push and the card | Waits a day |
 | The numbers don't add up (absent > held, totals off, hours going down) | A push and the card | Keeps the reading out |
+| The marks don't add up to their totals | A push and the Marks card | Keeps them out until tomorrow |
+| The marks page fails | The Marks card | Tries again at the next check time |
 | The Mac was asleep at 13:00 or 18:00 | Nothing | Runs when it wakes |
 | No report for over a day | The 20:00 push and the card | Nothing |
 
@@ -52,8 +72,8 @@ absences than I marked.
 
 - At most three tries per check time, 25 minutes apart, one run at a time, three minutes each.
 - It skips a run while I have AcadKit Browser open.
-- It only loads the portal's sign-in, dashboard and report pages, and Google's sign-in. Anything
-  else is blocked and logged.
+- It only loads the portal's sign-in, dashboard, report and View Details pages, and Google's
+  sign-in. Anything else is blocked and logged.
 - On Google's side it only clicks my `@srmist.edu.in` account in the account chooser. It never
   types a password.
 - It runs in a visible Chrome window placed off screen. Headless Chrome is refused by the
@@ -65,6 +85,6 @@ absences than I marked.
 
 ```bash
 npm run portal:check -- --dry-run --mode shadow   # read and print, save nothing
-npm run portal:check -- --force                   # a real run outside the check times
+npm run portal:check -- --force                   # a real run now, marks included
 npm run portal:signin                             # open AcadKit Browser
 ```

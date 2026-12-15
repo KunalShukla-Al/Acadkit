@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   AUTO_LABEL,
   isLabIntegrated,
+  componentTypeOf,
   labelMatchKey,
   labelPrefix,
   nextComponentLabel,
@@ -126,6 +127,13 @@ describe("labelMatchKey", () => {
     expect(labelMatchKey("LLJ-2")).toBe(key);
   });
 
+  it("reads the portal's names for a formative test and a project", () => {
+    expect(labelMatchKey("FP-I")).toBe(labelMatchKey("FT-1"));
+    expect(labelMatchKey("FML-II")).toBe(labelMatchKey("CT2"));
+    expect(labelMatchKey("FMT-I")).toBe(labelMatchKey("FJ-1"));
+    expect(labelMatchKey("PBL-III")).toBe(labelMatchKey("Project-3"));
+  });
+
   it("keeps the two families apart", () => {
     expect(labelMatchKey("FT-1")).not.toBe(labelMatchKey("LLT-1"));
   });
@@ -159,5 +167,14 @@ describe("labelMatchKey with Roman numerals", () => {
   it("leaves words that only end in i, v or x alone", () => {
     expect(labelMatchKey("Mini")).toBe("mini");
     expect(labelMatchKey("Viva")).toBe("viva");
+  });
+});
+
+describe("componentTypeOf", () => {
+  it("types each name the portal uses", () => {
+    expect(["FT-I", "FJ-III", "FP-II", "FML-I", "FMT-I", "R21 Summative - Theory"].map(componentTypeOf)).toEqual(["CT", "CT", "CT", "CT", "CT", "CT"]);
+    expect(["LLT-I", "LLJ-II"].map(componentTypeOf)).toEqual(["Lab", "Lab"]);
+    expect(["PBL-I", "R21 Report and Viva - Theory"].map(componentTypeOf)).toEqual(["Project", "Project"]);
+    expect(componentTypeOf("Assignment-1")).toBe("Assignment");
   });
 });

@@ -44,11 +44,15 @@ existing data or installs, a minor version for new features, a patch version for
 ### Added
 
 - The portal check: at 13:00 and 18:00 my Mac signs in to the student portal in its own Chrome
-  profile (AcadKit Browser) and checks its attendance against my marks. Attendance and a push
+  profile (AcadKit Browser) and checks its attendance against my marking. Attendance and a push
   name the subject and the class the portal counts differently, and say when the portal wants a
   sign-in. A teacher's late entry never counts as a difference. Settings turns it off, runs a
-  shadow week that only reports, or turns it on, when my own marks set every number and the
-  portal's sits beside them. A Mac asleep at check time checks when it wakes. Migration 075.
+  shadow week that only reports, or turns it on, when my own marking sets every number and the
+  portal's sits beside it. A Mac asleep at check time checks when it wakes. Migration 075.
+- The portal check reads Internal Mark Details once a day. Marks and a push say which marks went
+  up on the portal and which differ from what I typed, with the check on adding new ones to my
+  marks. A score typed out of the paper's total matches the portal's scaled one, and FP, FML,
+  FMT and PBL marks line up with FT and Project ones.
 - Money, opened from beside Today's greeting next to the tracker: every payment by day, logged
   from ICICI's texts and emails, which the Mac reads every minute. Each day shows what was spent;
   transfers and money in have lines of their own. A tap files a payment under a category, and

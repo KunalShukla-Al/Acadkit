@@ -78,9 +78,55 @@ test("Settings turns the check on and off, and off hides the card", async ({ sig
   await page.goto("/settings");
   const tabs = page.getByRole("tablist").filter({ has: page.getByRole("tab", { name: "Shadow" }) });
   await tabs.getByRole("tab", { name: "Shadow" }).click();
-  await expect(page.getByText(/^Your Mac checks your marks against the portal at 1\sPM and 6\sPM and tells you what differs\. Nothing else changes\.$/)).toBeVisible();
+  await expect(page.getByText(/^Your Mac checks your attendance at 1\sPM and 6\sPM and your marks once a day, and tells you what differs\. Nothing else changes\.$/)).toBeVisible();
   await expect.poll(async () => (await serverRows<{ portal_check: string }>(page.request, "settings"))[0].portal_check).toBe("shadow");
 
   await page.goto("/attendance");
   await expect(card(page)).toContainText("1 subject differs from the portal");
+});
+
+const marks = (dsa: { code: string; id: string }, checks: unknown[]) => ({
+  at: AT,
+  outcome: "ok",
+  note: null,
+  unmatched: [],
+  subjects: [{ code: dsa.code, id: dsa.id, label: "DSA", total: { obtained: 14.9, max: 30 }, checks }],
+});
+const markCheck = (label: string, state: string, title: string, body: string, over: Record<string, unknown> = {}) => ({
+  label,
+  key: label,
+  portal: { label, obtained: 10.8, max: 15, enteredOn: "2026-10-05" },
+  mine: null,
+  state,
+  fresh: false,
+  said: { title, body },
+  ...over,
+});
+
+test("Marks names each mark that differs from the portal, and each the portal has that AcadKit doesn't", async ({ signedIn: page }) => {
+  await mode(page, "shadow");
+  const [dsa] = await serverRows<{ id: string; code: string }>(page.request, "subjects");
+  await report(page, {
+    marks: marks(dsa, [
+      markCheck("LLJ-I", "new", "DSA LLJ-I: 4.1/8 on the portal", "Not in AcadKit yet. Entered 5 Oct."),
+      markCheck("FJ-II", "differs", "DSA FJ-II: the portal has 10.8/15", "You entered 9/15. Entered 5 Oct.", { mine: { id: "m", obtained: 9, max: 15, source: "manual" } }),
+    ]),
+  });
+  await page.goto("/marks");
+  const card = page.getByRole("region", { name: "Portal marks" });
+  await expect(card).toContainText(/portal marks · shadow week/i);
+  await expect(card).toContainText("1 mark differs from the portal");
+  await expect(card.getByRole("listitem")).toHaveText([
+    "DSA FJ-II: the portal has 10.8/15You entered 9/15. Entered 5 Oct.",
+    "DSA LLJ-I: 4.1/8 on the portalNot in AcadKit yet. Entered 5 Oct.",
+  ]);
+  await expect(card).toContainText("Read yesterday, 6:02 PM · once a day");
+});
+
+test("Marks shows no portal card before the Mac first reads the marks", async ({ signedIn: page }) => {
+  await mode(page, "shadow");
+  await report(page);
+  await page.goto("/marks");
+  await expect(page.getByRole("heading", { name: /marks/i }).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Portal marks" })).toHaveCount(0);
 });

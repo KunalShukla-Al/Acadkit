@@ -1,8 +1,9 @@
 /**
  * The Mac's portal check, as the app shows it. The Mac (scripts/portal-check.mjs) leaves
- * <pin>/portal-check.json; this is its shape and what the Attendance card says about it.
+ * <pin>/portal-check.json; this is its shape and what the Attendance and Marks cards say about it.
  */
 import type { CheckState, SubjectCheck } from "@acadkit/core/portalCheck";
+import type { MarkCheck, Score } from "@acadkit/core/portalMarks";
 import type { PortalCheckMode, PortalSnapshot } from "@acadkit/core/types";
 
 export type PortalOutcome = "ok" | "signed_out" | "blocked" | "held" | "failed" | "other_semester";
@@ -16,6 +17,23 @@ export interface PortalCheckSubject {
   said: { title: string; body: string } | null;
 }
 
+export interface PortalMarkCheck extends MarkCheck {
+  /** It went up, or changed, since the Mac's last read. */
+  fresh: boolean;
+  /** The Mac has just written it into my marks (the check on). */
+  added?: boolean;
+  said: { title: string; body: string } | null;
+}
+
+/** The Mac's last read of Internal Mark Details, once a day. */
+export interface PortalMarks {
+  at: string;
+  outcome: Exclude<PortalOutcome, "signed_out" | "blocked">;
+  note: string | null;
+  subjects: Array<{ code: string; id: string; label: string; total: Score; checks: PortalMarkCheck[] }>;
+  unmatched: string[];
+}
+
 /** What scripts/lib/portal.mjs buildReport writes. */
 export interface PortalCheckReport {
   v: 1;
@@ -25,6 +43,8 @@ export interface PortalCheckReport {
   note: string | null;
   subjects: PortalCheckSubject[];
   unmatched: string[];
+  /** Null until the Mac first reads the marks. */
+  marks?: PortalMarks | null;
 }
 
 /** The check runs twice a day: a report older than a day and a bit means it has stopped. */
@@ -82,4 +102,38 @@ export function portalPercentage(s: PortalCheckSubject): number | null {
   const { conducted, absent, percentage } = s.reading;
   if (percentage != null) return percentage;
   return conducted > 0 ? ((conducted - absent) / conducted) * 100 : null;
+}
+
+/** The Marks card's first line; null before the Mac first reads the marks. */
+export function marksHeadline(marks: PortalMarks | null | undefined): Headline | null {
+  if (!marks) return null;
+  switch (marks.outcome) {
+    case "held":
+      return { tone: "warn", text: "The portal's marks didn't add up, so AcadKit kept them out." };
+    case "failed":
+      return { tone: "warn", text: `The last marks read failed${marks.note ? `: ${marks.note}` : "."}` };
+    case "other_semester":
+      return { tone: "good", text: "The portal's marks are still another semester's." };
+  }
+  const checks = marks.subjects.flatMap((s) => s.checks);
+  const differ = checks.filter((c) => c.state === "differs").length;
+  if (differ) return { tone: "bad", text: `${differ} ${differ === 1 ? "mark differs" : "marks differ"} from the portal` };
+  const missing = checks.filter((c) => (c.state === "new" || c.state === "changed") && !c.added).length;
+  if (missing) return { tone: "warn", text: `${missing} ${missing === 1 ? "mark on the portal isn't" : "marks on the portal aren't"} in AcadKit` };
+  return { tone: "good", text: "Your marks match the portal" };
+}
+
+/**
+ * The Marks card's lines, those that differ first: every difference, every portal mark
+ * AcadKit lacks, and one the Mac added only in the read that added it.
+ */
+export function marksWorthSaying(marks: PortalMarks | null | undefined): Array<{ key: string; differs: boolean; title: string; body: string }> {
+  if (marks?.outcome !== "ok") return [];
+  return marks.subjects
+    .flatMap((s) =>
+      s.checks
+        .filter((c) => c.said && (c.state === "differs" || !c.added || c.fresh))
+        .map((c) => ({ key: `${s.code}|${c.key}`, differs: c.state === "differs", ...c.said! }))
+    )
+    .sort((a, b) => Number(b.differs) - Number(a.differs));
 }

@@ -13,6 +13,11 @@ describe("portalMessages", () => {
     ]);
   });
 
+  it("sends a mark's push to Marks", () => {
+    const alert = { ref: "portal-marks|21CS204J|f2=10.8/15", title: "DAA FJ-II: 10.8/15 on the portal", body: "Not in AcadKit yet.", url: "/marks" };
+    expect(portalMessages("1234", report("2027-01-12T18:01:00+05:30", [alert]), when)[0].url).toBe("/marks");
+  });
+
   it("says nothing with the check off, or from a report too old to matter", () => {
     const alert = { ref: "r", title: "t", body: "b" };
     expect(portalMessages("1234", report("2027-01-12T18:01:00+05:30", [alert]), { ...when, mode: "off" })).toEqual([]);

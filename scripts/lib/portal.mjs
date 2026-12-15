@@ -1,11 +1,13 @@
 /**
  * The portal check's rules on the Mac (scripts/portal-check.mjs): which requests
- * the browser may make, reading the attendance table, what a reading must pass
- * before it's trusted, when a check is due, and the report AcadKit reads.
+ * the browser may make, reading the attendance and marks tables, what a reading
+ * must pass before it's trusted, when a check is due, and the report AcadKit reads.
  */
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import { labelMatchKey } from "@acadkit/core/componentLabel";
+import { announceMarks, scoreText } from "@acadkit/core/portalMarks";
 
 export const STATE_DIR = path.join(homedir(), "Library", "Application Support", "AcadKit");
 export const PROFILE = path.join(homedir(), "Library", "Application Support", "AcadKitBrowser");
@@ -13,6 +15,8 @@ export const LOGIN_URL = "https://sp.srmist.edu.in/srmiststudentportal/students/
 
 /** The check times, on the Mac's clock (IST). */
 export const SLOTS = ["13:00", "18:00"];
+/** Marks are read once a day, in this check or the first run after it. */
+export const MARKS_SLOT = "18:00";
 /** Tries per check time, and the gap between them, so a failing portal is never hammered. */
 export const MAX_TRIES = 3;
 export const RETRY_MS = 25 * 60_000;
@@ -21,7 +25,7 @@ export const PAUSE_MS = 24 * 3_600_000;
 
 // ---------- what the browser may load ----------
 
-/** The portal pages the check needs: sign-in, the dashboard and the two reports. */
+/** The portal pages the check needs: sign-in, the dashboard, the two reports and a subject's marks. */
 const PORTAL_PAGES = new Set([
   "/srmiststudentportal/students/loginManager/youLogin.jsp",
   "/srmiststudentportal/slogin",
@@ -29,6 +33,7 @@ const PORTAL_PAGES = new Set([
   "/srmiststudentportal/students/report/studentProfile.jsp",
   "/srmiststudentportal/students/report/studentAttendanceDetails.jsp",
   "/srmiststudentportal/students/report/studentInternalMarkDetails.jsp",
+  "/srmiststudentportal/students/report/studentInternalMarkDetailsInner.jsp",
 ]);
 const SIGN_IN_HOSTS = new Set(["accounts.google.com", "accounts.youtube.com"]);
 const ASSETS = new Set(["stylesheet", "script", "image", "font", "media"]);
@@ -120,6 +125,99 @@ export function problemsWith(rows, previous = {}) {
   return problems;
 }
 
+// ---------- reading the marks ----------
+
+const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+
+/** "33.30 / 60.00" → { obtained: 33.3, max: 60 }, or null. */
+function scoreOf(text) {
+  const m = String(text ?? "").match(/(-?[\d.]+)\s*\/\s*([\d.]+)/);
+  if (!m) return null;
+  const score = { obtained: Number(m[1]), max: Number(m[2]) };
+  return Number.isFinite(score.obtained) && Number.isFinite(score.max) ? score : null;
+}
+
+/** "29/Sep/2026" → "2026-09-29", or null. */
+function enteredOn(text) {
+  const m = String(text ?? "").trim().match(/^(\d{1,2})[/-]([A-Za-z]{3})[/-](\d{4})$/);
+  const month = m && MONTHS[m[2].toLowerCase()];
+  return month ? `${m[3]}-${pad(month)}-${pad(Number(m[1]))}` : null;
+}
+
+/** Internal Mark Details' table: each subject's code and total. Throws when a column it needs is gone. */
+export function readMarkTotals(table) {
+  const col = (re) => table.headers.findIndex((h) => re.test(String(h).trim()));
+  const code = col(/^code$/i);
+  const mark = col(/mark\s*\/\s*max/i);
+  if (code < 0 || mark < 0) throw new Error(`the marks table's columns changed: ${table.headers.join(" | ")}`);
+  return table.rows
+    .filter((cells) => /\d/.test(String(cells[code] ?? "")))
+    .map((cells) => ({ code: String(cells[code]).trim().toUpperCase(), total: scoreOf(cells[mark]) }));
+}
+
+/** A subject's View Details table: each component, its score and the day it was entered. No table: none yet. */
+export function readMarkComponents(table) {
+  if (!table) return [];
+  const col = (re) => table.headers.findIndex((h) => re.test(String(h).trim()));
+  const component = col(/^component$/i);
+  const mark = col(/mark/i);
+  const entered = col(/entered/i);
+  if (component < 0 || mark < 0) throw new Error(`a subject's marks columns changed: ${table.headers.join(" | ")}`);
+  return table.rows
+    .filter((cells) => String(cells[component] ?? "").trim())
+    .map((cells) => {
+      const score = scoreOf(cells[mark]);
+      return {
+        label: String(cells[component]).trim(),
+        obtained: score?.obtained ?? null,
+        max: score?.max ?? null,
+        enteredOn: entered < 0 ? null : enteredOn(cells[entered]),
+      };
+    });
+}
+
+/**
+ * What's wrong with a marks reading; any problem holds the whole reading back. A
+ * subject's components add up to its total, to the hundredth, on every page seen.
+ */
+export function problemsWithMarks(subjects) {
+  const problems = [];
+  const seen = new Set();
+  for (const s of subjects) {
+    const bad = (why) => problems.push(`${s.code}: ${why}`);
+    if (seen.has(s.code)) bad("appears twice");
+    seen.add(s.code);
+    if (!s.total) {
+      bad("its total didn't read as a score");
+      continue;
+    }
+    const keys = new Set();
+    let obtained = 0;
+    let max = 0;
+    for (const c of s.components) {
+      if (c.obtained == null || c.max == null) {
+        bad(`${c.label} didn't read as a score`);
+        continue;
+      }
+      if (c.max <= 0 || c.obtained < 0 || c.obtained > c.max + 0.005) bad(`${c.label} reads ${c.obtained} / ${c.max}`);
+      const key = labelMatchKey(c.label);
+      if (keys.has(key)) bad(`${c.label} appears twice`);
+      keys.add(key);
+      obtained += c.obtained;
+      max += c.max;
+    }
+    if (Math.abs(obtained - s.total.obtained) > 0.05 || Math.abs(max - s.total.max) > 0.05) {
+      bad(`its marks add up to ${scoreText({ obtained, max })}, its total says ${scoreText(s.total)}`);
+    }
+  }
+  return problems;
+}
+
+/** Each component's score in a reading, to tell which marks went up since the last one. */
+export function marksSeen(subjects) {
+  return Object.fromEntries(subjects.flatMap((s) => s.components.map((c) => [`${s.code}|${labelMatchKey(c.label)}`, scoreText(c)])));
+}
+
 // ---------- when a check is due ----------
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -150,6 +248,14 @@ export function due(state, now, { force = false } = {}) {
   if (tries >= MAX_TRIES) return { go: false, why: `tried ${MAX_TRIES} times for ${slot}` };
   if (state.lastTry && ms - Date.parse(state.lastTry) < RETRY_MS) return { go: false, why: "tried less than 25 minutes ago" };
   return { go: true, slot };
+}
+
+/** Whether this run reads the marks: none read since the last 18:00 passed. */
+export function marksDue(state, now) {
+  const [h, m] = MARKS_SLOT.split(":").map(Number);
+  const since = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m);
+  if (since > now) since.setDate(since.getDate() - 1);
+  return !state.marksAt || Date.parse(state.marksAt) < since.getTime();
 }
 
 /** The state after a try at `slot`: done when it worked, one more try when it didn't, paused when blocked. */
@@ -199,10 +305,10 @@ export function latest(readings) {
 
 /**
  * The report AcadKit reads, <pin>/portal-check.json: how the run went, each
- * subject's check, and the pushes send-reminders makes from it. A push's ref
- * stays the same while its cause does, so each is sent once.
+ * subject's check, the last marks read, and the pushes send-reminders makes
+ * from them. A push's ref stays the same while its cause does, so each is sent once.
  */
-export function buildReport({ at, mode, outcome, note = null, subjects = [], unmatched = [] }) {
+export function buildReport({ at, mode, outcome, note = null, subjects = [], unmatched = [], marks = null }) {
   const day = at.slice(0, 10);
   const alerts = [];
   if (outcome === "signed_out") {
@@ -228,5 +334,27 @@ export function buildReport({ at, mode, outcome, note = null, subjects = [], unm
     if (s.check?.state !== "mismatch" || !s.said) continue;
     alerts.push({ ref: `portal|${s.code}|${s.check.appeared?.by ?? ""}|${s.check.extra}`, title: s.said.title, body: s.said.body });
   }
-  return { v: 1, at, mode, outcome, note, subjects, unmatched, alerts };
+  alerts.push(...marksAlerts(marks));
+  return { v: 1, at, mode, outcome, note, subjects, unmatched, marks, alerts };
+}
+
+/** The marks' pushes: what went up since the last read, one per subject, and each mark that differs from mine. */
+function marksAlerts(marks) {
+  if (marks?.outcome === "held") {
+    return [{ ref: `portal-marks-held|${marks.at.slice(0, 10)}`, title: "The portal's marks didn't add up", body: `AcadKit kept them out. ${marks.note ?? ""}`.trim(), url: "/marks" }];
+  }
+  if (marks?.outcome !== "ok") return [];
+  const alerts = [];
+  for (const s of marks.subjects) {
+    const fresh = s.checks.filter((c) => c.fresh && (c.state === "new" || c.state === "changed"));
+    if (fresh.length) {
+      const said = announceMarks(s.label, fresh, fresh.every((c) => c.added));
+      alerts.push({ ref: `portal-marks|${s.code}|${fresh.map((c) => `${c.key}=${scoreText(c.portal)}`).join(",")}`, ...said, url: "/marks" });
+    }
+    for (const c of s.checks) {
+      if (c.state !== "differs" || !c.said) continue;
+      alerts.push({ ref: `portal-mark|${s.code}|${c.key}|${scoreText(c.portal)}|${scoreText(c.mine)}`, ...c.said, url: "/marks" });
+    }
+  }
+  return alerts;
 }

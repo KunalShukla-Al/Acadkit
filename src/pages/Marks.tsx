@@ -4,6 +4,7 @@ import { jumpTargetId } from "@/lib/jump";
 import { motion } from "motion/react";
 import { Plus, Target } from "lucide-react";
 import { ShareImageButton } from "@/components/share-image-button";
+import { PortalMarksCard } from "@/components/portal-check-card";
 import { Badge, Dot, Skeleton } from "@/components/ui/misc";
 import { SgpaDial } from "@/components/viz/sgpa-dial";
 import { GradeBadge } from "@/components/viz/grade-badge";
@@ -292,6 +293,7 @@ function MarksInner() {
       ) : (
       <>
       <div className="space-y-4">
+            <PortalMarksCard />
             <section className="card flex flex-col items-center gap-4 p-6">
               <SgpaDial sgpa={result.sgpa} />
               <p className="flex items-center gap-2 text-sm font-semibold text-muted">

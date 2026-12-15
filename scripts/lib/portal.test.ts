@@ -7,8 +7,13 @@ import {
   due,
   isFirewallPage,
   latest,
+  marksDue,
+  marksSeen,
   problemsWith,
+  problemsWithMarks,
   readAttendance,
+  readMarkComponents,
+  readMarkTotals,
   slotOf,
 } from "./portal.mjs";
 
@@ -22,6 +27,7 @@ describe("what the browser may load", () => {
     expect(allowed(portal("/slogin"), "document")).toBe(true);
     expect(allowed(portal("/students/template/HRDSystem.jsp"), "document")).toBe(true);
     expect(allowed(portal("/students/report/studentAttendanceDetails.jsp"), "xhr")).toBe(true);
+    expect(allowed(portal("/students/report/studentInternalMarkDetailsInner.jsp"), "xhr")).toBe(true);
     expect(allowed(portal("/resources/js/vendor/Chart.min.js"), "xhr")).toBe(true);
     expect(allowed("https://accounts.google.com/v3/signin/accountchooser", "document")).toBe(true);
     expect(allowed("about:blank", "document")).toBe(true);
@@ -146,5 +152,111 @@ describe("readings and the report", () => {
       ],
     });
     expect(report.alerts).toEqual([{ ref: "portal|21CS101T|b|1", ...said }]);
+  });
+});
+
+describe("the marks tables", () => {
+  const totals = {
+    headers: ["Code", "Description", "Mark / Max. Mark", ""],
+    rows: [
+      ["21CSC204J", "DESIGN AND ANALYSIS OF ALGORITHMS", "14.90 / 30.00", "View Details"],
+      ["21MAB204T", "PROBABILITY AND QUEUEING THEORY", "0.00 / 0.00", "View Details"],
+    ],
+  };
+  const details = {
+    headers: ["Entered on", "Component", "Mark / Max. Mark"],
+    rows: [
+      ["03/Feb/2027", "FJ-I", "10.80 / 15.00"],
+      ["24/Feb/2027", "LLJ-I", "4.10 / 15.00"],
+    ],
+  };
+
+  it("reads each subject's total and each component with the day it was entered", () => {
+    expect(readMarkTotals(totals)).toEqual([
+      { code: "21CSC204J", total: { obtained: 14.9, max: 30 } },
+      { code: "21MAB204T", total: { obtained: 0, max: 0 } },
+    ]);
+    expect(readMarkComponents(details)).toEqual([
+      { label: "FJ-I", obtained: 10.8, max: 15, enteredOn: "2027-02-03" },
+      { label: "LLJ-I", obtained: 4.1, max: 15, enteredOn: "2027-02-24" },
+    ]);
+    expect(readMarkComponents(null)).toEqual([]);
+  });
+
+  it("stops when a column it needs is gone", () => {
+    expect(() => readMarkTotals({ headers: ["Code", "Description", "Total"], rows: [] })).toThrow(/columns changed/);
+    expect(() => readMarkComponents({ headers: ["Entered on", "Name", "Mark / Max. Mark"], rows: [] })).toThrow(/columns changed/);
+  });
+
+  const subject = (components = readMarkComponents(details), total = { obtained: 14.9, max: 30 }) => ({ code: "21CSC204J", total, components });
+
+  it("trusts a reading whose marks add up to each total, and an empty one", () => {
+    expect(problemsWithMarks([subject()])).toEqual([]);
+    expect(problemsWithMarks([{ code: "21MAB204T", total: { obtained: 0, max: 0 }, components: [] }])).toEqual([]);
+    expect(problemsWithMarks([])).toEqual([]);
+  });
+
+  it("holds back marks that don't add up, read badly, or repeat a test", () => {
+    expect(problemsWithMarks([subject(undefined, { obtained: 15.9, max: 30 })])).toEqual(["21CSC204J: its marks add up to 14.9/30, its total says 15.9/30"]);
+    const over = [{ label: "FJ-I", obtained: 16, max: 15, enteredOn: null }];
+    expect(problemsWithMarks([subject(over, { obtained: 16, max: 15 })])).toEqual(["21CSC204J: FJ-I reads 16 / 15"]);
+    const twice = [...readMarkComponents(details), { label: "FJ-1", obtained: 0, max: 0.5, enteredOn: null }];
+    expect(problemsWithMarks([subject(twice, { obtained: 14.9, max: 30.5 })])).toEqual(["21CSC204J: FJ-1 appears twice"]);
+  });
+
+  it("keys each score by subject and test, in any dialect", () => {
+    expect(marksSeen([subject()])).toEqual({ "21CSC204J|f1": "10.8/15", "21CSC204J|ll1": "4.1/15" });
+  });
+});
+
+describe("when the marks are read", () => {
+  it("once a day: at the 18:00 check, or the first run after it", () => {
+    expect(marksDue({}, at(12, 13, 5))).toBe(true);
+    const read = { marksAt: at(11, 18, 3).toISOString() };
+    expect(marksDue(read, at(12, 13, 5))).toBe(false);
+    expect(marksDue(read, at(12, 18, 2))).toBe(true);
+    expect(marksDue({ marksAt: at(11, 13, 2).toISOString() }, at(12, 13, 5))).toBe(true);
+  });
+});
+
+describe("the marks in the report", () => {
+  const check = (over: Record<string, unknown>) => ({
+    label: "FJ-II",
+    key: "f2",
+    portal: { label: "FJ-II", obtained: 10.8, max: 15, enteredOn: "2027-02-24" },
+    mine: null,
+    state: "new",
+    said: { title: "DAA FJ-II: 10.8/15 on the portal", body: "Not in AcadKit yet. Entered 24 Feb." },
+    ...over,
+  });
+  const report = (checks: unknown[], outcome = "ok") =>
+    buildReport({
+      at: "2027-02-24T12:32:00Z",
+      mode: "shadow",
+      outcome: "ok",
+      marks: { at: "2027-02-24T12:32:00Z", outcome, note: "21CSC204J: its marks add up to 1/2, its total says 2/2", subjects: [{ code: "21CSC204J", label: "DAA", checks }] },
+    });
+
+  it("pushes the marks that went up since the last read, one push per subject, to Marks", () => {
+    const { alerts } = report([check({ fresh: true }), check({ label: "LLJ-I", key: "ll1", portal: { label: "LLJ-I", obtained: 4.1, max: 15, enteredOn: null }, fresh: true }), check({})]);
+    expect(alerts).toEqual([
+      { ref: "portal-marks|21CSC204J|f2=10.8/15,ll1=4.1/15", title: "DAA: 2 new marks on the portal", body: "FJ-II 10.8/15, LLJ-I 4.1/15.", url: "/marks" },
+    ]);
+  });
+
+  it("pushes each mark that differs from mine, once for each pair of scores", () => {
+    const differs = check({ state: "differs", mine: { id: "m", obtained: 9, max: 15, source: "manual" }, said: { title: "t", body: "b" } });
+    expect(report([differs]).alerts.map((a: { ref: string }) => a.ref)).toEqual(["portal-mark|21CSC204J|f2|10.8/15|9/15"]);
+  });
+
+  it("says when the marks were held back", () => {
+    expect(report([], "held").alerts).toEqual([
+      {
+        ref: "portal-marks-held|2027-02-24",
+        title: "The portal's marks didn't add up",
+        body: "AcadKit kept them out. 21CSC204J: its marks add up to 1/2, its total says 2/2",
+        url: "/marks",
+      },
+    ]);
   });
 });

@@ -1,6 +1,6 @@
 /**
  * The Mac's portal check (scripts/portal-check.mjs) leaves <pin>/portal-check.json: how
- * its last run went and the pushes it wants sent. This passes them on, each once (the
+ * its last run went and the pushes it wants sent, for attendance and marks. This passes them on, each once (the
  * ref stays the same while its cause does), and says when the check has stopped running.
  */
 
@@ -8,6 +8,8 @@ interface Alert {
   ref: string;
   title: string;
   body: string;
+  /** The page a tap opens: Marks for a mark, else Attendance. */
+  url?: string;
 }
 
 export interface PortalReport {
@@ -37,7 +39,7 @@ export function portalMessages(
   const msgs = [];
   if (!Number.isNaN(at) && now - at < FRESH_MS) {
     for (const a of report?.alerts ?? []) {
-      msgs.push({ device_id: pin, kind: "portal", ref: a.ref, title: a.title, body: a.body, url: "/attendance" });
+      msgs.push({ device_id: pin, kind: "portal", ref: a.ref, title: a.title, body: a.body, url: a.url ?? "/attendance" });
     }
   }
   if (hour === quietAt && (Number.isNaN(at) || now - at > STALE_MS)) {
@@ -48,7 +50,7 @@ export function portalMessages(
       title: "The portal check hasn't run",
       body: Number.isNaN(at)
         ? "It's on in Settings, but the Mac hasn't checked yet. Run npm run mac:install on the Mac."
-        : "Nothing from the Mac for over a day. Open the Mac so it can check your attendance against the portal.",
+        : "Nothing from the Mac for over a day. Open the Mac so it can check your attendance and marks against the portal.",
       url: "/attendance",
     });
   }
