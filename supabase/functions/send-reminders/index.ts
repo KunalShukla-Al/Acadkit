@@ -51,8 +51,19 @@ interface Msg {
   url: string;
 }
 
+/** Compare the cron's secret in constant time: both sides hashed to 32 bytes, every byte looked at. */
+async function sameSecret(given: string | null, expected: string | undefined): Promise<boolean> {
+  if (!given || !expected) return false;
+  const [a, b] = await Promise.all(
+    [given, expected].map(async (s) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))))
+  );
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
 Deno.serve(async (req) => {
-  if (req.headers.get("x-cron-secret") !== Deno.env.get("CRON_SECRET")) {
+  if (!(await sameSecret(req.headers.get("x-cron-secret"), Deno.env.get("CRON_SECRET")))) {
     return new Response("forbidden", { status: 403 });
   }
   // How long a run takes, in the log and in the reply pg_net keeps (net._http_response):
