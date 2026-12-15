@@ -3,8 +3,9 @@
  * ICICI's new texts, emails and statements into Money. scripts/mac/money.sh copies what node
  * can't open (Messages, Mail, statements in Downloads) into the state folder; this parses what it
  * left, uploads the payments and moves the cursors. A statement adds only rows from the day Money
- * started reading. A message no template matches stays in unread.jsonl on this Mac, and the phone
- * hears only when it arrived (docs/money.md).
+ * started reading. A message no template matches stays in unread.jsonl on this Mac. Where this Mac
+ * has the local model, it reads the message and proposes the payment it bears out, which waits in
+ * Money to be confirmed; for any other, the phone hears only when it arrived (docs/money.md).
  *
  *   MONEY_STATE      the folder with cursor.json, unread.jsonl and what money.sh left
  *   MONEY_DRY_RUN=1  print what would be uploaded instead; the cursors still move
@@ -15,6 +16,7 @@ import { reportJobs } from "./lib/jobs.mjs";
 import { macClient } from "./lib/mac-client.mjs";
 import { copiedEmails, storeFailure } from "./lib/mailstore.mjs";
 import { indianDay, keepWaiting, planUpload, readEmails, readTexts, unreadTimes, uploadEvents } from "./lib/money.mjs";
+import { checkReading, modelReady, proposalEvidence, proposalKey, readMessage } from "./lib/moneyModel.mjs";
 import { balanced, readStatement } from "./lib/statement.mjs";
 import { parseStatementRow, toISO } from "../packages/core/src/icici.ts";
 
@@ -73,6 +75,36 @@ async function statements(cursor) {
   return { items, unknown, patch: { since } };
 }
 
+/**
+ * The model's proposals for messages no template read: texts and emails, whose wording the model
+ * knows (a statement row has its own reader). Each pairs the message with its suggestion row.
+ */
+async function propose(unknown) {
+  const made = [];
+  for (const u of unknown) {
+    if (u.source !== "text" && u.source !== "email") continue;
+    const reading = await readMessage(u.text).catch((err) => {
+      console.error(`${now.toISOString()} money: the model couldn't read a message: ${err.message}`);
+      return null;
+    });
+    const checked = checkReading(u.text, reading, u.at);
+    if (!checked) continue;
+    made.push({
+      message: u,
+      row: {
+        device_id: pin ?? "dry",
+        key: proposalKey(u.text),
+        kind: "payment",
+        source: `money:${u.source}`,
+        evidence: proposalEvidence(u.source, u.at),
+        payload: { ...checked.entry, key: checked.key, source: u.source, at: u.at },
+        status: "pending",
+      },
+    });
+  }
+  return made;
+}
+
 async function run() {
   const cursor = JSON.parse(await readFile(file("cursor.json"), "utf8").catch(() => "null")) ?? {};
   const problems = [];
@@ -107,6 +139,17 @@ async function run() {
   left.push(...waiting);
 
   const unknown = read.flatMap(({ source, unknown }) => unknown.map((u) => ({ ...u, source })));
+  // A message counts as proposed once its suggestion lands; until then the phone hears it came.
+  let proposals = unknown.length && (await modelReady()) ? await propose(unknown) : [];
+  if (dry && proposals.length) console.log(JSON.stringify({ proposals: proposals.map((p) => p.row.payload) }));
+  else if (proposals.length) {
+    const { error } = await supabase.from("suggestions").upsert(proposals.map((p) => p.row), { onConflict: "device_id,key", ignoreDuplicates: true });
+    if (error) {
+      problems.push(`couldn't propose ${proposals.length} payment${proposals.length === 1 ? "" : "s"}: ${error.message}`);
+      proposals = [];
+    }
+  }
+  for (const p of proposals) p.message.proposed = p.row.key;
   if (unknown.length) {
     await appendFile(file("unread.jsonl"), unknown.map((u) => JSON.stringify(u) + "\n").join(""));
     if (!dry) {
@@ -130,7 +173,8 @@ async function run() {
   const said = [
     ...problems,
     added.length ? `${added.length} payment${added.length === 1 ? "" : "s"} added` : "",
-    unknown.length ? `${unknown.length} message${unknown.length === 1 ? "" : "s"} I couldn't read, in unread.jsonl` : "",
+    proposals.length ? `${proposals.length} payment${proposals.length === 1 ? "" : "s"} for Money to confirm` : "",
+    unknown.length > proposals.length ? `${unknown.length - proposals.length} message${unknown.length - proposals.length === 1 ? "" : "s"} I couldn't read, in unread.jsonl` : "",
   ].filter(Boolean);
   return { ok: problems.length === 0, note: said.join("; ") };
 }

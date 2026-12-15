@@ -1,9 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { notYetSent } from "./jobq.ts";
 import type { Goal, MoneyRow } from "./money-core.generated.js";
-import { cardSpends, paceNudge, statementReminder, unreadMessages, weekSummary, type Ledger } from "./money.ts";
+import { cardSpends, paceNudge, proposedPayments, statementReminder, unreadMessages, weekSummary, type Ledger } from "./money.ts";
 
 const NOW = Date.parse("2026-12-13T20:00:00+05:30");
+
+describe("proposedPayments", () => {
+  it("asks once a payment the Mac's model read, with its amount and name, and lets older ones be", () => {
+    const rows = [
+      { key: "payment:aaaa", created_at: "2026-12-13T08:35:00.000Z", payload: { paise: 125_050, party: "A CAFE", direction: "out" as const } },
+      { key: "payment:bbbb", created_at: "2026-12-11T08:35:00.000Z", payload: { paise: 50_000, party: "A FRIEND", direction: "in" as const } },
+    ];
+    expect(proposedPayments("1234", rows, NOW)).toEqual([
+      {
+        device_id: "1234",
+        kind: "money_proposal",
+        ref: "money_proposal|payment:aaaa",
+        title: "A payment to confirm",
+        body: "₹1,251 to A CAFE, from a message no rule could read. Add it in Money if it's right.",
+        url: "/money",
+      },
+    ]);
+    expect(proposedPayments("1234", [{ ...rows[1], created_at: "2026-12-13T10:00:00.000Z" }], NOW)[0].body).toMatch(/^₹500 from A FRIEND,/);
+  });
+});
 
 describe("unreadMessages", () => {
   it("says when each unread message came, and nothing of what it said", () => {

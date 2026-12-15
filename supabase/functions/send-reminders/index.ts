@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { dispatchConfig, dispatchDeliver, needsDueCount, shouldDispatch } from "./dispatch.ts";
 import { jobsFor, notYetSent, parseMode } from "./jobq.ts";
-import { cardSpends, LEDGER_COLUMNS, ledgerSince, paceNudge, statementReminder, unreadMessages, weekSummary, type Ledger } from "./money.ts";
+import { cardSpends, LEDGER_COLUMNS, ledgerSince, paceNudge, proposedPayments, statementReminder, unreadMessages, weekSummary, type Ledger, type Proposed } from "./money.ts";
 import { readGoals } from "./money-core.generated.js";
 import { portalMessages } from "./portal.ts";
 import { vapidFor, vapidKeys } from "./vapid.ts";
@@ -322,6 +322,9 @@ Deno.serve(async (req) => {
     } catch {
       // cut short mid-upload: the next run reads it whole
     }
+    // ...and one the Mac's model read instead, waiting in Money to be confirmed.
+    const { data: proposed } = await sb.from("suggestions").select("key, created_at, payload").eq("device_id", pin).eq("kind", "payment").eq("status", "pending");
+    msgs.push(...proposedPayments(pin, (proposed ?? []) as Proposed[], Date.now()));
 
     // 9) The portal check's alerts (scripts/portal-check.mjs), once each, and at 20:00 a word if it
     //    has stopped, unless the Mac's own quiet push already said so.

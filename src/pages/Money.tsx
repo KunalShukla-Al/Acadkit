@@ -9,6 +9,7 @@ import { EntrySheet } from "@/components/money/entry-sheet";
 import { Goals, GoalSheet } from "@/components/money/goals";
 import { ComingUp, MonthCard, OneOffQuestions } from "@/components/money/month";
 import { PeopleSheet } from "@/components/money/people-sheet";
+import { Proposals } from "@/components/money/proposals";
 import { SubscriptionsSheet } from "@/components/money/subscriptions-sheet";
 import { LockScreen } from "@/components/tracker/lock";
 import { Button } from "@/components/ui/button";
@@ -88,6 +89,7 @@ function Entries() {
               setSheet("goal");
             }}
           />
+          <Proposals today={today} />
           <OneOffQuestions entries={asks} today={today} />
           <ComingUp items={[...thisMonth.aside, ...thisMonth.later]} today={today} />
           <Goals

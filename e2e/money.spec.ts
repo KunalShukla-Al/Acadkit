@@ -303,6 +303,43 @@ test("a goal is set aside each month like rent, keeps what it saved when its amo
   await expect(october).toContainText("₹432 spent · ₹14,568 left of ₹15,000");
 });
 
+test("a payment the Mac's model read waits to be confirmed: Add logs it as the Mac would, Dismiss lets it go", async ({ signedIn: page }) => {
+  const proposal = (key: string, party: string, paise: number, ref: string | null) => ({
+    device_id: "1234",
+    key,
+    kind: "payment",
+    source: "money:text",
+    evidence: "A text at 14:40, read by this Mac's model",
+    status: "pending",
+    payload: { account: "savings", direction: "out", kind: "upi", date: "2026-10-07", paise, party, ref, key: ref ?? `savings|out|2026-10-07|${paise}|${party.slice(0, 8)}`, source: "text", at: "2026-10-07T09:10:00.000Z" },
+  });
+  await seed(
+    page,
+    [proposal("payment:aaaa", "A CAFE", 125_050, "rrn:612345678901"), proposal("payment:bbbb", "A BOOKSHOP", 30_000, null)],
+    "suggestions"
+  );
+  // Home has already asked for suggestions; a proposal arrives later, as on the phone.
+  await page.reload();
+  await openMoney(page);
+
+  const card = page.getByRole("region", { name: "To confirm" });
+  await expect(card.getByRole("listitem")).toHaveText([
+    /^₹1,250\.50 to A CAFE · Today.*A text at 14:40/,
+    /^₹300 to A BOOKSHOP · Today/,
+  ]);
+  await card.getByRole("listitem").filter({ hasText: "A CAFE" }).getByRole("button", { name: "Add" }).click();
+  await expect(row(page, /^A CAFE Other ₹1,250\.50$/)).toBeVisible();
+  await card.getByRole("listitem").filter({ hasText: "A BOOKSHOP" }).getByRole("button", { name: "Dismiss" }).click();
+  await expect(card).toHaveCount(0);
+
+  await expect.poll(() => serverRows(page.request, "money_entries")).toEqual([
+    expect.objectContaining({ key: "rrn:612345678901", party: "A CAFE", amount_paise: 125_050, source: "text", logged_at: "2026-10-07T09:10:00.000Z" }),
+  ]);
+  await expect
+    .poll(() => serverRows<{ key: string; status: string }>(page.request, "suggestions").then((r) => r.map(({ key, status }) => `${key} ${status}`).sort()))
+    .toEqual(["payment:aaaa accepted", "payment:bbbb dismissed"]);
+});
+
 test("money in: a reversal cancels its payment, refunds and paybacks come off spending, a transfer counts with a tap, and a person keeps one balance under two names", async ({
   signedIn: page,
 }) => {

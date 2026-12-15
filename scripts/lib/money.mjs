@@ -292,4 +292,5 @@ export function readEmails(files, now = new Date().toISOString()) {
 export const keepWaiting = (waiting, now = Date.now()) => waiting.filter((w) => now - Date.parse(w.at) < 2 * 86_400_000);
 
 /** The arrival times the phone hears about (`<pin>/money-unread.json`): the latest 20, never the text. */
-export const unreadTimes = (lines) => lines.map((l) => l.at).slice(-20);
+/** When each message no template read came, the last 20; one the model proposed a payment for asks in Money instead. */
+export const unreadTimes = (lines) => lines.filter((l) => !l.proposed).map((l) => l.at).slice(-20);
