@@ -100,7 +100,13 @@ export const test = base.extend<{ signedIn: Page }>({
     // Back to the seeded semester, so no spec sees another's writes.
     expect((await request.post(`${MOCK_ORIGIN}/__reset`)).ok()).toBeTruthy();
     await page.clock.setFixedTime(NOW);
+    // Every spec runs under index.html's Content-Security-Policy; anything it blocks fails the spec.
+    const blocked: string[] = [];
+    page.on("console", (m) => {
+      if (m.type() === "error" && m.text().includes("Content Security Policy")) blocked.push(m.text());
+    });
     await provide(page);
+    expect(blocked, "blocked by the Content-Security-Policy").toEqual([]);
   },
   signedIn: async ({ page }, provide) => {
     await signIn(page);

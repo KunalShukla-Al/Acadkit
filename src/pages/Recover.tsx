@@ -5,13 +5,14 @@ import { ArrowRight, KeyRound, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { ResetRequest } from "@/components/reset-request";
+import { CodeForm } from "@/components/code-form";
 import { completeRecovery, MIN_PASSWORD, setNewPassword } from "@/lib/auth";
 import { RECOVER_PATH, type RecoveryReturn } from "@/lib/recovery";
 
-type Stage = "checking" | "choose" | "done" | { failed: "expired" | "invalid" | string };
+type Stage = "checking" | { code: string } | "choose" | "done" | { failed: "expired" | "invalid" | string };
 
 /** One attempt per page load: a reset link works once, and StrictMode runs effects twice. */
-let attempt: Promise<void> | null = null;
+let attempt: Promise<string | null> | null = null;
 
 /** Where a password-reset link lands: open its session, then choose a new password. */
 export default function Recover({ link }: { link: RecoveryReturn }) {
@@ -26,7 +27,7 @@ export default function Recover({ link }: { link: RecoveryReturn }) {
     if (link.kind === "failed") return;
     attempt ??= completeRecovery(link);
     attempt.then(
-      () => setStage("choose"),
+      (factorId) => setStage(factorId ? { code: factorId } : "choose"),
       (err: Error) => setStage({ failed: err.message })
     );
   }, [link]);
@@ -71,6 +72,14 @@ export default function Recover({ link }: { link: RecoveryReturn }) {
           </p>
         )}
 
+        {typeof stage === "object" && "code" in stage && (
+          <>
+            <h1 className="mb-1 text-lg font-bold">Enter your code</h1>
+            <p className="mb-4 text-sm text-muted">Two-step sign-in is on: the six digits your authenticator app shows, then a new password.</p>
+            <CodeForm factorId={stage.code} action="Continue" onDone={() => setStage("choose")} />
+          </>
+        )}
+
         {stage === "choose" && (
           <>
             <h1 className="mb-4 text-lg font-bold">Choose a new password</h1>
@@ -108,7 +117,7 @@ export default function Recover({ link }: { link: RecoveryReturn }) {
           </div>
         )}
 
-        {typeof stage === "object" && (
+        {typeof stage === "object" && "failed" in stage && (
           <div className="space-y-4">
             <h1 className="text-lg font-bold">This link didn't work</h1>
             <p className="text-sm text-muted">

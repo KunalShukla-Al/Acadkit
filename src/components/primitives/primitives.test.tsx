@@ -30,7 +30,9 @@ describe("the primitives", () => {
     const out = html(<RollingNumber value={18.5} decimals={2} trim />);
     expect(out).toContain('<span class="sr-only">18.5</span><span aria-hidden="true">');
     // The digits are drawn, not written: the number is in the text once.
-    expect(out.replace(/<[^>]+>/g, "")).toBe("18.5");
+    const el = document.createElement("div");
+    el.innerHTML = out;
+    expect(el.textContent).toBe("18.5");
     expect(out.match(/inline-block w-\[1ch\]/g)).toHaveLength(3);
     expect(out).not.toContain("roll-in");
   });

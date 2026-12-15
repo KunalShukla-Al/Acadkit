@@ -21,6 +21,7 @@ import { useIdleHome } from "@/hooks/useIdleHome";
 import { RQ_CACHE_KEY, useAuthReset } from "@/hooks/useAuthReset";
 import { appStore } from "@/lib/offlineStore";
 import { entryScreen } from "@/lib/devices";
+import { needsCode } from "@/lib/secondFactor";
 import { useAppStore } from "@/store/app";
 import type { RecoveryReturn } from "@/lib/recovery";
 
@@ -52,6 +53,7 @@ const TrackerPatterns = lazy(() => import("@/pages/tracker/Patterns"));
 const Money = lazy(() => import("@/pages/Money"));
 const Design = lazy(() => import("@/pages/Design"));
 const Recover = lazy(() => import("@/pages/Recover"));
+const SecondFactor = lazy(() => import("@/pages/SecondFactor"));
 
 /** Query roots kept in memory only (see dehydrateOptions below). */
 const UNPERSISTED = new Set(["study-blob", "study-file", "study-download", "theme-account"]);
@@ -179,10 +181,12 @@ function AppRoutes() {
 export default function App({ initialAuth = null, recovery = null }: { initialAuth?: AuthMode | null; recovery?: RecoveryReturn | null } = {}) {
   const pin = useAppStore((s) => s.pin);
   const { session, loading } = useSession();
-  const { resolved: devicesResolved } = useAutoDevice(!!session);
+  const codeDue = needsCode(session);
+  const { resolved: devicesResolved } = useAutoDevice(!!session && !codeDue);
   const screen = entryScreen({
     sessionLoading: loading,
     signedIn: !!session,
+    needsCode: codeDue,
     pin,
     devicesResolved,
   });
@@ -236,6 +240,10 @@ export default function App({ initialAuth = null, recovery = null }: { initialAu
             <div className="min-h-dvh" />
           ) : screen === "sign-in" ? (
             <Welcome initialAuth={initialAuth} />
+          ) : screen === "code" ? (
+            <Suspense fallback={<div className="min-h-dvh" />}>
+              <SecondFactor />
+            </Suspense>
           ) : screen === "onboarding" ? (
             <Onboarding />
           ) : (

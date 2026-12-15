@@ -98,6 +98,16 @@ export async function flushPendingReports(): Promise<void> {
   for (const report of pending) await fileReport(report);
 }
 
+/** Where something the Content-Security-Policy blocked came from: an origin or a scheme, never a path, which can name a file. */
+export function blockedSource(uri: string): string {
+  try {
+    const u = new URL(uri);
+    return /^(https?|wss?):$/.test(u.protocol) ? u.origin : u.protocol;
+  } catch {
+    return uri || "inline";
+  }
+}
+
 /**
  * Catch what the ErrorBoundary structurally cannot: async failures.
  *
@@ -122,5 +132,13 @@ export function installGlobalErrorHandlers(): void {
     if (!e.error) return;
     if (isStaleChunkError(e.error) && recoverFromStaleChunk()) return;
     void fileReport(buildReport(e.error, "uncaught error"));
+  });
+  // What the policy (src/lib/csp.ts) blocks on a real device, once per directive and source.
+  const blocked = new Set<string>();
+  document.addEventListener("securitypolicyviolation", (e) => {
+    const what = `${e.effectiveDirective} ${blockedSource(e.blockedURI)}`;
+    if (blocked.has(what)) return;
+    blocked.add(what);
+    void fileReport(buildReport(new Error(`Blocked by the content security policy: ${what}`), "security policy"));
   });
 }

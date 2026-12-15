@@ -51,8 +51,19 @@ interface Msg {
   url: string;
 }
 
+/** Compare the cron's secret in constant time: both sides hashed to 32 bytes, every byte looked at. */
+async function sameSecret(given: string | null, expected: string | undefined): Promise<boolean> {
+  if (!given || !expected) return false;
+  const [a, b] = await Promise.all(
+    [given, expected].map(async (s) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))))
+  );
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
 Deno.serve(async (req) => {
-  if (req.headers.get("x-cron-secret") !== Deno.env.get("CRON_SECRET")) {
+  if (!(await sameSecret(req.headers.get("x-cron-secret"), Deno.env.get("CRON_SECRET")))) {
     return new Response("forbidden", { status: 403 });
   }
   // How long a run takes, in the log and in the reply pg_net keeps (net._http_response):
@@ -392,8 +403,8 @@ Deno.serve(async (req) => {
       }
       return { dispatched: true };
     } catch (err) {
-      const message = (err as { message?: string })?.message ?? String(err);
-      console.error("send-reminders: starting Deliver failed:", message);
+      const message = err instanceof Error ? err.message : "starting Deliver failed";
+      console.error("send-reminders: starting Deliver failed:", err);
       return { dispatched: false, dispatch_error: message };
     }
   }
@@ -520,7 +531,8 @@ Deno.serve(async (req) => {
       enqueued = Number(data ?? 0);
     }
   } catch (err) {
-    enqueueError = (err as { message?: string }).message ?? String(err);
+    // The message only: the response goes back to the cron, and a stack has no place in it.
+    enqueueError = err instanceof Error ? err.message : "jobq_enqueue failed";
     console.error("send-reminders: shadow jobq_enqueue failed", err);
   }
 

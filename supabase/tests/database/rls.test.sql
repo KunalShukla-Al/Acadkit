@@ -11,7 +11,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(138);
+select plan(137);
 
 -- ---------------------------------------------------------------------------
 -- Seed, as the table owner (RLS does not apply)
@@ -162,7 +162,7 @@ from unnest(array[
   'desk_progress', 'money_entries', 'money_rules', 'money_upcoming', 'money_subscriptions', 'money_settings'
 ]) t;
 
--- ...and none of B's, in any table.
+-- ...and none of B's, in any table. (sent_notifications is closed to every client: second_factor.test.sql.)
 select is_empty(
   format('select 1 from public.%I where device_id = %L', t, '2222'),
   format('A cannot read B''s %s', t)
@@ -170,7 +170,7 @@ select is_empty(
 from unnest(array[
   'settings', 'subjects', 'timetable_slots', 'attendance', 'marks', 'deadlines',
   'semester_archives', 'portal_snapshots', 'portal_snapshot_history',
-  'push_subscriptions', 'error_log', 'forecast_log', 'sent_notifications',
+  'push_subscriptions', 'error_log', 'forecast_log',
   'study_chunks', 'study_file_deletions', 'study_uploads', 'suggestions',
   'syllabus_progress', 'plan_ticks', 'card_reviews', 'feed_tokens', 'siri_marks', 'autopilot_actions',
   'device_owners', 'active_days', 'lectures', 'lecture_moments', 'reading_now', 'desk_progress',

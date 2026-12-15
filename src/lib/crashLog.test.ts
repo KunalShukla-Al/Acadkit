@@ -6,7 +6,7 @@
  * is rejected) and anything that wasn't a render error.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { buildReport, fileReport } from "@/lib/crashLog";
+import { blockedSource, buildReport, fileReport } from "@/lib/crashLog";
 import { RELEASE } from "@/lib/release";
 
 const { insert } = vi.hoisted(() => ({ insert: vi.fn(async () => ({ error: null })) }));
@@ -68,5 +68,20 @@ describe("fileReport", () => {
     await fileReport({ ...buildReport(new Error("e")), url: "/tracker" });
     expect(insert).not.toHaveBeenCalled();
     expect(localStorage.getItem("acadkit:pending-crashes")).toBeNull();
+  });
+});
+
+describe("blockedSource", () => {
+  it("keeps the origin of what the policy blocked and drops its path", () => {
+    expect(blockedSource("https://evil.example/steal?pin=1234")).toBe("https://evil.example");
+    expect(blockedSource("wss://x.supabase.co/realtime/v1")).toBe("wss://x.supabase.co");
+  });
+
+  it("names a scheme or a keyword as it is", () => {
+    expect(blockedSource("data:image/png;base64,AAAA")).toBe("data:");
+    expect(blockedSource("blob:https://acadkit.vercel.app/1234")).toBe("blob:");
+    expect(blockedSource("inline")).toBe("inline");
+    expect(blockedSource("eval")).toBe("eval");
+    expect(blockedSource("")).toBe("inline");
   });
 });

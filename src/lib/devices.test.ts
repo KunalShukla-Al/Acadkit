@@ -70,6 +70,11 @@ describe("entryScreen", () => {
     // so it must never cost a round trip on screen.
     expect(entryScreen({ ...signedIn, pin: "0404" })).toBe("app");
   });
+
+  it("asks for the authenticator's code before anything else, PIN or not", () => {
+    expect(entryScreen({ ...signedIn, needsCode: true, pin: "0404", devicesResolved: true })).toBe("code");
+    expect(entryScreen({ ...signedIn, needsCode: false, pin: "0404" })).toBe("app");
+  });
 });
 
 /** Onboarding seeded a PIN's rows before claiming it, which owner-scoped RLS refuses, so no new account could finish setting up. */
