@@ -85,7 +85,7 @@ export function heldHours(input: {
   from: string;
   /** IST date and "HH:MM". */
   now: { date: string; time: string };
-  /** Settings' auto-marking: a held class with no mark was attended. */
+  /** Whether a held class with no mark was attended, as the app's auto-marking has it. */
   assumePresent: boolean;
 }): HeldClass[] {
   const { subjectId, now } = input;

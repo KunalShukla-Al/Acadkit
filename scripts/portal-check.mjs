@@ -261,7 +261,8 @@ async function checkAll(portalRows, allReadings) {
       attendance,
       from: window.start,
       now: istNow,
-      assumePresent: settings?.auto_mark_present === true,
+      // As the app counts it: a held class with no mark was attended (src/lib/autoMark.ts).
+      assumePresent: true,
     });
     const check = checkSubject(hours, (allReadings[r.code] ?? []).filter((x) => istParts(x.at).date >= window.start));
     const label = subjectShort(subject);
