@@ -43,6 +43,10 @@ existing data or installs, a minor version for new features, a patch version for
 
 ### Added
 
+- Two-step sign-in: Settings → Account sets up an authenticator app (scan the code, open it in the
+  iPhone's Passwords, or type the key), and every new sign-in and password reset then asks for its
+  six-digit code. The database refuses the account's data to a session without it.
+  `npm run mfa:reset` removes a lost authenticator from the Mac.
 - The portal check: at 13:00 and 18:00 my Mac signs in to the student portal in its own Chrome
   profile (AcadKit Browser) and checks its attendance against my marking. Attendance and a push
   name the subject and the class the portal counts differently, and say when the portal wants a
@@ -288,6 +292,17 @@ existing data or installs, a minor version for new features, a patch version for
 
 ### Security
 
+- A Content-Security-Policy: scripts only from AcadKit itself or its three inline scripts by hash,
+  connections only to itself and Supabase. The end-to-end tests run under it, and a device files
+  anything it blocks as a crash report.
+- Headers that refuse framing and MIME sniffing, isolate the window from other sites' openers,
+  send no referrer to other sites, and turn off camera, microphone, location and payment.
+- A notification's tap opens only AcadKit's own pages.
+- The reminder function checks its cron secret in constant time.
+- `sent_notifications` is closed to the app outright, and the desk's trigger function can't be
+  called by name.
+- The `feeds` function, unused since the iPhone feeds were removed, is gone from Supabase along
+  with its token.
 - fast-uri 3.1.9 (was 3.1.2), which the service-worker build pulls in through ajv: fixes seven
   advisories about host confusion, request forgery and port injection. Build tooling only; nothing
   in the app people load used it.
