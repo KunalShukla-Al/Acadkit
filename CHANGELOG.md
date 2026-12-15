@@ -54,6 +54,8 @@ existing data or installs, a minor version for new features, a patch version for
   memory each time it locks. Turning the lock off writes them back in the open.
 - An encrypted tracker backup. Back up asks for Face ID and saves a file only that passkey opens;
   Restore opens one on an erased tracker or another device that has the passkey.
+- Tapering limits in the tracker. Under a limit, Down by lowers it that much each week after this
+  one, until it reaches Down to; changing either carries on from where the limit has got to.
 - The portal check: at 13:00 and 18:00 my Mac signs in to the student portal in its own Chrome
   profile (AcadKit Browser) and checks its attendance against my marking. Attendance and a push
   name the subject and the class the portal counts differently, and say when the portal wants a

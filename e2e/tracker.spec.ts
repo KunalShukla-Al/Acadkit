@@ -90,6 +90,13 @@ test("a day logged in the tracker stays after a restart, adds up by week, shows 
   await page.getByRole("textbox", { name: "A cigarette, price in rupees" }).press("Enter");
   await expect(week.getByRole("listitem").first()).toHaveText("Habit: 3 of 20");
   await expect(week.getByRole("listitem").last()).toHaveText("Spent: ₹18");
+  // A taper: this week holds at 20, and each week after steps down.
+  await page.getByRole("textbox", { name: "Habit, down by each week" }).fill("3");
+  await page.getByRole("textbox", { name: "Habit, down by each week" }).press("Enter");
+  await page.getByRole("textbox", { name: "Habit, down to at least" }).fill("10");
+  await page.getByRole("textbox", { name: "Habit, down to at least" }).press("Enter");
+  await expect(page.getByRole("button", { name: /Limits and prices/ })).toContainText("Habit 20 a week, down 3 to 10");
+  await expect(week.getByRole("listitem").first()).toHaveText("Habit: 3 of 20");
   await week.getByRole("textbox", { name: /^Weight/ }).fill("71.8");
   await week.getByRole("textbox", { name: /^Weight/ }).press("Enter");
   await expect(week.getByRole("textbox", { name: /^Weight/ })).toHaveValue("71.8");

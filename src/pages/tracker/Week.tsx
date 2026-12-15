@@ -10,12 +10,14 @@ import {
   PRICED,
   saveLimit,
   savePrice,
+  saveTaper,
   saveWeight,
   spent,
   totalLine,
   weekOf,
   weeks,
   type LimitKey,
+  taperFor,
   type TrackerData,
   type WeekSummary,
 } from "@/lib/tracker";
@@ -108,10 +110,18 @@ function WeekCard({ week, prices, spend, asOf }: { week: WeekSummary; prices: Tr
   );
 }
 
-/** The weekly limits from this week on, and the prices the money line counts with; folded away once set. */
+/**
+ * The weekly limits from this week on, each with an optional taper, and the prices the money line
+ * counts with; folded away once set.
+ */
 function LimitsCard({ data, thisWeek, limits }: { data: TrackerData; thisWeek: string; limits: WeekSummary["limits"] }) {
+  const tapers = Object.fromEntries(LIMITED.map(({ key }) => [key, taperFor(data, thisWeek, key)]));
   const set = [
-    ...LIMITED.flatMap(({ key, label }) => (limits[key] === undefined ? [] : [`${label} ${limits[key]} a week`])),
+    ...LIMITED.flatMap(({ key, label }) => {
+      if (limits[key] === undefined) return [];
+      const taper = tapers[key];
+      return [`${label} ${limits[key]} a week${taper ? `, down ${taper.step} to ${taper.floor}` : ""}`];
+    }),
     ...PRICED.flatMap(({ key, label }) => (data.prices[key] ? [`₹${data.prices[key]} ${label.toLowerCase()}`] : [])),
   ];
   return (
@@ -119,19 +129,42 @@ function LimitsCard({ data, thisWeek, limits }: { data: TrackerData; thisWeek: s
       <Disclosure title="Limits and prices" detail={set.length ? set.join(" · ") : "None set"}>
         <div className="space-y-3 px-4 pb-4">
           <p className="text-xs text-muted">
-            A limit holds from this week until you change it. Leave a field blank for none. The prices count weeks before Money; Money's
-            spending stands in after.
+            A limit holds from this week until you change it. Leave a field blank for none. Down by lowers it that much each week after
+            this one, until it reaches Down to. The prices count weeks before Money; Money's spending stands in after.
           </p>
-          {LIMITED.map(({ key, label }) => (
-            <SettledField
-              key={key}
-              title={label}
-              label={`${label}, at most a week`}
-              unit="a week"
-              value={limits[key] ?? null}
-              onSave={(n) => save((d) => saveLimit(d, thisWeek, key, n))}
-            />
-          ))}
+          {LIMITED.map(({ key, label }) => {
+            const taper = tapers[key];
+            return (
+              <div key={key} className="space-y-2">
+                <SettledField
+                  title={label}
+                  label={`${label}, at most a week`}
+                  unit="a week"
+                  value={limits[key] ?? null}
+                  onSave={(n) => save((d) => saveLimit(d, thisWeek, key, n))}
+                />
+                {limits[key] !== undefined && (
+                  <div className="space-y-2 border-l pl-3 text-muted">
+                    <SettledField
+                      title="Down by"
+                      label={`${label}, down by each week`}
+                      unit="a week"
+                      value={taper?.step ?? null}
+                      onSave={(n) => save((d) => saveTaper(d, thisWeek, key, n ? { step: n, floor: taper?.floor ?? 0 } : null))}
+                    />
+                    {taper && (
+                      <SettledField
+                        title="Down to"
+                        label={`${label}, down to at least`}
+                        value={taper.floor}
+                        onSave={(n) => save((d) => saveTaper(d, thisWeek, key, { step: taper.step, floor: n ?? 0 }))}
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
           <div className="space-y-3 border-t pt-3">
             {PRICED.map(({ key, label }) => (
               <SettledField
