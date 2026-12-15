@@ -82,7 +82,7 @@ Bucket `study-files` (025), one folder per PIN.
 
 After a reset, `clearAccountFromDevice` removes what sign-out removes: tomorrow's offline downloads, the files opened on this device, the offline pins ([offline.md](offline.md)), the persisted query cache and the record of pending deletes.
 
-The tracker is outside all of this. Its entries never reach Supabase, so the JSON export doesn't include them and a reset doesn't delete them. Its own CSV export, CSV import and "Erase all" cover it, on the device that holds it; the CSV is how its entries move to another device.
+The tracker is outside all of this. Its entries never reach Supabase, so the JSON export doesn't include them and a reset doesn't delete them. Its own CSV export, CSV import and "Erase all" cover it, on the device that holds it. With the lock on, its backup is a file sealed with the lock's passkey: Restore opens it with Face ID or Touch ID on any device that has the passkey, and replaces every entry there. Without the lock, the CSV is how its entries move to another device.
 
 ## Backup and restore
 

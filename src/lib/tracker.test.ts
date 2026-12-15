@@ -16,6 +16,8 @@ import {
   reviewDue,
   saveDay,
   saveLimit,
+  saveTaper,
+  taperFor,
   savePrice,
   saveWeight,
   spent,
@@ -259,6 +261,51 @@ describe("limits, money and urges", () => {
     expect(limitsFor(data, "2026-12-07")).toEqual({ habit: 20 });
     expect(limitsFor(data, "2026-12-14")).toEqual({ habit: 15 });
     expect(limitsFor(data, "2026-12-28")).toEqual({});
+  });
+
+  it("steps a tapered limit down each week to its floor, and leaves the weeks before alone", () => {
+    let data = saveLimit(emptyData(), "2026-11-30", "habit", 20);
+    data = saveTaper(data, "2026-12-07", "habit", { step: 3, floor: 10 });
+    expect(limitsFor(data, "2026-11-30")).toEqual({ habit: 20 });
+    expect(limitsFor(data, "2026-12-07")).toEqual({ habit: 20 });
+    expect(limitsFor(data, "2026-12-14")).toEqual({ habit: 17 });
+    expect(limitsFor(data, "2026-12-28")).toEqual({ habit: 11 });
+    expect(limitsFor(data, "2027-01-04")).toEqual({ habit: 10 });
+    expect(limitsFor(data, "2027-03-01")).toEqual({ habit: 10 });
+    expect(taperFor(data, "2026-12-14", "habit")).toEqual({ step: 3, floor: 10 });
+    expect(taperFor(data, "2026-11-30", "habit")).toBeNull();
+  });
+
+  it("starts a taper over from a limit set again, and ends with the limit or on its own", () => {
+    let data = saveLimit(emptyData(), "2026-11-30", "habit", 20);
+    data = saveTaper(data, "2026-11-30", "habit", { step: 2, floor: 0 });
+    data = saveLimit(data, "2026-12-14", "habit", 12);
+    expect(limitsFor(data, "2026-12-07")).toEqual({ habit: 18 });
+    expect(limitsFor(data, "2026-12-14")).toEqual({ habit: 12 });
+    expect(limitsFor(data, "2026-12-21")).toEqual({ habit: 10 });
+
+    // A floor above the limit doesn't raise it.
+    expect(limitsFor(saveTaper(data, "2026-12-14", "habit", { step: 2, floor: 30 }), "2026-12-21")).toEqual({ habit: 12 });
+
+    expect(limitsFor(saveTaper(data, "2026-12-21", "habit", null), "2026-12-28")).toEqual({ habit: 10 });
+    const ended = saveLimit(data, "2026-12-21", "habit", null);
+    expect(limitsFor(ended, "2026-12-28")).toEqual({});
+    expect(taperFor(ended, "2026-12-28", "habit")).toBeNull();
+  });
+
+  it("carries a changed taper on from where the old one had brought the limit", () => {
+    let data = saveLimit(emptyData(), "2026-11-30", "habit", 20);
+    data = saveTaper(data, "2026-11-30", "habit", { step: 2, floor: 0 });
+    expect(limitsFor(data, "2026-12-14")).toEqual({ habit: 16 });
+    data = saveTaper(data, "2026-12-14", "habit", { step: 3, floor: 0 });
+    expect(limitsFor(data, "2026-12-14")).toEqual({ habit: 16 });
+    expect(limitsFor(data, "2026-12-21")).toEqual({ habit: 13 });
+    expect(limitsFor(data, "2026-12-07")).toEqual({ habit: 18 });
+  });
+
+  it("reads tapers back, dropping ones that can't step", () => {
+    const raw = { tapers: { "2026-12-07": { habit: { step: 2, floor: 5 }, cigarettes: { step: 0, floor: 1 }, softDrinks: null }, nope: { habit: { step: 1, floor: 0 } } } };
+    expect(readData(raw).tapers).toEqual({ "2026-12-07": { habit: { step: 2, floor: 5 }, softDrinks: null } });
   });
 
   it("shows a week's total against its limit", () => {

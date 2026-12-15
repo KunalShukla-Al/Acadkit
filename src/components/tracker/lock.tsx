@@ -1,8 +1,9 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
+import { BackupButtons } from "@/components/tracker/backup";
 import { Button } from "@/components/ui/button";
 import { useDialog } from "@/hooks/useDialog";
-import { canLock, makeLock, setUnlocked, unlockOnce, type DeviceLock } from "@/lib/trackerLock";
+import { canLock, makeLock, setUnlocked, unlock, unlockOnce, type DeviceLock, type Unlocked } from "@/lib/trackerLock";
 import { trackerStore } from "@/lib/trackerStore";
 
 /** Erasing is the way past a lock that won't open: nothing else can reach the entries. */
@@ -24,23 +25,44 @@ function useErase(onErased: () => void) {
 const open = () => setUnlocked(true);
 
 /**
+ * After Face ID or Touch ID: the passkey's secret opens the sealed entries, or seals open ones.
+ * A passkey that gives no secret leaves them open, and the lock says so from then on.
+ */
+async function letIn(lock: DeviceLock, result: Unlocked): Promise<"open" | "refused" | "unopenable"> {
+  if (!result.verified) return "refused";
+  const store = trackerStore();
+  if (result.secret) {
+    try {
+      await store.open(result.secret);
+    } catch {
+      return "unopenable";
+    }
+  } else if (store.get().sealed) return "unopenable";
+  else if (lock.encrypts !== false) await store.setLock({ ...lock, encrypts: false });
+  open();
+  return "open";
+}
+
+/**
  * Tracker or Money, locked: Face ID or Touch ID opens it. The device asks as
  * soon as the screen shows (or already has, from the tap that opened it). If
  * it can't ask without a tap, or the ask is dismissed, Unlock asks again.
  */
 export function LockScreen({ lock, title }: { lock: DeviceLock; title: string }) {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"refused" | "unopenable" | null>(null);
   const [checking, setChecking] = useState(true);
   const erase = useErase(open);
-  const opened = useEffectEvent(open);
+  const showUnopenable = useEffectEvent(() => setFailed("unopenable"));
 
   useEffect(() => {
     let live = true;
-    void unlockOnce(lock).then((ok) => {
-      if (!live) return;
-      if (ok) opened();
-      else setChecking(false);
-    });
+    void unlockOnce(lock)
+      .then((result) => letIn(lock, result))
+      .then((outcome) => {
+        if (!live) return;
+        setChecking(false);
+        if (outcome === "unopenable") showUnopenable();
+      });
     return () => {
       live = false;
     };
@@ -53,7 +75,7 @@ export function LockScreen({ lock, title }: { lock: DeviceLock; title: string })
         <p className="text-sm text-muted">Locked. Use Face ID or Touch ID to open it.</p>
         {failed && (
           <p role="alert" className="text-sm text-bad-deep">
-            That didn't unlock it. Try again.
+            {failed === "refused" ? "That didn't unlock it. Try again." : "Face ID worked, but this passkey doesn't open the tracker's entries."}
           </p>
         )}
         <Button
@@ -63,10 +85,9 @@ export function LockScreen({ lock, title }: { lock: DeviceLock; title: string })
           disabled={checking}
           onClick={async () => {
             setChecking(true);
-            const ok = await unlockOnce(lock);
+            const outcome = await letIn(lock, await unlockOnce(lock));
             setChecking(false);
-            if (ok) return open();
-            setFailed(true);
+            if (outcome !== "open") setFailed(outcome);
           }}
         >
           Unlock
@@ -100,7 +121,10 @@ export function PrivacyCard({ lock }: { lock: DeviceLock | null }) {
           This device only
         </h2>
         <p className="mt-0.5 text-sm text-muted">
-          Entries stay on this device. They aren't synced, backed up or sent anywhere, so export a CSV to keep a copy.
+          Entries stay on this device. They aren't synced or sent anywhere.
+          {lock?.encrypts === true && " They're encrypted, and only your Face ID or Touch ID passkey opens them or a backup of them."}
+          {lock?.encrypts === false && " This passkey can't encrypt them here, so the lock closes the screen and the entries stay readable on the device. Export a CSV to keep a copy."}
+          {!lock && " Export a CSV to keep a copy, or turn on the lock to encrypt them and make backups only it opens."}
         </p>
         {lockable === false && !lock && <p className="mt-1 text-sm text-muted">This device has no Face ID or Touch ID to lock it with.</p>}
       </div>
@@ -130,14 +154,18 @@ export function PrivacyCard({ lock }: { lock: DeviceLock | null }) {
                 if (!made) return void toast("The lock wasn't set");
                 // Kept open first, so turning the lock on doesn't lock you out of the page you're on.
                 open();
-                await trackerStore().setLock(made);
-                toast("Tracker and Money lock with Face ID or Touch ID");
+                await trackerStore().setLock(made.lock);
+                // The secret seals the entries; a device that didn't give it with the passkey is asked once more.
+                await letIn(made.lock, made.secret ? { verified: true, secret: made.secret } : await unlock(made.lock));
+                const sealed = trackerStore().get().lock?.encrypts === true;
+                toast(sealed ? "Tracker and Money lock with Face ID or Touch ID, and the entries are encrypted" : "Tracker and Money lock with Face ID or Touch ID");
               }}
             >
               Lock with Face ID or Touch ID
             </Button>
           )
         )}
+        <BackupButtons lock={lock} canRestore={!!lock || !!lockable} />
         <Button type="button" variant="ghost" size="sm" className="text-bad-deep" onClick={() => void erase("Erase the tracker?")}>
           Erase all
         </Button>

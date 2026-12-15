@@ -49,6 +49,12 @@ export interface DayEntry {
   times: Partial<Record<CountKey, string[]>>;
 }
 
+/** A limit stepping down by `step` each week, to no lower than `floor`. */
+export interface Taper {
+  step: number;
+  floor: number;
+}
+
 export interface TrackerData {
   version: 1;
   /** When the six-week review was marked done. */
@@ -58,6 +64,8 @@ export interface TrackerData {
   weights: Record<string, number>;
   /** Weekly limits by the Monday they start from, until a later one changes them; null ends one. */
   limits: Record<string, Partial<Record<LimitKey, number | null>>>;
+  /** Tapers on those limits, kept the same way. */
+  tapers: Record<string, Partial<Record<LimitKey, Taper | null>>>;
   /** Rupees each. */
   prices: Partial<Record<PriceKey, number>>;
 }
@@ -69,7 +77,7 @@ export const BOUNDS = { count: 999, minutes: 1440, trigger: 80, note: 280, weigh
 export const REVIEW_AFTER_DAYS = 42;
 
 export function emptyData(): TrackerData {
-  return { version: 1, reviewedAt: null, days: {}, weights: {}, limits: {}, prices: {} };
+  return { version: 1, reviewedAt: null, days: {}, weights: {}, limits: {}, tapers: {}, prices: {} };
 }
 
 export function emptyDay(date: string): DayEntry {
@@ -157,15 +165,49 @@ export function saveLimit(data: TrackerData, weekStart: string, key: LimitKey, l
   return { ...data, limits: { ...data.limits, [weekStart]: { ...data.limits[weekStart], [key]: value } } };
 }
 
-/** The limits a week runs under: the latest set on or before its Monday. */
+/**
+ * A taper on a limit from `weekStart` on; null ends it from then. Either way the limit is first
+ * pinned where the old taper has brought it, so a change carries on from there.
+ */
+export function saveTaper(data: TrackerData, weekStart: string, key: LimitKey, taper: Taper | null): TrackerData {
+  const value = taper && Number.isFinite(taper.step) && taper.step >= 1 ? { step: whole(taper.step, BOUNDS.count), floor: whole(taper.floor, BOUNDS.count) } : null;
+  const now = limitsFor(data, weekStart)[key];
+  const pinned = now === undefined ? data : saveLimit(data, weekStart, key, now);
+  return { ...pinned, tapers: { ...pinned.tapers, [weekStart]: { ...pinned.tapers[weekStart], [key]: value } } };
+}
+
+/** The latest value set for `key` on or before `weekStart`, with the Monday it was set; null ended it. */
+function latestSet<T>(byWeek: Record<string, Partial<Record<LimitKey, T | null>>>, weekStart: string, key: LimitKey): { value: T; from: string } | null {
+  let found: { value: T; from: string } | null = null;
+  for (const week of Object.keys(byWeek).filter((w) => w <= weekStart).sort()) {
+    const v = byWeek[week][key];
+    if (v === null) found = null;
+    else if (v !== undefined) found = { value: v, from: week };
+  }
+  return found;
+}
+
+/** The taper a week's limit runs under, if any. */
+export function taperFor(data: TrackerData, weekStart: string, key: LimitKey): Taper | null {
+  return latestSet(data.limits, weekStart, key) ? (latestSet(data.tapers, weekStart, key)?.value ?? null) : null;
+}
+
+/**
+ * The limits a week runs under: the latest set on or before its Monday. A taper steps one down
+ * each week after the later of the two was set, so setting the limit again starts it over.
+ */
 export function limitsFor(data: TrackerData, weekStart: string): Partial<Record<LimitKey, number>> {
   const out: Partial<Record<LimitKey, number>> = {};
-  for (const week of Object.keys(data.limits).filter((w) => w <= weekStart).sort()) {
-    for (const { key } of LIMITED) {
-      const v = data.limits[week][key];
-      if (v === null) delete out[key];
-      else if (v !== undefined) out[key] = v;
+  for (const { key } of LIMITED) {
+    const limit = latestSet(data.limits, weekStart, key);
+    if (!limit) continue;
+    const taper = latestSet(data.tapers, weekStart, key);
+    if (!taper) {
+      out[key] = limit.value;
+      continue;
     }
+    const weeks = Math.round(diffDays(limit.from > taper.from ? limit.from : taper.from, weekStart) / 7);
+    out[key] = Math.max(Math.min(taper.value.floor, limit.value), limit.value - taper.value.step * weeks);
   }
   return out;
 }
@@ -194,6 +236,15 @@ export function readData(raw: unknown): TrackerData {
       const v = set[key];
       if (v === null) data.limits[week] = { ...data.limits[week], [key]: null };
       else if (Number.isFinite(v)) data.limits[week] = { ...data.limits[week], [key]: whole(v, BOUNDS.count) };
+    }
+  }
+  for (const [week, set] of Object.entries(isObject(raw.tapers) ? raw.tapers : {})) {
+    if (!isDate(week) || !isObject(set)) continue;
+    for (const { key } of LIMITED) {
+      const v = set[key];
+      if (v === null) data.tapers[week] = { ...data.tapers[week], [key]: null };
+      else if (isObject(v) && Number.isFinite(v.step) && (v.step as number) >= 1 && Number.isFinite(v.floor))
+        data.tapers[week] = { ...data.tapers[week], [key]: { step: whole(v.step, BOUNDS.count), floor: whole(v.floor, BOUNDS.count) } };
     }
   }
   const prices = isObject(raw.prices) ? raw.prices : {};
