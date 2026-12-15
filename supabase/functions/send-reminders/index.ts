@@ -403,8 +403,8 @@ Deno.serve(async (req) => {
       }
       return { dispatched: true };
     } catch (err) {
-      const message = (err as { message?: string })?.message ?? String(err);
-      console.error("send-reminders: starting Deliver failed:", message);
+      const message = err instanceof Error ? err.message : "starting Deliver failed";
+      console.error("send-reminders: starting Deliver failed:", err);
       return { dispatched: false, dispatch_error: message };
     }
   }
@@ -531,7 +531,8 @@ Deno.serve(async (req) => {
       enqueued = Number(data ?? 0);
     }
   } catch (err) {
-    enqueueError = (err as { message?: string }).message ?? String(err);
+    // The message only: the response goes back to the cron, and a stack has no place in it.
+    enqueueError = err instanceof Error ? err.message : "jobq_enqueue failed";
     console.error("send-reminders: shadow jobq_enqueue failed", err);
   }
 

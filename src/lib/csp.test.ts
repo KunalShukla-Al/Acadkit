@@ -8,6 +8,7 @@ describe("the content security policy", () => {
   it("hashes inline scripts and skips ones with a src", () => {
     const html = `<head><script>a()</script><script type="module" src="/x.js"></script></head><body><script>\n b()\n</script></body>`;
     expect(inlineScriptHashes(html)).toEqual([sha("a()"), sha("\n b()\n")]);
+    expect(inlineScriptHashes("<script>c()</script >")).toEqual([sha("c()")]);
   });
 
   it("lets scripts run only from the app or as those exact inline scripts", () => {

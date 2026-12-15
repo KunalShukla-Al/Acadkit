@@ -91,7 +91,7 @@ async function pptxSlides(full) {
 async function plainText(full, ext) {
   const raw = await readFile(full, "utf8");
   if (ext === "html" || ext === "htm") {
-    return [decode(raw.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " "))];
+    return [decode(raw.replace(/<script\b[\s\S]*?<\/script\s*>|<style\b[\s\S]*?<\/style\s*>/gi, " ").replace(/<[^>]+>/g, " "))];
   }
   if (ext === "ipynb") {
     try {
