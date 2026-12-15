@@ -14,8 +14,14 @@ export const GRADE_TABLE: Array<{ grade: Grade; min: number; points: number }> =
   { grade: "F", min: 0, points: 0 },
 ];
 
-/** Each grade's points: "A+" → 9. A grade off the table (Ab, I, W, a withheld *) has none. */
-export const GRADE_POINTS: ReadonlyMap<string, number> = new Map(GRADE_TABLE.map((g) => [g.grade as string, g.points]));
+/**
+ * A grade's points: "A+" → 9. A grade off the table (Ab, I, W, a withheld *) has none. A
+ * function, not a module-level Map: code that runs on import keeps this module, and every
+ * module importing it, in the signed-in start bundle.
+ */
+export function gradePoints(grade: string): number | undefined {
+  return GRADE_TABLE.find((g) => g.grade === grade)?.points;
+}
 
 /** The epsilon is not cosmetic. */
 const BOUNDARY_EPSILON = 1e-9;
@@ -45,9 +51,9 @@ export function countsInSgpa(c: { code?: string | null; credits: number }): bool
 
 /** SGPA the SRM way: Σ points × credits over credit-bearing, graded courses. */
 export function sgpaOf(rows: Array<{ code?: string | null; credits: number; grade: string }>): { sgpa: number | null; credits: number } {
-  const counted = rows.filter((r) => countsInSgpa(r) && GRADE_POINTS.has(r.grade));
+  const counted = rows.filter((r) => countsInSgpa(r) && gradePoints(r.grade) !== undefined);
   const credits = counted.reduce((n, r) => n + r.credits, 0);
-  const points = counted.reduce((n, r) => n + r.credits * (GRADE_POINTS.get(r.grade) ?? 0), 0);
+  const points = counted.reduce((n, r) => n + r.credits * (gradePoints(r.grade) ?? 0), 0);
   return { sgpa: credits > 0 ? points / credits : null, credits };
 }
 

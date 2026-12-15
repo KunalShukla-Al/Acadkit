@@ -1,4 +1,4 @@
-import { countsInSgpa, GRADE_POINTS as POINTS, sgpaOf } from "@acadkit/core/grades";
+import { countsInSgpa, gradePoints, sgpaOf } from "@acadkit/core/grades";
 import type { SemesterArchive, SubjectArchiveRow } from "@acadkit/core/types";
 
 /** Semesters before AcadKit, from the transcript, and what they say about you. */
@@ -143,7 +143,7 @@ export function transcriptArchive(
     name: r.name,
     credits: r.credits,
     grade: r.grade,
-    points: POINTS.get(r.grade) ?? 0,
+    points: gradePoints(r.grade) ?? 0,
     total: null,
     attendancePct: null,
     color_hex: TRANSCRIPT_COLORS[i % TRANSCRIPT_COLORS.length],
@@ -211,7 +211,7 @@ export function areaRecord(archives: SemesterArchive[], code: string): AreaRecor
   const mine = all.filter((c) => subjectArea(c.code)?.id === area.id);
   if (mine.length === 0) return null;
   const score = (g: Graded) => MIDPOINT[g.grade];
-  const pts = (g: Graded) => POINTS.get(g.grade) ?? 0;
+  const pts = (g: Graded) => gradePoints(g.grade) ?? 0;
   const areaScore = weighted(mine, score)!;
   const overallScore = weighted(all, score)!;
   return {

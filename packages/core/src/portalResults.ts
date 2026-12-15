@@ -4,7 +4,7 @@
  * semester's courses, every attempt included, with the university's SGPA under each and
  * the CGPA at the end.
  */
-import { GRADE_POINTS } from "./grades.ts";
+import { gradePoints } from "./grades.ts";
 import { subjectShort } from "./subjectShort.ts";
 import type { SubjectArchiveRow } from "./types.ts";
 
@@ -151,7 +151,8 @@ export function officialSummary(summary: SubjectArchiveRow[], semester: PortalSe
   const official = new Map(semester.courses.map((c) => [c.code, c]));
   return summary.map((row) => {
     const c = official.get(row.code.trim().toUpperCase());
-    if (!c || !GRADE_POINTS.has(c.grade)) return row;
-    return { ...row, grade: c.grade, points: GRADE_POINTS.get(c.grade)!, official: true };
+    const points = c ? gradePoints(c.grade) : undefined;
+    if (!c || points === undefined) return row;
+    return { ...row, grade: c.grade, points, official: true };
   });
 }
