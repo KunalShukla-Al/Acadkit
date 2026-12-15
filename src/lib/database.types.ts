@@ -130,6 +130,42 @@ export type Database = {
         };
         Relationships: [];
       };
+      classroom_posts: {
+        Row: {
+          class_name: string | null;
+          device_id: string;
+          id: string;
+          kind: string;
+          link: string | null;
+          message_id: string;
+          posted_at: string;
+          subject_code: string | null;
+          title: string;
+        };
+        Insert: {
+          class_name?: string | null;
+          device_id: string;
+          id?: string;
+          kind: string;
+          link?: string | null;
+          message_id: string;
+          posted_at: string;
+          subject_code?: string | null;
+          title: string;
+        };
+        Update: {
+          class_name?: string | null;
+          device_id?: string;
+          id?: string;
+          kind?: string;
+          link?: string | null;
+          message_id?: string;
+          posted_at?: string;
+          subject_code?: string | null;
+          title?: string;
+        };
+        Relationships: [];
+      };
       deadlines: {
         Row: {
           created_at: string;

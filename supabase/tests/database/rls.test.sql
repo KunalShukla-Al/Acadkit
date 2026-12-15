@@ -11,7 +11,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(137);
+select plan(140);
 
 -- ---------------------------------------------------------------------------
 -- Seed, as the table owner (RLS does not apply)
@@ -98,6 +98,8 @@ insert into money_subscriptions (device_id, ref, party, currency, max_amount, fr
   select d, 'si:Abc123Def4', 'An App', 'INR', 1500000, 'yearly' from unnest(array['1111', '2222']) d;
 insert into money_settings (device_id, budget_paise)
   select d, 3000000 from unnest(array['1111', '2222']) d;
+insert into classroom_posts (device_id, message_id, kind, title, posted_at)
+  select d, '<1@classroom.google.com>', 'material', 'Unit 1 notes', now() from unnest(array['1111', '2222']) d;
 
 insert into storage.buckets (id, name, public) values ('study-files', 'study-files', false)
   on conflict (id) do nothing;
@@ -159,7 +161,8 @@ from unnest(array[
   'push_subscriptions', 'forecast_log', 'study_chunks', 'study_file_deletions',
   'study_uploads', 'suggestions', 'syllabus_progress', 'plan_ticks', 'card_reviews',
   'feed_tokens', 'siri_marks', 'autopilot_actions', 'device_owners', 'lectures', 'lecture_moments', 'reading_now',
-  'desk_progress', 'money_entries', 'money_rules', 'money_upcoming', 'money_subscriptions', 'money_settings'
+  'desk_progress', 'money_entries', 'money_rules', 'money_upcoming', 'money_subscriptions', 'money_settings',
+  'classroom_posts'
 ]) t;
 
 -- ...and none of B's, in any table. (sent_notifications is closed to every client: second_factor.test.sql.)
@@ -174,7 +177,7 @@ from unnest(array[
   'study_chunks', 'study_file_deletions', 'study_uploads', 'suggestions',
   'syllabus_progress', 'plan_ticks', 'card_reviews', 'feed_tokens', 'siri_marks', 'autopilot_actions',
   'device_owners', 'active_days', 'lectures', 'lecture_moments', 'reading_now', 'desk_progress',
-  'money_entries', 'money_rules', 'money_upcoming', 'money_subscriptions', 'money_settings'
+  'money_entries', 'money_rules', 'money_upcoming', 'money_subscriptions', 'money_settings', 'classroom_posts'
 ]) t;
 
 -- Activity is write-only from the app: not even your own days come back.
@@ -304,6 +307,12 @@ select throws_ok(
 select throws_ok(
   $$insert into error_log (device_id, message) values ('1111', repeat('x', 2001))$$,
   '23514', null, 'A crash report past the size caps is refused'
+);
+
+-- Classroom's materials: the Mac writes them, A can only read and hide their own.
+select throws_ok(
+  $$insert into classroom_posts (device_id, message_id, kind, title, posted_at) values ('1111', '<2@x>', 'material', 'Planted', now())$$,
+  '42501', null, 'A cannot write a Classroom post, even their own'
 );
 
 -- Feed tokens: the database makes them, and A can only make and revoke their own.

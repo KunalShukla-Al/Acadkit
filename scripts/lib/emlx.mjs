@@ -92,7 +92,14 @@ export function htmlText(html) {
     });
 }
 
-/** The parts of an .emlx Money reads. `at` is null when the Date header is missing or unreadable. */
+/** Every link in the email: the HTML part's hrefs and the URLs written out in the plain part. */
+function linksOf(plain, html) {
+  const hrefs = html ? [...html.matchAll(/href\s*=\s*["']([^"']+)["']/gi)].map((m) => m[1].replace(/&amp;/g, "&")) : [];
+  const written = plain ? [...plain.matchAll(/https?:\/\/[^\s<>"')\]]+/g)].map((m) => m[0]) : [];
+  return [...new Set([...hrefs, ...written])];
+}
+
+/** The parts of an .emlx Money and Classroom read. `at` is null when the Date header is missing or unreadable. */
 export function readEmlx(file) {
   const newline = file.indexOf(0x0a);
   const length = Number(file.subarray(0, newline).toString("latin1").trim());
@@ -108,5 +115,6 @@ export function readEmlx(file) {
     at: Number.isNaN(at) ? null : new Date(at).toISOString(),
     messageId: headers["message-id"] ?? null,
     body: body.replace(/\s+/g, " ").trim(),
+    links: linksOf(plain?.text, html?.text),
   };
 }

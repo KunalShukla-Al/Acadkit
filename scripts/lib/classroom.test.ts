@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classroomSuggestion, codeOf, dueOf, readClassroom, testOf, CLASSROOM_SOURCE } from "./classroom.mjs";
+import { classroomMaterial, classroomSuggestion, codeOf, dueOf, postLink, readClassroom, testOf, CLASSROOM_SOURCE } from "./classroom.mjs";
 import { deadlineKey } from "./suggestions.mjs";
 
 const SENT = "2027-01-12T04:00:00.000Z"; // 9:30 AM in India
@@ -101,5 +101,46 @@ describe("testOf", () => {
     expect(testOf("CT-1 marks will be out on 20 Jan", SENT)).toBeNull();
     expect(testOf("Quiz 3 at 10.10 am", SENT)).toBeNull();
     expect(testOf("Submit by 25 Jan", SENT)).toBeNull();
+  });
+});
+
+describe("postLink", () => {
+  it("finds the post's page, as it is or inside a redirect, without its tracking", () => {
+    expect(postLink(["https://classroom.google.com/c/AAA/m/BBB/details?hl=en&utm_source=email"])).toBe("https://classroom.google.com/c/AAA/m/BBB/details");
+    expect(postLink([`https://notifications.google.com/g/p/x?url=${encodeURIComponent("https://classroom.google.com/c/AAA/m/BBB/details")}`])).toBe(
+      "https://classroom.google.com/c/AAA/m/BBB/details"
+    );
+  });
+
+  it("takes a post's page over the class's, and nothing outside Classroom", () => {
+    expect(postLink(["https://classroom.google.com/c/AAA", "https://classroom.google.com/c/AAA/m/BBB/details"])).toBe("https://classroom.google.com/c/AAA/m/BBB/details");
+    expect(postLink(["https://classroom.google.com/c/AAA"])).toBe("https://classroom.google.com/c/AAA");
+    expect(postLink(["https://evil.test/classroom.google.com/c/AAA", "https://classroom.google.com/u/0/h"])).toBeNull();
+    expect(postLink(undefined)).toBeNull();
+  });
+});
+
+describe("classroomMaterial", () => {
+  it("keeps a material as a row for its subject's page, with the link into Classroom", () => {
+    const post = readClassroom(
+      { ...email('New material: "Unit 2 notes"', "Notification settings DAA 21CSC204J: Sem-4 / A NEW MATERIAL Unit 2 notes Open"), links: ["https://classroom.google.com/c/AAA/m/BBB/details"] },
+      subjects,
+      NOW
+    );
+    expect(classroomMaterial(post, "0000")).toEqual({
+      device_id: "0000",
+      message_id: "<1@classroom.google.com>",
+      kind: "material",
+      subject_code: "21CSC204J",
+      class_name: "DAA 21CSC204J: Sem-4 / A",
+      title: "Unit 2 notes",
+      link: "https://classroom.google.com/c/AAA/m/BBB/details",
+      posted_at: SENT,
+    });
+  });
+
+  it("keeps nothing for an assignment or an announcement", () => {
+    const work = readClassroom(email('New assignment: "Lab 3"', "Notification settings DAA NEW ASSIGNMENT Due Jan 15 Lab 3"), subjects, NOW);
+    expect(classroomMaterial(work, "0000")).toBeNull();
   });
 });

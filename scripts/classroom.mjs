@@ -10,7 +10,7 @@
  */
 import { appendFile, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { classroomSuggestion, readClassroom } from "./lib/classroom.mjs";
+import { classroomMaterial, classroomSuggestion, readClassroom } from "./lib/classroom.mjs";
 import { readEmlx } from "./lib/emlx.mjs";
 import { reportJobs } from "./lib/jobs.mjs";
 import { macClient } from "./lib/mac-client.mjs";
@@ -54,14 +54,24 @@ async function run() {
     posts.push(post);
   }
   const rows = posts.map((p) => classroomSuggestion(p, pin ?? "dry")).filter(Boolean);
+  const materials = posts.map((p) => classroomMaterial(p, pin ?? "dry")).filter(Boolean);
 
   let added = 0;
-  if (dry) console.log(JSON.stringify({ posts: posts.map(({ kind, title, code, due }) => ({ kind, title, code, due })), suggestions: rows }));
-  else if (rows.length) {
-    // Insert-or-ignore: a suggestion I already added or dismissed stays as I left it.
-    const { data, error } = await supabase.from("suggestions").upsert(rows, { onConflict: "device_id,key", ignoreDuplicates: true }).select("id");
-    if (error) throw new Error(`couldn't send the suggestions: ${error.message}`);
-    added = data.length;
+  let shelved = 0;
+  if (dry) console.log(JSON.stringify({ posts: posts.map(({ kind, title, code, due }) => ({ kind, title, code, due })), suggestions: rows, materials }));
+  else {
+    if (rows.length) {
+      // Insert-or-ignore: a suggestion I already added or dismissed stays as I left it.
+      const { data, error } = await supabase.from("suggestions").upsert(rows, { onConflict: "device_id,key", ignoreDuplicates: true }).select("id");
+      if (error) throw new Error(`couldn't send the suggestions: ${error.message}`);
+      added = data.length;
+    }
+    if (materials.length) {
+      // Insert-or-ignore too: a material I hid stays hidden only until the email is read again, which it isn't.
+      const { data, error } = await supabase.from("classroom_posts").upsert(materials, { onConflict: "device_id,message_id", ignoreDuplicates: true }).select("id");
+      if (error) throw new Error(`couldn't send the materials: ${error.message}`);
+      shelved = data.length;
+    }
   }
 
   if (posts.length) await appendFile(file("posts.jsonl"), posts.map((p) => JSON.stringify(p) + "\n").join(""));
@@ -70,7 +80,11 @@ async function run() {
   await rename(file("cursor.json.new"), file("cursor.json"));
   await writeFile(file("mail-pending"), next.mailPending.map((p) => p.id).join(","));
 
-  const said = [posts.length ? `${plural(posts.length, "post")} kept` : "", added ? `${plural(added, "deadline")} suggested` : ""].filter(Boolean);
+  const said = [
+    posts.length ? `${plural(posts.length, "post")} kept` : "",
+    added ? `${plural(added, "deadline")} suggested` : "",
+    shelved ? `${plural(shelved, "material")} for Study` : "",
+  ].filter(Boolean);
   return { ok: true, note: said.join("; ") };
 }
 

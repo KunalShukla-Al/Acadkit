@@ -97,9 +97,37 @@ describe.skipIf(process.platform !== "darwin")("classroom.sh", () => {
     expect(run().plan.posts).toEqual([]);
   });
 
+  it("keeps a material for its subject's page in Study, with the link into Classroom", () => {
+    sql(`insert into messages values (507, 1);`);
+    writeFileSync(
+      path.join(inbox, "507.emlx"),
+      emlx({
+        subject: 'New material: "Unit 2 notes"',
+        id: "<a4@classroom.google.com>",
+        from: FROM,
+        date: "Tue, 12 Jan 2027 10:00:00 +0530",
+        plain: "Notification settings DAA 21CSC204J: Sem-4 / A\n\nNEW MATERIAL\n\nUnit 2 notes\n\nOpen https://classroom.google.com/c/AAA/m/BBB/details?hl=en",
+      })
+    );
+    const r = run();
+    expect(r.plan.suggestions).toEqual([]);
+    expect(r.plan.materials).toEqual([
+      {
+        device_id: "dry",
+        message_id: "<a4@classroom.google.com>",
+        kind: "material",
+        subject_code: "21CSC204J",
+        class_name: "DAA 21CSC204J: Sem-4 / A",
+        title: "Unit 2 notes",
+        link: "https://classroom.google.com/c/AAA/m/BBB/details",
+        posted_at: "2027-01-12T04:30:00.000Z",
+      },
+    ]);
+  });
+
   it("leaves no copy of an email in the state folder but the posts it kept", () => {
     expect(existsSync(path.join(state, "mail-in"))).toBe(false);
     expect(existsSync(path.join(state, "mail-ids"))).toBe(false);
-    expect(posts()).toHaveLength(3);
+    expect(posts()).toHaveLength(4);
   });
 });

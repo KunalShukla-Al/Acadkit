@@ -47,6 +47,8 @@ existing data or installs, a minor version for new features, a patch version for
   iPhone's Passwords, or type the key), and every new sign-in and password reset then asks for its
   six-digit code. The database refuses the account's data to a session without it.
   `npm run mfa:reset` removes a lost authenticator from the Mac.
+- Classroom: an announcement that dates a test ("CT-1 on 25 Jan at 10 AM") becomes a suggested
+  exam, and a new material shows on its subject's page in Study as a link into Classroom.
 - The portal check: at 13:00 and 18:00 my Mac signs in to the student portal in its own Chrome
   profile (AcadKit Browser) and checks its attendance against my marking. Attendance and a push
   name the subject and the class the portal counts differently, and say when the portal wants a

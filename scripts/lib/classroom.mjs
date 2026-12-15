@@ -169,10 +169,28 @@ export function codeOf(className, body, subjects) {
 }
 
 /**
+ * The post's own page in Classroom, from the email's links: a classroom.google.com link to a
+ * class (/c/…), found as it is or inside a redirect, with its tracking query dropped.
+ */
+export function postLink(links = []) {
+  const found = [];
+  for (const raw of links) {
+    let text = raw;
+    try {
+      text = decodeURIComponent(raw);
+    } catch {
+      // a malformed escape: read the link as written
+    }
+    for (const m of text.matchAll(/https:\/\/classroom\.google\.com\/[^\s"'<>&?#]*/g)) found.push(m[0]);
+  }
+  return found.find((u) => /\/c\/[^/]+\/./.test(u)) ?? found.find((u) => /\/c\//.test(u)) ?? null;
+}
+
+/**
  * One Classroom email: its kind (assignment, question, material, announcement, or other for a
  * subject line Classroom hasn't been seen to send), title, class, course code and due date.
  */
-export function readClassroom({ subject, at, body, messageId }, subjects, now) {
+export function readClassroom({ subject, at, body, messageId, links }, subjects, now) {
   const named = KIND.exec(subject);
   const kind = named ? named[1].toLowerCase() : "other";
   const title = named ? named[2].trim() : subject;
@@ -191,7 +209,23 @@ export function readClassroom({ subject, at, body, messageId }, subjects, now) {
     due: due?.due ?? null,
     said: due?.said ?? null,
     test,
+    link: postLink(links),
     text: body.slice(0, 4000),
+  };
+}
+
+/** A material's row for its subject's page in Study (migration 079), else null. */
+export function classroomMaterial(post, pin) {
+  if (post.kind !== "material" || !post.messageId) return null;
+  return {
+    device_id: pin,
+    message_id: post.messageId.slice(0, 300),
+    kind: "material",
+    subject_code: post.code,
+    class_name: post.className,
+    title: post.title.slice(0, 200),
+    link: post.link && post.link.length <= 300 ? post.link : null,
+    posted_at: post.at,
   };
 }
 

@@ -7,6 +7,7 @@ import { FileRow } from "@/components/study/file-row";
 import { StudyRefs } from "@/components/study/study-refs";
 import { AreaHistoryNote } from "@/components/study/area-history";
 import { UnitList } from "@/components/study/unit-list";
+import { ClassroomMaterials } from "@/components/classroom-materials";
 import { SubjectDesk } from "@/components/desk/subject-desk";
 import { fetchTicks, fetchUnits } from "@/api/units";
 import { SubjectSearch } from "@/components/study/subject-search";
@@ -192,6 +193,8 @@ function SubjectInner() {
       {(files.length > 0 || (syllabus && unitsWithoutNotes(syllabus).length > 0)) && (
         <FilesSection files={files} course={syllabus} name={subject?.short_name?.trim() || subject?.name || syllabus?.title || code} />
       )}
+
+      <ClassroomMaterials code={code} />
 
       {pastTopics && pastTopics.topics.length > 0 && <PastTopics topics={pastTopics} showUnit={!!syllabus} code={code} />}
     </div>

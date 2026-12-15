@@ -13,7 +13,15 @@ describe("readEmlx", () => {
       at: "2026-12-13T08:35:00.000Z",
       messageId: "<1@icicibank.com>",
       body: `${UPI} Regards, ICICI Bank`,
+      links: [],
     });
+  });
+
+  it("collects the links: the HTML's hrefs and the URLs the plain part writes out", () => {
+    const mail = readEmlx(
+      emlx({ subject: "x", plain: "Open https://classroom.google.com/c/AAA/m/BBB/details", html: '<a href="https://x.test/r?a=1&amp;b=2">Open</a>' })
+    );
+    expect(mail.links).toEqual(["https://x.test/r?a=1&b=2", "https://classroom.google.com/c/AAA/m/BBB/details"]);
   });
 
   it("falls back on the HTML, as the text a reader sees", () => {
