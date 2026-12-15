@@ -206,7 +206,7 @@ export default function Marks() {
 }
 
 /** The portal check's marks card, loaded only while the check runs, so Marks stays light without it. */
-const PortalMarksCard = lazy(() => import("@/components/portal-check-card").then((m) => ({ default: m.PortalMarksCard })));
+const PortalMarksCard = lazy(() => import("@/components/portal-marks-card"));
 
 function MarksInner() {
   const { data: subjects, isLoading: sLoading } = useSubjects();
