@@ -303,6 +303,9 @@ existing data or installs, a minor version for new features, a patch version for
   called by name.
 - The `feeds` function, unused since the iPhone feeds were removed, is gone from Supabase along
   with its token.
+- react-router 7.18.7 (was 7.18.4): fixes a high advisory on route matching that could hang the
+  page, and one on prototype pollution through turbo-stream, which AcadKit's client-only router
+  never decodes. cross-spawn 7.1.2 and terser 5.51.4 fix build-tool advisories.
 - fast-uri 3.1.9 (was 3.1.2), which the service-worker build pulls in through ajv: fixes seven
   advisories about host confusion, request forgery and port injection. Build tooling only; nothing
   in the app people load used it.
