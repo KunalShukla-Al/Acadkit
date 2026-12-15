@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SemesterArchive } from "@acadkit/core/types";
-import { areaRecord, historyOffsets, isWeakArea, parseTranscript, sgpaOf, subjectArea, transcriptArchive } from "./pastRecord";
+import { sgpaOf } from "@acadkit/core/grades";
+import { areaRecord, historyOffsets, isWeakArea, parseTranscript, subjectArea, transcriptArchive } from "./pastRecord";
 
 // The two semesters as copied from the portal (Calculus marked with *, as the user asked).
 const SEM1 = `1 DEC/2025 21BTB102T INTRODUCTION TO COMPUTATIONAL BIOLOGY 2 A+

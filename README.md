@@ -43,9 +43,12 @@ calendar in one tap; held, or from More in the top bar, it opens past semesters 
   ([the instant link](docs/instant-link.md)). Setup: `npm run mac:install`.
 - **The night shift** shrinks big PDFs and re-indexes at 02:00 on the charger, and the morning
   notification says what it did. Setup: [docs/night-shift.md](docs/night-shift.md).
-- **The portal check** reads the student portal's attendance at 13:00 and 18:00 and its marks
-  once a day. It says which class a teacher marked differently from me, and which marks went up
-  ([docs/portal-check.md](docs/portal-check.md)).
+- **The portal check** reads the student portal's attendance and calendar at 13:00 and 18:00,
+  its marks and exam timetable once a day, and my results in January, June and July. It says
+  which class a teacher marked differently from me, follows the college's day orders, and turns
+  each end-sem into a deadline ([docs/portal-check.md](docs/portal-check.md)).
+- **Classroom** reads Google Classroom's emails within 2 minutes, before I delete them, and
+  suggests each assignment's deadline ([docs/classroom.md](docs/classroom.md)).
 - **Continue**: the page I was reading on the phone is offered on the Mac, at that page; the
   other way, Finder → Quick Actions → Send to AcadKit phone.
 

@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { GradeBadge } from "@/components/viz/grade-badge";
 import { usePin } from "@/hooks/useData";
-import { ATTENDANCE_BANDS, parseTranscript, sgpaOf, transcriptArchive } from "@/lib/pastRecord";
-import type { Grade } from "@acadkit/core/grades";
+import { ATTENDANCE_BANDS, parseTranscript, transcriptArchive } from "@/lib/pastRecord";
+import { sgpaOf, type Grade } from "@acadkit/core/grades";
 import { insertArchive } from "@/api/history";
 
 /** A semester from before AcadKit, from the transcript: paste the portal's grade table (or type "code name credits grade" per line), check what was read, save. */

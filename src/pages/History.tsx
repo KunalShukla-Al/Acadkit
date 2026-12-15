@@ -1,5 +1,5 @@
 import { cgpaLadder, completedRecord } from "@acadkit/core/cgpa";
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { Archive, ChevronDown, GraduationCap, Loader2, Plus, Target, Trash2 } from "lucide-react";
@@ -38,6 +38,8 @@ import { cn } from "@/lib/utils";
 import type { SemesterArchive, SubjectArchiveRow } from "@acadkit/core/types";
 import { fetchForecasts, insertArchive } from "@/api/history";
 import { fetchSnapshotHistory } from "@/api/portal";
+
+const PortalResultsCard = lazy(() => import("@/components/portal-results-card"));
 
 function SemesterCard({
   archive,
@@ -244,6 +246,12 @@ export default function History() {
           {COPY.titleHistory()}
         </h1>
       </div>
+
+      {(settings?.portal_check ?? "off") !== "off" && (
+        <Suspense fallback={null}>
+          <PortalResultsCard />
+        </Suspense>
+      )}
 
       {/* CGPA hero */}
       <section className="card flex items-center justify-around gap-3 p-6">

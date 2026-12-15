@@ -1,13 +1,15 @@
 /**
  * The portal check's rules on the Mac (scripts/portal-check.mjs): which requests
- * the browser may make, reading the attendance and marks tables, what a reading
- * must pass before it's trusted, when a check is due, and the report AcadKit reads.
+ * the browser may make, reading the attendance, marks, calendar, exam and grade tables, what
+ * a reading must pass before it's trusted, when a check is due, and the report AcadKit reads.
  */
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { labelMatchKey } from "@acadkit/core/componentLabel";
 import { announceMarks, scoreText } from "@acadkit/core/portalMarks";
+import { announceExams, readSession } from "@acadkit/core/portalExams";
+import { latestAttempts, RESULT_MONTHS } from "@acadkit/core/portalResults";
 
 export const STATE_DIR = path.join(homedir(), "Library", "Application Support", "AcadKit");
 export const PROFILE = path.join(homedir(), "Library", "Application Support", "AcadKitBrowser");
@@ -25,7 +27,7 @@ export const PAUSE_MS = 24 * 3_600_000;
 
 // ---------- what the browser may load ----------
 
-/** The portal pages the check needs: sign-in, the dashboard, the two reports and a subject's marks. */
+/** The portal pages the check needs: sign-in, the dashboard, the reports it reads and a subject's marks. */
 const PORTAL_PAGES = new Set([
   "/srmiststudentportal/students/loginManager/youLogin.jsp",
   "/srmiststudentportal/slogin",
@@ -34,6 +36,11 @@ const PORTAL_PAGES = new Set([
   "/srmiststudentportal/students/report/studentAttendanceDetails.jsp",
   "/srmiststudentportal/students/report/studentInternalMarkDetails.jsp",
   "/srmiststudentportal/students/report/studentInternalMarkDetailsInner.jsp",
+  "/srmiststudentportal/students/report/AcademicCalenderDetails.jsp",
+  "/srmiststudentportal/students/report/AcademicCalenderDetailsInner.jsp",
+  "/srmiststudentportal/students/transaction/StudentExamTimeTable.jsp",
+  "/srmiststudentportal/students/report/studentMarksCredits.jsp",
+  "/srmiststudentportal/students/transaction/onlineResult.jsp",
 ]);
 const SIGN_IN_HOSTS = new Set(["accounts.google.com", "accounts.youtube.com"]);
 const ASSETS = new Set(["stylesheet", "script", "image", "font", "media"]);
@@ -218,6 +225,150 @@ export function marksSeen(subjects) {
   return Object.fromEntries(subjects.flatMap((s) => s.components.map((c) => [`${s.code}|${labelMatchKey(c.label)}`, scoreText(c)])));
 }
 
+// ---------- reading the calendar ----------
+
+/** "21-07-2026" → "2026-07-21", or null. Today's row carries a badge: "15-12-2026Today". */
+export function dmyDate(text) {
+  const m = String(text ?? "").trim().match(/^(\d{1,2})-(\d{1,2})-(\d{4})(?!\d)/);
+  return m ? `${m[3]}-${pad(Number(m[2]))}-${pad(Number(m[1]))}` : null;
+}
+
+/**
+ * The Academic Calendar's table: each date, whether it's a working day, its day order and
+ * its remark. Throws when a column it needs is gone.
+ */
+export function readCalendarTable(table) {
+  const col = (re) => table.headers.findIndex((h) => re.test(String(h).trim()));
+  const date = col(/^date$/i);
+  const status = col(/^status$/i);
+  const order = col(/^day\s*order$/i);
+  const remarks = col(/^remarks?$/i);
+  if (date < 0 || status < 0 || order < 0) throw new Error(`the calendar's columns changed: ${table.headers.join(" | ")}`);
+  const blank = (text) => /^[\s\-–]*$/.test(String(text ?? ""));
+  return table.rows
+    .filter((cells) => dmyDate(cells[date]))
+    .map((cells) => {
+      const dayOrder = String(cells[order] ?? "").match(/^day\s*(\d+)$/i);
+      return {
+        date: dmyDate(cells[date]),
+        working: /working/i.test(String(cells[status] ?? "")),
+        dayOrder: dayOrder ? Number(dayOrder[1]) : null,
+        remark: remarks < 0 || blank(cells[remarks]) ? null : String(cells[remarks]).replace(/\s+/g, " ").trim(),
+      };
+    });
+}
+
+// ---------- reading the exam timetable ----------
+
+/**
+ * The Exam Time Table: each exam's code, date, session, times, hall and seat. A course
+ * without an end-sem lists its date as "- -" and is left out. Throws when a column it needs
+ * is gone.
+ */
+export function readExamTable(table) {
+  const col = (re) => table.headers.findIndex((h) => re.test(String(h).trim()));
+  const code = col(/subject\s*code/i);
+  const when = col(/date\s*&\s*session/i);
+  const hall = col(/^hall/i);
+  const seat = col(/^seat/i);
+  if (code < 0 || when < 0) throw new Error(`the exam timetable's columns changed: ${table.headers.join(" | ")}`);
+  const text = (cell) => {
+    const t = String(cell ?? "").replace(/\s+/g, " ").trim();
+    return /^[-–]?$/.test(t) ? null : t;
+  };
+  return table.rows
+    // A month's heading row ("November -2026") has one cell and no course code.
+    .filter((cells) => /\d/.test(String(cells[code] ?? "")) && /\w/.test(String(cells[when] ?? "")))
+    .map((cells) => ({
+      code: String(cells[code]).trim().toUpperCase(),
+      ...(readSession(String(cells[when] ?? "")) ?? { date: null, session: null, start: null, end: null }),
+      hall: hall < 0 ? null : text(cells[hall]),
+      seat: seat < 0 ? null : text(cells[seat]),
+      said: String(cells[when] ?? "").trim(),
+    }));
+}
+
+/** What's wrong with an exam timetable read; any problem holds it back whole. */
+export function problemsWithExams(exams) {
+  const problems = [];
+  const seen = new Set();
+  for (const e of exams) {
+    if (seen.has(e.code)) problems.push(`${e.code} appears twice`);
+    seen.add(e.code);
+    if (!e.date) problems.push(`${e.code}'s date reads "${e.said}"`);
+  }
+  return problems;
+}
+
+// ---------- reading the results ----------
+
+/**
+ * Grade / Mark & Credit's tables: each semester's courses (every attempt, oldest first), the
+ * "SGPA" row under each and the "CGPA" row at the end, then the credits. Throws when the
+ * grades table is gone.
+ */
+export function readGradesTables(tables) {
+  const grades = tables.find((t) => {
+    const h = t.headers.join("|");
+    return /semester/i.test(h) && /code/i.test(h) && /grade/i.test(h) && t.rows.some((r) => r.length >= 6);
+  });
+  if (!grades) throw new Error("couldn't find the grades table");
+  const col = (re) => grades.headers.findIndex((h) => re.test(String(h).trim()));
+  const at = { semester: col(/^semester$/i), held: col(/month/i), code: col(/^code$/i), name: col(/description/i), credits: col(/^credit/i), grade: col(/^grade$/i) };
+  if (Object.values(at).some((i) => i < 0)) throw new Error(`the grades table's columns changed: ${grades.headers.join(" | ")}`);
+
+  const semesters = [];
+  let cgpa = null;
+  for (const cells of grades.rows) {
+    const label = String(cells[0] ?? "").trim();
+    if (/^sgpa$/i.test(label) && semesters.length) semesters[semesters.length - 1].sgpa = number(cells[1]);
+    else if (/^cgpa$/i.test(label)) cgpa = number(cells[1]);
+    else if (cells.length >= 6 && /^\d{1,2}$/.test(String(cells[at.semester]).trim())) {
+      const semester = Number(cells[at.semester]);
+      let s = semesters.find((x) => x.semester === semester);
+      if (!s) semesters.push((s = { semester, sgpa: null, courses: [] }));
+      s.courses.push({
+        code: String(cells[at.code]).trim().toUpperCase(),
+        name: String(cells[at.name] ?? "").replace(/\s+/g, " ").trim(),
+        held: String(cells[at.held] ?? "").trim(),
+        credits: number(cells[at.credits]),
+        grade: String(cells[at.grade] ?? "").trim(),
+      });
+    }
+  }
+  for (const s of semesters) s.courses = latestAttempts(s.courses);
+
+  // A table of label and value rows: "Credits Earned", "43".
+  const pairs = new Map(tables.flatMap((t) => t.rows.filter((r) => r.length === 2).map((r) => [String(r[0]).trim().toLowerCase(), number(r[1])])));
+  const credits = pairs.has("credits earned")
+    ? { registered: pairs.get("credits registered") ?? null, earned: pairs.get("credits earned") ?? null, required: pairs.get("credits required") ?? null }
+    : null;
+  return { semesters, cgpa, credits };
+}
+
+/**
+ * Examination Results, the provisional page: its "Exam Month & Year", blank until results
+ * are out, and any course with a grade. It also lists my name and register number, which
+ * are never kept.
+ */
+export function readProvisional(tables) {
+  const pairs = new Map(tables.flatMap((t) => t.rows.filter((r) => r.length === 2).map((r) => [String(r[0]).trim().toLowerCase(), String(r[1] ?? "").trim()])));
+  const held = pairs.get("exam month & year") || null;
+  const graded = tables.find((t) => t.headers.some((h) => /code/i.test(h)) && t.headers.some((h) => /^grade$/i.test(String(h).trim())));
+  const courses = [];
+  if (graded) {
+    const code = graded.headers.findIndex((h) => /code/i.test(h));
+    const grade = graded.headers.findIndex((h) => /^grade$/i.test(String(h).trim()));
+    for (const cells of graded.rows) {
+      if (/\d/.test(String(cells[code] ?? "")) && cells[grade]) courses.push({ code: String(cells[code]).trim().toUpperCase(), grade: String(cells[grade]).trim() });
+    }
+  }
+  return { held, courses, out: Boolean(held) || courses.length > 0 };
+}
+
+/** Whether this month is one results come out in: January, June or July. */
+export const resultsMonth = (now) => RESULT_MONTHS.includes(now.getMonth() + 1);
+
 // ---------- when a check is due ----------
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -308,7 +459,7 @@ export function latest(readings) {
  * subject's check, the last marks read, and the pushes send-reminders makes
  * from them. A push's ref stays the same while its cause does, so each is sent once.
  */
-export function buildReport({ at, mode, outcome, note = null, subjects = [], unmatched = [], marks = null }) {
+export function buildReport({ at, mode, outcome, note = null, subjects = [], unmatched = [], marks = null, calendar = null, exams = null, results = null }) {
   const day = at.slice(0, 10);
   const alerts = [];
   if (outcome === "signed_out") {
@@ -335,7 +486,71 @@ export function buildReport({ at, mode, outcome, note = null, subjects = [], unm
     alerts.push({ ref: `portal|${s.code}|${s.check.appeared?.by ?? ""}|${s.check.extra}`, title: s.said.title, body: s.said.body });
   }
   alerts.push(...marksAlerts(marks));
-  return { v: 1, at, mode, outcome, note, subjects, unmatched, marks, alerts };
+  alerts.push(...calendarAlerts(calendar));
+  alerts.push(...examsAlerts(exams));
+  alerts.push(...resultsAlerts(results));
+  return { v: 1, at, mode, outcome, note, subjects, unmatched, marks, calendar, exams, results, alerts };
+}
+
+/** The results' pushes: provisional results once per exam session, and each semester whose official grades are new to AcadKit. */
+function resultsAlerts(results) {
+  if (results?.outcome === "held") {
+    return [{ ref: `portal-results-held|${results.at.slice(0, 10)}`, title: "The portal's grades didn't read right", body: `AcadKit kept them out. ${results.note ?? ""}`.trim(), url: "/history" }];
+  }
+  if (results?.outcome !== "ok") return [];
+  const alerts = [];
+  if (results.provisional?.out) {
+    const held = results.provisional.held ?? "this session";
+    alerts.push({
+      ref: `portal-provisional|${held}`,
+      title: "Provisional results are out",
+      body: `For ${held}. Open Examination Results on the portal; AcadKit reads the official grades when Grade / Mark & Credit has them.`,
+      url: "/history",
+    });
+  }
+  for (const r of results.semesters) {
+    if (!r.said) continue;
+    const grades = (r.state === "out" ? r.grades : r.changes).map((g) => `${g.code}=${g.grade ?? g.now}`).join(",");
+    alerts.push({ ref: `portal-results|${r.semester}|${r.sgpa ?? ""}|${grades}`, ...r.said, url: "/history" });
+  }
+  return alerts;
+}
+
+/** The exams' pushes: a new timetable in one, then each move, each end-sem of mine on another day, and each hall and seat. */
+function examsAlerts(exams) {
+  if (exams?.outcome === "held") {
+    return [{ ref: `portal-exams-held|${exams.at.slice(0, 10)}`, title: "The portal's exam timetable didn't read right", body: `AcadKit kept it out. ${exams.note ?? ""}`.trim(), url: "/deadlines" }];
+  }
+  if (exams?.outcome !== "ok") return [];
+  const alerts = [];
+  const fresh = exams.exams.filter((c) => c.state === "new");
+  if (fresh.length) {
+    const said = announceExams(fresh, fresh.every((c) => c.added));
+    alerts.push({ ref: `portal-exams|${fresh.map((c) => `${c.code}=${c.portal.date}${c.portal.session ?? ""}`).join(",")}`, ...said, url: "/deadlines" });
+  }
+  for (const c of exams.exams) {
+    if (!c.said || c.state === "new") continue;
+    const ref =
+      c.state === "moved"
+        ? `portal-exam-moved|${c.code}|${c.portal.date}|${c.portal.start ?? c.portal.session ?? ""}`
+        : c.state === "differs"
+          ? `portal-exam-differs|${c.code}|${c.portal.date}|${c.mine?.due_date.slice(0, 10) ?? ""}`
+          : `portal-exam-seat|${c.code}|${c.portal.hall ?? ""}|${c.portal.seat ?? ""}`;
+    alerts.push({ ref, ...c.said, url: "/deadlines" });
+  }
+  return alerts;
+}
+
+/** The calendar's push: a new semester's calendar, or the days it changed; and a read that didn't hold together. */
+function calendarAlerts(calendar) {
+  if (calendar?.outcome === "held") {
+    return [{ ref: `portal-calendar-held|${calendar.at.slice(0, 10)}`, title: "The portal's calendar didn't read right", body: `AcadKit kept it out. ${calendar.note ?? ""}`.trim(), url: "/calendar" }];
+  }
+  if (calendar?.outcome !== "ok" || !calendar.said) return [];
+  const cause = calendar.first
+    ? `first|${calendar.start}|${calendar.end}`
+    : calendar.changes.slice(0, 12).map((c) => `${c.date}=${c.now}`).join(",");
+  return [{ ref: `portal-calendar|${cause}`, ...calendar.said, url: "/calendar" }];
 }
 
 /** The marks' pushes: what went up since the last read, one per subject, and each mark that differs from mine. */

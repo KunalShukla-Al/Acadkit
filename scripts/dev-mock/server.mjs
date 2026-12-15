@@ -221,6 +221,8 @@ const SEED = {
       theme_mode: null,
       // Migration 075: the Mac's portal check, off until Settings turns it on.
       portal_check: "off",
+      // Migration 076: the college's calendar, once the Mac reads it.
+      calendar: null,
     },
   ],
   subjects: SUBJECTS,

@@ -20,8 +20,23 @@ function isWeekend(iso: string): boolean {
   return day === 0 || day === 6;
 }
 
-/** Day Order 1–5 across every weekday in the window that isn't an official holiday. */
-function rotation(start: string, end: string): Record<string, number> {
+/** settings.calendar, as far as the reminders need it: the college's day orders (migration 076). */
+export interface CollegeDays {
+  days: Record<string, number>;
+}
+
+/**
+ * The college calendar's day orders inside the window, or Day Order 1–5 across every
+ * weekday that isn't an official holiday.
+ */
+function rotation(start: string, end: string, calendar?: CollegeDays | null): Record<string, number> {
+  if (calendar) {
+    return Object.fromEntries(
+      Object.entries(calendar.days)
+        .filter(([d]) => d >= start && d <= end)
+        .sort(([a], [b]) => a.localeCompare(b))
+    );
+  }
   const map: Record<string, number> = {};
   let order = 1;
   for (let d = start; d <= end; d = addDays(d, 1)) {
@@ -46,8 +61,13 @@ export interface DeclaredDay {
  * - a cancelling holiday keeps its place, so the orders after it don't move;
  * - a class day follows its own order and shifts nothing.
  */
-export function effectiveMap(declared: DeclaredDay[], start: string, end: string): Record<string, number> {
-  const canonical = rotation(start, end);
+export function effectiveMap(
+  declared: DeclaredDay[],
+  start: string,
+  end: string,
+  calendar?: CollegeDays | null
+): Record<string, number> {
+  const canonical = rotation(start, end, calendar);
   const classDay = (h: DeclaredDay) => h.day_order != null;
   const cancels = (h: DeclaredDay) => !classDay(h) && h.cancels === true;
   const shifting = new Set(declared.filter((h) => !classDay(h) && !cancels(h)).map((h) => h.date));

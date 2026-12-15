@@ -17,6 +17,7 @@ import {
   underMessage,
   unmarked,
   type AttendanceData,
+  type CollegeDays,
   type DeclaredDay,
 } from "./classes.ts";
 
@@ -79,7 +80,7 @@ Deno.serve(async (req) => {
   if (deviceIds.length === 0) return new Response(JSON.stringify({ sent: 0, ms: Date.now() - started }));
 
   for (const pin of deviceIds) {
-    const [{ data: settings }, { data: subjects }, { data: timetable }, { data: attendance }, { data: deadlines }, { data: snapshots }, { data: portal }] =
+    const [{ data: settings }, { data: subjects }, { data: timetable }, { data: attendance }, { data: deadlines }, { data: snapshots }, { data: portal }, { data: college }] =
       await Promise.all([
         sb.from("settings").select("declared_holidays,sem_start,sem_end").eq("device_id", pin).maybeSingle(),
         sb.from("subjects").select("id,name,code,short_name,medical_leave").eq("device_id", pin),
@@ -89,6 +90,8 @@ Deno.serve(async (req) => {
         sb.from("portal_snapshots").select("subject_code,conducted,absent,as_of,synced_at").eq("device_id", pin),
         // Its own query: a database without migration 075 fails only this one.
         sb.from("settings").select("portal_check").eq("device_id", pin).maybeSingle(),
+        // Likewise for migration 076.
+        sb.from("settings").select("calendar").eq("device_id", pin).maybeSingle(),
       ]);
     const portalCheck = String(portal?.portal_check ?? "off");
 
@@ -127,7 +130,7 @@ Deno.serve(async (req) => {
     const semStart = (settings?.sem_start as string | null) || DEFAULT_START;
     const semEnd = (settings?.sem_end as string | null) || DEFAULT_END;
     const inSemester = date >= semStart && date <= semEnd;
-    const eff = inSemester ? effectiveMap(declared, semStart, semEnd) : {};
+    const eff = inSemester ? effectiveMap(declared, semStart, semEnd, college?.calendar as CollegeDays | null) : {};
     const dayOrder: number | undefined = eff[date];
     const todaySlots = (timetable ?? [])
       .filter((s) => s.day_order === dayOrder)

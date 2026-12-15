@@ -27,7 +27,7 @@ import { fetchDeadlines } from "@/api/deadlines";
 import { fetchArchives } from "@/api/history";
 import { fetchMarks } from "@/api/marks";
 import { fetchPortalCheck, fetchPortalSnapshots } from "@/api/portal";
-import { baselines } from "@/lib/portalCheck";
+import { baselines } from "@/lib/portalBaselines";
 import { PlanTick, fetchPlanTicks } from "@/api/runup";
 import { fetchDeskProgress } from "@/api/desk";
 import { blankProgress, type DeskProgress } from "@/lib/desk";

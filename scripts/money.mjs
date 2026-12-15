@@ -13,11 +13,11 @@ import { appendFile, readdir, readFile, rename, rm, writeFile } from "node:fs/pr
 import path from "node:path";
 import { reportJobs } from "./lib/jobs.mjs";
 import { macClient } from "./lib/mac-client.mjs";
+import { copiedEmails, storeFailure } from "./lib/mailstore.mjs";
 import { indianDay, keepWaiting, planUpload, readEmails, readTexts, unreadTimes, uploadEvents } from "./lib/money.mjs";
 import { balanced, readStatement } from "./lib/statement.mjs";
 import { parseStatementRow, toISO } from "../packages/core/src/icici.ts";
 
-const DAY = 86_400_000;
 const dir = process.env.MONEY_STATE;
 const dry = process.env.MONEY_DRY_RUN === "1";
 const url = process.env.VITE_SUPABASE_URL;
@@ -31,15 +31,6 @@ const supabase = dry ? null : macClient(url, key);
 const file = (name) => path.join(dir, name);
 const now = new Date();
 
-/** Why a store's sqlite3 failed, or null when it didn't. */
-async function failure(status, errFile, store) {
-  if (status === "0") return null;
-  const why = (await readFile(file(errFile), "utf8").catch(() => "")).trim();
-  return /authorization denied|unable to open/i.test(why)
-    ? `${store} is closed to /bin/bash: turn on Full Disk Access for it`
-    : `${store}: ${why.slice(0, 100) || `sqlite3 exited ${status}`}`;
-}
-
 async function texts(cursor) {
   const raw = await readFile(file("texts.json"), "utf8").catch(() => "");
   const rows = raw.trim() ? JSON.parse(raw) : [];
@@ -48,22 +39,10 @@ async function texts(cursor) {
   return { items, unknown, patch: { texts: Math.max(last, cursor.texts ?? 0) } };
 }
 
-/** An email whose file Mail hasn't written waits a day for it, then is let go. */
 async function mail(cursor) {
-  const ids = (await readFile(file("mail-ids"), "utf8").catch(() => "")).split(/\s+/).filter(Boolean).map(Number);
-  if (process.env.MONEY_MAIL_FIRST === "1") return { items: [], unknown: [], patch: { mail: ids[0] ?? 0, mailPending: [] } };
-  const copied = new Set(await readdir(file("mail-in")).catch(() => []));
-  const since = new Map((cursor.mailPending ?? []).map((p) => [p.id, p.since]));
-  const files = [];
-  const pending = [];
-  for (const id of ids) {
-    const name = [`${id}.emlx`, `${id}.partial.emlx`].find((n) => copied.has(n));
-    if (name) files.push(await readFile(file(path.join("mail-in", name))));
-    else if (now - Date.parse(since.get(id) ?? now.toISOString()) < DAY) pending.push({ id, since: since.get(id) ?? now.toISOString() });
-    else console.error(`${now.toISOString()} money: email ${id} never reached Mail's store, let go`);
-  }
+  const { files, patch } = await copiedEmails({ dir, cursor, first: process.env.MONEY_MAIL_FIRST === "1", now, job: "money" });
   const { items, unknown } = readEmails(files, now.toISOString());
-  return { items, unknown, patch: { mail: Math.max(cursor.mail ?? 0, ...ids), mailPending: pending } };
+  return { items, unknown, patch };
 }
 
 /** Statements money.sh copied from Downloads: their rows from `since`, the day Money started reading. */
@@ -102,7 +81,7 @@ async function run() {
     [process.env.MONEY_TEXTS_STATUS, "texts.err", "Messages", "text", texts],
     [process.env.MONEY_MAIL_STATUS, "mail.err", "Mail", "email", mail],
   ]) {
-    const problem = await failure(status, errFile, store);
+    const problem = await storeFailure(status, file(errFile), store);
     if (problem) problems.push(problem);
     else read.push({ source, ...(await reader(cursor)) });
   }

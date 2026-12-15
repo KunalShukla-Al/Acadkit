@@ -28,6 +28,8 @@ import { buildSpace } from "./lib/connected.mjs";
 import { linkByMeaning, splitLinks } from "./lib/links.mjs";
 import { buildUnits } from "./study-index/units.mjs";
 import { reportJobs } from "./lib/jobs.mjs";
+import { CLASSROOM_SOURCE } from "./lib/classroom.mjs";
+import { deadlineKey, squash } from "./lib/suggestions.mjs";
 
 const BUCKET = "study-files";
 const dryRun = process.argv.includes("--dry-run");
@@ -72,7 +74,6 @@ const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
 
 /** The weekly scan's findings, validated. */
 const TYPES_OK = new Set(["exam", "assignment", "lab", "other"]);
-const squash = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 async function readSuggestions(root) {
   let raw;
   try {
@@ -95,12 +96,9 @@ async function readSuggestions(root) {
       bad.push(`#${i + 1} ${d.subject_code ?? ""} ${d.label ?? d.type ?? ""}: bad ${problem}`);
       continue;
     }
-    const day = due.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-    const what = squash(d.label) || d.type;
-    const key = createHash("sha256").update(`deadline|${squash(d.subject_code)}|${what}|${day}`).digest("hex").slice(0, 32);
     rows.push({
       device_id: pin,
-      key,
+      key: deadlineKey(d),
       kind: "deadline",
       payload: {
         subject_code: d.subject_code ?? null,
@@ -647,12 +645,15 @@ if (storage) {
   const current = new Set(found.rows.map((r) => r.key));
   const { data: pending, error } = await supabase
     .from("suggestions")
-    .select("id,key,kind")
+    .select("id,key,kind,source")
     .eq("device_id", pin)
     .eq("status", "pending");
   if (!error) {
     const kinds = new Set(found.rows.map((r) => r.kind));
-    const stale = pending.filter((p) => kinds.has(p.kind) && !current.has(p.key)).map((p) => p.id);
+    // Classroom's suggestions aren't the scan's to withdraw.
+    const stale = pending
+      .filter((p) => kinds.has(p.kind) && !current.has(p.key) && !(p.source ?? "").startsWith(CLASSROOM_SOURCE))
+      .map((p) => p.id);
     if (stale.length && !dryRun) {
       // 'withdrawn', not 'dismissed': this is the scan's clean-up, not your decision, and the app's suggestion ranker learns from your decisions only (migration 029).
       let { error: e2 } = await supabase.from("suggestions").update({ status: "withdrawn" }).in("id", stale);

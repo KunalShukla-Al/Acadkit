@@ -10,10 +10,16 @@ import {
   marksDue,
   marksSeen,
   problemsWith,
+  problemsWithExams,
   problemsWithMarks,
   readAttendance,
+  readCalendarTable,
+  readExamTable,
+  readGradesTables,
   readMarkComponents,
   readMarkTotals,
+  readProvisional,
+  resultsMonth,
   slotOf,
 } from "./portal.mjs";
 
@@ -28,6 +34,8 @@ describe("what the browser may load", () => {
     expect(allowed(portal("/students/template/HRDSystem.jsp"), "document")).toBe(true);
     expect(allowed(portal("/students/report/studentAttendanceDetails.jsp"), "xhr")).toBe(true);
     expect(allowed(portal("/students/report/studentInternalMarkDetailsInner.jsp"), "xhr")).toBe(true);
+    expect(allowed(portal("/students/report/AcademicCalenderDetailsInner.jsp"), "xhr")).toBe(true);
+    expect(allowed(portal("/students/transaction/StudentExamTimeTable.jsp"), "xhr")).toBe(true);
     expect(allowed(portal("/resources/js/vendor/Chart.min.js"), "xhr")).toBe(true);
     expect(allowed("https://accounts.google.com/v3/signin/accountchooser", "document")).toBe(true);
     expect(allowed("about:blank", "document")).toBe(true);
@@ -258,5 +266,182 @@ describe("the marks in the report", () => {
         url: "/marks",
       },
     ]);
+  });
+});
+
+describe("the calendar", () => {
+  const headers = ["DATE", "DAY", "STATUS", "WEEK", "DAY ORDER", "REMARKS"];
+  const rows = [
+    ["06-01-2027", "Wednesday", "Working day", "Wk 0", "-", "Enrolment Day - B.Tech - I,II,III,IV (Year)"],
+    ["07-01-2027", "Thursday", "Working day", "Wk 1", "Day 1", "-"],
+    ["15-01-2027Today", "Friday", "Holiday", "Wk 2", "-", "Pongal"],
+    ["Total", "", "", "", "", ""],
+  ];
+
+  it("reads each date's status, day order and remark", () => {
+    expect(readCalendarTable({ headers, rows })).toEqual([
+      { date: "2027-01-06", working: true, dayOrder: null, remark: "Enrolment Day - B.Tech - I,II,III,IV (Year)" },
+      { date: "2027-01-07", working: true, dayOrder: 1, remark: null },
+      { date: "2027-01-15", working: false, dayOrder: null, remark: "Pongal" },
+    ]);
+  });
+
+  it("stops when a column it needs is gone", () => {
+    expect(() => readCalendarTable({ headers: ["DATE", "STATUS", "REMARKS"], rows })).toThrow(/calendar's columns changed/);
+  });
+
+  const section = (over: Record<string, unknown>) =>
+    buildReport({ at: "2027-01-06T18:02:00+05:30", mode: "on", outcome: "ok", calendar: { at: "2027-01-06T18:02:00+05:30", outcome: "ok", note: null, ...over } }).alerts;
+
+  it("pushes a new semester's calendar once, and each set of days it changes once, to Calendar", () => {
+    const said = { title: "The college calendar for this semester is out", body: "…" };
+    expect(section({ first: true, start: "2027-01-07", end: "2027-05-05", changes: [], said })).toEqual([
+      { ref: "portal-calendar|first|2027-01-07|2027-05-05", ...said, url: "/calendar" },
+    ]);
+    const changes = [{ date: "2027-02-12", was: "Day 4", now: "Holiday" }];
+    expect(section({ first: false, changes, said })[0].ref).toBe("portal-calendar|2027-02-12=Holiday");
+    expect(section({ first: false, changes: [], said: null })).toEqual([]);
+  });
+
+  it("says when the calendar was held back", () => {
+    expect(section({ outcome: "held", note: "it skips from 2027-01-07 to 2027-01-09" })).toEqual([
+      {
+        ref: "portal-calendar-held|2027-01-06",
+        title: "The portal's calendar didn't read right",
+        body: "AcadKit kept it out. it skips from 2027-01-07 to 2027-01-09",
+        url: "/calendar",
+      },
+    ]);
+  });
+});
+
+describe("the exam timetable", () => {
+  const headers = ["Sem/Year/Trim", "Subject Code", "Subject Description", "Date & Session", "Hall No.", "Seat No.", "May -2027"];
+  const rows = [
+    ["May -2027"],
+    ["IV", "21CSC204J", "DESIGN AND ANALYSIS OF ALGORITHMS", "12-MAY-2027 FN (09:30-12:30)", "H101\nFIRST FLOOR\nTech Park", "14"],
+    ["IV", "21MAB204T", "PROBABILITY AND QUEUEING THEORY", "14-MAY-2027 AN (02:00-05:00)", "", ""],
+    ["IV", "21LEM202T", "UNIVERSAL HUMAN VALUES", "- -", "", ""],
+  ];
+
+  it("reads each exam's day, session, times, hall and seat, and leaves out a course without one", () => {
+    expect(readExamTable({ headers, rows })).toEqual([
+      { code: "21CSC204J", date: "2027-05-12", session: "FN", start: "09:30", end: "12:30", hall: "H101 FIRST FLOOR Tech Park", seat: "14", said: "12-MAY-2027 FN (09:30-12:30)" },
+      { code: "21MAB204T", date: "2027-05-14", session: "AN", start: "14:00", end: "17:00", hall: null, seat: null, said: "14-MAY-2027 AN (02:00-05:00)" },
+    ]);
+  });
+
+  it("holds back a date it can't read, and stops when a column it needs is gone", () => {
+    const exams = readExamTable({ headers, rows: [["IV", "21CSC204J", "DAA", "after the break", "", ""]] });
+    expect(problemsWithExams(exams)).toEqual(['21CSC204J\'s date reads "after the break"']);
+    expect(() => readExamTable({ headers: ["Subject Code", "Hall No."], rows })).toThrow(/exam timetable's columns changed/);
+  });
+
+  const exam = (code: string, over: Record<string, unknown> = {}) => ({
+    code,
+    label: code === "21CSC204J" ? "DAA" : "PQT",
+    portal: { code, date: "2027-05-12", session: "FN", start: "09:30", end: "12:30", hall: null, seat: null },
+    mine: null,
+    state: "new",
+    seats: false,
+    said: { title: "…", body: "…" },
+    ...over,
+  });
+  const alerts = (list: unknown[]) =>
+    buildReport({ at: "2027-04-20T18:02:00+05:30", mode: "on", outcome: "ok", exams: { at: "2027-04-20T18:02:00+05:30", outcome: "ok", note: null, exams: list, unmatched: [] } }).alerts;
+
+  it("announces a new timetable in one push, then each move, difference and seat once, to Deadlines", () => {
+    const pushed = alerts([
+      exam("21CSC204J", { added: true }),
+      exam("21MAB204T", { portal: { code: "21MAB204T", date: "2027-05-14", session: "AN", start: "14:00", end: "17:00", hall: null, seat: null }, added: true }),
+    ]);
+    expect(pushed).toEqual([
+      {
+        ref: "portal-exams|21CSC204J=2027-05-12FN,21MAB204T=2027-05-14AN",
+        title: "The exam timetable is out: 2 exams",
+        body: "DAA Wed, 12 May FN; PQT Fri, 14 May AN. Added to your deadlines.",
+        url: "/deadlines",
+      },
+    ]);
+    expect(alerts([exam("21CSC204J", { state: "moved", mine: { id: "d", due_date: "2027-05-10T04:00:00.000Z", fromPortal: true } })])[0].ref).toBe(
+      "portal-exam-moved|21CSC204J|2027-05-12|09:30"
+    );
+    expect(alerts([exam("21CSC204J", { state: "differs", mine: { id: "d", due_date: "2027-05-10T04:00:00.000Z", fromPortal: false } })])[0].ref).toBe(
+      "portal-exam-differs|21CSC204J|2027-05-12|2027-05-10"
+    );
+    expect(alerts([exam("21CSC204J", { state: "match", seats: true, portal: { code: "21CSC204J", date: "2027-05-12", session: "FN", start: "09:30", end: "12:30", hall: "H101", seat: "14" } })])[0].ref).toBe(
+      "portal-exam-seat|21CSC204J|H101|14"
+    );
+    expect(alerts([exam("21CSC204J", { state: "match", said: null })])).toEqual([]);
+  });
+});
+
+describe("the results", () => {
+  const headers = ["Semester", "Month / Year", "Code", "Description", "Credit", "Grade"];
+  const tables = [
+    {
+      headers,
+      rows: [
+        ["1", "DEC/2025", "21CYB101J", "CHEMISTRY", "5", "A"],
+        ["1", "DEC/2025", "21MAB101T", "CALCULUS AND LINEAR ALGEBRA", "4", "F"],
+        ["1", "MAY/2026", "21MAB101T", "CALCULUS AND LINEAR ALGEBRA", "4", "B+"],
+        ["SGPA", "7.444"],
+        ["2", "MAY/2026", "21CSC101T", "OBJECT ORIENTED DESIGN AND PROGRAMMING", "3", "O"],
+        ["SGPA", "10.000"],
+        ["CGPA", "8.08"],
+      ],
+    },
+    { headers: [], rows: [["Credits Registered", "12"], ["Credits Earned", "12"], ["Credits Required", "163"]] },
+    { headers, rows: [["No Record found."]] },
+  ];
+
+  it("reads each semester's latest attempts, its SGPA, the CGPA and the credits", () => {
+    expect(readGradesTables(tables)).toEqual({
+      semesters: [
+        {
+          semester: 1,
+          sgpa: 7.444,
+          courses: [
+            { code: "21CYB101J", name: "CHEMISTRY", held: "DEC/2025", credits: 5, grade: "A" },
+            { code: "21MAB101T", name: "CALCULUS AND LINEAR ALGEBRA", held: "MAY/2026", credits: 4, grade: "B+" },
+          ],
+        },
+        { semester: 2, sgpa: 10, courses: [{ code: "21CSC101T", name: "OBJECT ORIENTED DESIGN AND PROGRAMMING", held: "MAY/2026", credits: 3, grade: "O" }] },
+      ],
+      cgpa: 8.08,
+      credits: { registered: 12, earned: 12, required: 163 },
+    });
+  });
+
+  it("refuses a grades table whose columns changed", () => {
+    expect(() => readGradesTables([{ headers: ["Semester", "Code", "Grade", "Points"], rows: [["1", "X", "A", "8"]] }])).toThrow("couldn't find");
+    expect(() => readGradesTables([{ ...tables[0], headers: ["Semester", "Month / Year", "Code", "Name", "Credit", "Grade"] }])).toThrow("columns changed");
+  });
+
+  it("finds provisional results only once the exam month or a grade shows, and keeps no name or register number", () => {
+    const page = (held: string) => [{ headers: [], rows: [["Name", "A Student"], ["Register Number", "RA0000000000000"], ["Exam Month & Year", held]] }];
+    expect(readProvisional(page(""))).toEqual({ held: null, courses: [], out: false });
+    expect(readProvisional(page("NOV 2026"))).toEqual({ held: "NOV 2026", courses: [], out: true });
+  });
+
+  it("reads them in January, June and July", () => {
+    expect([0, 1, 4, 5, 6, 7, 11].map((m) => resultsMonth(new Date(2027, m, 15)))).toEqual([true, false, false, true, true, false, false]);
+  });
+
+  it("pushes a semester's results once, and provisional results once a session", () => {
+    const said = { title: "Semester 3 results: SGPA 7.5", body: "AcadKit had 5.1. DSA A (had B)." };
+    const results = {
+      at: "2027-01-20T18:02:00+05:30",
+      outcome: "ok",
+      note: null,
+      semesters: [
+        { semester: 2, sgpa: 7.571, state: "match", changes: [], grades: [], archive: null, said: null },
+        { semester: 3, sgpa: 7.5, state: "differs", changes: [{ code: "21CSC201J", label: "DSA", was: "B", now: "A" }], grades: [], archive: null, said },
+      ],
+      provisional: { held: "NOV 2026", out: true, courses: [] },
+    };
+    const report = buildReport({ at: results.at, mode: "shadow", outcome: "ok", results });
+    expect(report.alerts.map((a: { ref: string }) => a.ref)).toEqual(["portal-provisional|NOV 2026", "portal-results|3|7.5|21CSC201J=A"]);
+    expect(report.alerts[1]).toMatchObject({ ...said, url: "/history" });
   });
 });

@@ -14,6 +14,15 @@ export const GRADE_TABLE: Array<{ grade: Grade; min: number; points: number }> =
   { grade: "F", min: 0, points: 0 },
 ];
 
+/**
+ * A grade's points: "A+" → 9. A grade off the table (Ab, I, W, a withheld *) has none. A
+ * function, not a module-level Map: code that runs on import keeps this module, and every
+ * module importing it, in the signed-in start bundle.
+ */
+export function gradePoints(grade: string): number | undefined {
+  return GRADE_TABLE.find((g) => g.grade === grade)?.points;
+}
+
 /** The epsilon is not cosmetic. */
 const BOUNDARY_EPSILON = 1e-9;
 
@@ -38,6 +47,14 @@ export function isNonGraded(code: string | null | undefined): boolean {
  */
 export function countsInSgpa(c: { code?: string | null; credits: number }): boolean {
   return c.credits > 0 && !isNonGraded(c.code);
+}
+
+/** SGPA the SRM way: Σ points × credits over credit-bearing, graded courses. */
+export function sgpaOf(rows: Array<{ code?: string | null; credits: number; grade: string }>): { sgpa: number | null; credits: number } {
+  const counted = rows.filter((r) => countsInSgpa(r) && gradePoints(r.grade) !== undefined);
+  const credits = counted.reduce((n, r) => n + r.credits, 0);
+  const points = counted.reduce((n, r) => n + r.credits * (gradePoints(r.grade) ?? 0), 0);
+  return { sgpa: credits > 0 ? points / credits : null, credits };
 }
 
 export const GRADE_COLORS: Record<Grade, string> = {

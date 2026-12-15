@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { classroomSuggestion, codeOf, dueOf, readClassroom, CLASSROOM_SOURCE } from "./classroom.mjs";
+import { deadlineKey } from "./suggestions.mjs";
+
+const SENT = "2027-01-12T04:00:00.000Z"; // 9:30 AM in India
+const NOW = new Date(SENT);
+const subjects = [
+  { code: "21CSC204J", name: "Design and Analysis of Algorithms", short_name: "DAA" },
+  { code: "21MAB204T", name: "Probability and Queueing Theory", short_name: null },
+];
+const email = (subject: string, body: string) => ({ subject, at: SENT, messageId: "<1@classroom.google.com>", body });
+
+describe("dueOf", () => {
+  it("reads Classroom's due line, month first or day first, with or without a time", () => {
+    expect(dueOf("Lab 3 Due Jan 15, 11:30 AM Submit the record", SENT)).toEqual({ due: "2027-01-15T11:30:00+05:30", said: "Due Jan 15, 11:30 AM" });
+    expect(dueOf("Due: Fri, 15 Jan 2027", SENT)).toEqual({ due: "2027-01-15T23:59:00+05:30", said: "Due Fri, 15 Jan 2027" });
+    expect(dueOf("Due tomorrow, 9 PM", SENT)).toEqual({ due: "2027-01-13T21:00:00+05:30", said: "Due tomorrow, 9 PM" });
+    expect(dueOf("Due Jan 20 at 17:00", SENT)?.due).toBe("2027-01-20T17:00:00+05:30");
+  });
+
+  it("puts a January due date from a December email in the new year", () => {
+    expect(dueOf("Due Jan 8", "2026-12-20T06:00:00.000Z")?.due).toBe("2027-01-08T23:59:00+05:30");
+    expect(dueOf("Due Dec 28", "2026-12-20T06:00:00.000Z")?.due).toBe("2026-12-28T23:59:00+05:30");
+  });
+
+  it("skips a 'due' that isn't a date, and finds none in a post without one", () => {
+    expect(dueOf("Postponed due to rain. Due Jan 18", SENT)?.due).toBe("2027-01-18T23:59:00+05:30");
+    expect(dueOf("No due date", SENT)).toBeNull();
+  });
+});
+
+describe("codeOf", () => {
+  it("takes the code in the class name, else the one subject the name holds, else a code in the body", () => {
+    expect(codeOf("DAA 21CSC204J: Sem-4 / A", "", subjects)).toBe("21CSC204J");
+    expect(codeOf("DAA - Sem 4 - Section A", "", subjects)).toBe("21CSC204J");
+    expect(codeOf("Probability and Queueing Theory (2027)", "", subjects)).toBe("21MAB204T");
+    expect(codeOf("Sem 4 lab", "For 21MAB204T students", subjects)).toBe("21MAB204T");
+    expect(codeOf("Sem 4 lab", "", subjects)).toBeNull();
+  });
+});
+
+describe("readClassroom", () => {
+  it("reads an assignment into a deadline suggestion that says where it came from", () => {
+    const post = readClassroom(
+      email(
+        'New assignment: "Lab 3 record"',
+        "Notification settings DAA 21CSC204J: Sem-4 / A NEW ASSIGNMENT Due Jan 15, 11:59 PM Lab 3 record Write up experiment 3. Open"
+      ),
+      subjects,
+      NOW
+    );
+    expect(post).toMatchObject({ kind: "assignment", title: "Lab 3 record", className: "DAA 21CSC204J: Sem-4 / A", code: "21CSC204J", due: "2027-01-15T23:59:00+05:30" });
+    const deadline = { subject_code: "21CSC204J", label: "Lab 3 record", type: "lab", due_date: "2027-01-15T23:59:00+05:30" };
+    expect(classroomSuggestion(post, "0000")).toEqual({
+      device_id: "0000",
+      key: deadlineKey(deadline),
+      kind: "deadline",
+      payload: { ...deadline, max_marks: null, moved_from: null },
+      source: `${CLASSROOM_SOURCE} · DAA 21CSC204J: Sem-4 · A`,
+      evidence: "Due Jan 15, 11:59 PM",
+    });
+  });
+
+  it("keeps an announcement, or work without a due date, as a post with no suggestion", () => {
+    const said = readClassroom(email('New announcement: "CT-1 on Monday"', "Notification settings DAA NEW ANNOUNCEMENT CT-1 is due Monday."), subjects, NOW);
+    expect(said).toMatchObject({ kind: "announcement", className: "DAA", code: "21CSC204J", due: null });
+    expect(classroomSuggestion(said, "0000")).toBeNull();
+    const open = readClassroom(email('New assignment: "Reading"', "Notification settings DAA NEW ASSIGNMENT No due date Reading"), subjects, NOW);
+    expect(classroomSuggestion(open, "0000")).toBeNull();
+  });
+
+  it("keeps an email in a shape it hasn't seen, unread", () => {
+    expect(readClassroom(email("Your class summary", "Notification settings …"), subjects, NOW)).toMatchObject({ kind: "other", title: "Your class summary", due: null });
+  });
+});

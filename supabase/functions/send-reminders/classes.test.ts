@@ -7,6 +7,7 @@ import type { AttendanceRecord, PortalSnapshot, Subject } from "../../../package
 import { PORTAL_BASELINE } from "./fixtures/portal-baseline.ts";
 import { OFFICIAL_HOLIDAYS } from "./calendar.generated.ts";
 import {
+  addDays,
   advise,
   afterSnapshot,
   classMessage,
@@ -44,6 +45,24 @@ describe("the reminders' calendar is the app's", () => {
       expect(effectiveMap(declared, WINDOW.start, WINDOW.end)).toEqual(core);
     });
   }
+
+  it("with the college's calendar", () => {
+    // Sem 3's first fortnight, with 4 Aug a holiday the college moved Day 2 off.
+    const days: Record<string, number> = {};
+    let order = 1;
+    for (let d = WINDOW.start; d <= "2026-08-07"; d = addDays(d, 1)) {
+      const weekday = new Date(`${d}T00:00:00Z`).getUTCDay();
+      if (weekday === 0 || weekday === 6 || d === "2026-08-04") continue;
+      days[d] = order;
+      order = (order % 5) + 1;
+    }
+    days["2026-08-01"] = 4;
+    const calendar = { template: "FET Template", days, holidays: { "2026-08-04": "Holiday" }, read_at: "2026-08-01T18:00:00+05:30" };
+    for (const declared of [[], SEM3, [{ date: "2026-07-29" }]] as DeclaredDay[][]) {
+      const core = buildEffectiveMap(declared as never, { ...WINDOW, calendar });
+      expect(effectiveMap(declared, WINDOW.start, WINDOW.end, calendar)).toEqual(core);
+    }
+  });
 
   it("a cancelled day order is lost, not pushed onto the next day", () => {
     const map = effectiveMap(SEM3, WINDOW.start, WINDOW.end);

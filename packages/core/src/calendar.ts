@@ -1,5 +1,5 @@
 import { OFFICIAL_HOLIDAYS, SEMESTER_START, SEMESTER_END } from "./semester.ts";
-import type { DeclaredHoliday, Settings } from "./types.ts";
+import type { CollegeCalendar, DeclaredHoliday, Settings } from "./types.ts";
 import { addDays, isWeekend, diffDays, todayISO } from "./dates.ts";
 
 export type DayKind =
@@ -21,28 +21,44 @@ export interface DayInfo {
 export interface SemesterWindow {
   start: string;
   end: string;
+  /** The college's calendar from the portal: its day orders and holidays replace the rotation's. */
+  calendar?: CollegeCalendar | null;
 }
 
 /**
  * The active semester window. Falls back to the built-in default
  * (`semester.ts`) until the user sets custom dates in
- * Settings → Semester dates.
+ * Settings → Semester dates, or the Mac reads the college's calendar.
  */
 export function semesterWindow(
-  settings?: Pick<Settings, "sem_start" | "sem_end"> | null
+  settings?: (Pick<Settings, "sem_start" | "sem_end"> & Pick<Partial<Settings>, "calendar">) | null
 ): SemesterWindow {
   return {
     start: settings?.sem_start || SEMESTER_START,
     end: settings?.sem_end || SEMESTER_END,
+    calendar: settings?.calendar ?? null,
   };
 }
 
+/** A weekday holiday's name: the college calendar's, else the built-in list's. */
+export function holidayOn(date: string, window: SemesterWindow): string | undefined {
+  return window.calendar ? window.calendar.holidays[date] : OFFICIAL_HOLIDAYS[date];
+}
+
 /**
- * Rotating Day Order 1–5 across every weekday in the window that isn't
- * an official holiday. Declared holidays are layered on top afterwards
- * so they can auto-shift the remaining rotation forward.
+ * The day orders before any declared holiday: the college calendar's when the
+ * Mac has read one, else Day Order 1–5 rotating across every weekday that isn't
+ * an official holiday. Declared holidays are layered on top afterwards so they
+ * can shift the remaining orders forward.
  */
 function generateDayOrderMap(window: SemesterWindow): Record<string, number> {
+  if (window.calendar) {
+    return Object.fromEntries(
+      Object.entries(window.calendar.days)
+        .filter(([d]) => d >= window.start && d <= window.end)
+        .sort(([a], [b]) => a.localeCompare(b))
+    );
+  }
   const map: Record<string, number> = {};
   let order = 1;
   for (let d = window.start; d <= window.end; d = addDays(d, 1)) {
@@ -109,8 +125,9 @@ export function getDayInfo(
   if (date > window.end) return { date, kind: "post-semester", dayOrder: null };
   const classDay = declared.filter(isClassDay).find((h) => h.date === date);
   if (classDay) return { date, kind: "working", dayOrder: classDay.day_order };
-  if (isWeekend(date)) return { date, kind: "weekend", dayOrder: null };
-  const official = OFFICIAL_HOLIDAYS[date];
+  // A weekend the college calendar works on keeps its day order.
+  if (isWeekend(date) && !window.calendar?.days[date]) return { date, kind: "weekend", dayOrder: null };
+  const official = holidayOn(date, window);
   if (official)
     return { date, kind: "official-holiday", dayOrder: null, holidayName: official };
   const declaredHit = declared.find((h) => h.date === date);

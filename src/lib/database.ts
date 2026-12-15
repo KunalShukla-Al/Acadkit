@@ -1,6 +1,7 @@
 import type {
   Assessment,
   AttendanceStatus,
+  CollegeCalendar,
   DeadlinePriority,
   DeadlineStatus,
   DeadlineType,
@@ -41,7 +42,7 @@ type Narrowed = {
   attendance: Shaped<Tables["attendance"], { status: AttendanceStatus }>;
   marks: Shaped<Tables["marks"], { component_type: MarkComponentType; source: MarkSource }>;
   deadlines: Shaped<Tables["deadlines"], { type: DeadlineType; status: DeadlineStatus; priority: DeadlinePriority }>;
-  settings: Shaped<Tables["settings"], { declared_holidays: DeclaredHoliday[]; portal_check: PortalCheckMode }>;
+  settings: Shaped<Tables["settings"], { declared_holidays: DeclaredHoliday[]; portal_check: PortalCheckMode; calendar: CollegeCalendar | null }>;
   semester_archives: Shaped<Tables["semester_archives"], { summary: SubjectArchiveRow[] }>;
   portal_snapshot_history: Shaped<Tables["portal_snapshot_history"], { source: PortalSnapshotHistory["source"] }>;
   suggestions: Shaped<

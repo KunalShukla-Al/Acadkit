@@ -871,6 +871,7 @@ export type Database = {
         Row: {
           assumed_external_pct: number | null;
           auto_mark_present: boolean;
+          calendar: Json | null;
           current_day_order: number;
           declared_holidays: NonNullable<Json>;
           device_id: string;
@@ -890,6 +891,7 @@ export type Database = {
         Insert: {
           assumed_external_pct?: number | null;
           auto_mark_present?: boolean;
+          calendar?: Json | null;
           current_day_order?: number;
           declared_holidays?: NonNullable<Json>;
           device_id: string;
@@ -909,6 +911,7 @@ export type Database = {
         Update: {
           assumed_external_pct?: number | null;
           auto_mark_present?: boolean;
+          calendar?: Json | null;
           current_day_order?: number;
           declared_holidays?: NonNullable<Json>;
           device_id?: string;
