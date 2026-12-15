@@ -9,6 +9,7 @@ describe("the content security policy", () => {
     const html = `<head><script>a()</script><script type="module" src="/x.js"></script></head><body><script>\n b()\n</script></body>`;
     expect(inlineScriptHashes(html)).toEqual([sha("a()"), sha("\n b()\n")]);
     expect(inlineScriptHashes("<script>c()</script >")).toEqual([sha("c()")]);
+    expect(inlineScriptHashes("<script>d()</script\t\n bar>")).toEqual([sha("d()")]);
   });
 
   it("lets scripts run only from the app or as those exact inline scripts", () => {

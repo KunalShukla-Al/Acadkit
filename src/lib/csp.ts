@@ -44,7 +44,7 @@ export function contentSecurityPolicy({ scriptHashes, supabaseUrl, dev = false }
 /** The sha256 of every inline <script> in a page, as script-src wants them. */
 export function inlineScriptHashes(html: string): string[] {
   const hashes: string[] = [];
-  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
+  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)) {
     if (/\bsrc\s*=/i.test(m[1])) continue;
     hashes.push(createHash("sha256").update(m[2], "utf8").digest("base64"));
   }
