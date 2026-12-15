@@ -310,18 +310,27 @@ async function readPortal(daily, withResults) {
 }
 
 /**
+ * Opens a page from the portal's menu and waits for `file` to answer. The click runs in the
+ * page: the marks leave a View Details dialog open over the menu, where a pointer click never
+ * lands.
+ */
+async function openPage(page, name, file) {
+  const [response] = await Promise.all([
+    page.waitForResponse((r) => r.url().includes(file), { timeout: 30_000 }),
+    page.getByText(name, { exact: true }).first().evaluate((el) => el.click()),
+  ]);
+  if (isFirewallPage(await response.text())) throw new Error(`the portal's firewall turned ${name} away`);
+  if (!response.ok()) throw new Error(`${name} answered ${response.status()}`);
+  await page.waitForLoadState("networkidle");
+}
+
+/**
  * The Academic Calendar, in the college's FET template (Faculty of Engineering and
  * Technology). SAID's, the School of Architecture and Interior Design's, differs on a few
  * days and runs later.
  */
 async function readCalendar(page) {
-  const [response] = await Promise.all([
-    page.waitForResponse((r) => r.url().includes("/students/report/AcademicCalenderDetailsInner.jsp"), { timeout: 30_000 }),
-    page.getByText("Academic Calender/Planner", { exact: true }).first().click(),
-  ]);
-  if (isFirewallPage(await response.text())) throw new Error("the portal's firewall turned the calendar away");
-  if (!response.ok()) throw new Error(`the Academic Calendar answered ${response.status()}`);
-  await page.waitForLoadState("networkidle");
+  await openPage(page, "Academic Calender/Planner", "/students/report/AcademicCalenderDetailsInner.jsp");
 
   const options = await page.$$eval("#selTemplate option", (list) =>
     list.map((o) => ({ value: o.value, text: o.textContent.trim(), selected: o.selected }))
@@ -353,13 +362,7 @@ async function readCalendar(page) {
 
 /** Internal Mark Details: each subject's total, then its components from its own View Details button. */
 async function readMarks(page) {
-  const [response] = await Promise.all([
-    page.waitForResponse((r) => r.url().includes("/students/report/studentInternalMarkDetails.jsp"), { timeout: 30_000 }),
-    page.getByText("Internal Mark Details", { exact: true }).first().click(),
-  ]);
-  if (isFirewallPage(await response.text())) throw new Error("the portal's firewall turned the marks page away");
-  if (!response.ok()) throw new Error(`Internal Mark Details answered ${response.status()}`);
-  await page.waitForLoadState("networkidle");
+  await openPage(page, "Internal Mark Details", "/students/report/studentInternalMarkDetails.jsp");
 
   const table = await page.evaluate(() => {
     const found = [...document.querySelectorAll("table")].find((t) => /mark\s*\/\s*max/i.test(t.innerText) && /code/i.test(t.innerText));
@@ -407,13 +410,7 @@ async function readMarks(page) {
 
 /** The Exam Time Table: every exam the portal lists, mine or not. No table and a "no record" note: none yet. */
 async function readExams(page) {
-  const [response] = await Promise.all([
-    page.waitForResponse((r) => r.url().includes("/students/transaction/StudentExamTimeTable.jsp"), { timeout: 30_000 }),
-    page.getByText("Exam Time Table", { exact: true }).first().click(),
-  ]);
-  if (isFirewallPage(await response.text())) throw new Error("the portal's firewall turned the exam timetable away");
-  if (!response.ok()) throw new Error(`the Exam Time Table answered ${response.status()}`);
-  await page.waitForLoadState("networkidle");
+  await openPage(page, "Exam Time Table", "/students/transaction/StudentExamTimeTable.jsp");
 
   const found = await page.evaluate(() => {
     const table = [...document.querySelectorAll("table")].find((t) => /subject\s*code/i.test(t.innerText) && /session/i.test(t.innerText));
@@ -443,22 +440,12 @@ function pageTables(page) {
   );
 }
 
-/** Opens a report from the menu and returns its tables. */
-async function openReport(page, name, file) {
-  const [response] = await Promise.all([
-    page.waitForResponse((r) => r.url().includes(file), { timeout: 30_000 }),
-    page.getByText(name, { exact: true }).first().click(),
-  ]);
-  if (isFirewallPage(await response.text())) throw new Error(`the portal's firewall turned ${name} away`);
-  if (!response.ok()) throw new Error(`${name} answered ${response.status()}`);
-  await page.waitForLoadState("networkidle");
-  return pageTables(page);
-}
-
 /** Grade / Mark & Credit, then Examination Results, the provisional page. */
 async function readResults(page) {
-  const grades = readGradesTables(await openReport(page, "Grade / Mark & Credit", "/students/report/studentMarksCredits.jsp"));
-  const provisional = readProvisional(await openReport(page, "Examination Results", "/students/transaction/onlineResult.jsp"));
+  await openPage(page, "Grade / Mark & Credit", "/students/report/studentMarksCredits.jsp");
+  const grades = readGradesTables(await pageTables(page));
+  await openPage(page, "Examination Results", "/students/transaction/onlineResult.jsp");
+  const provisional = readProvisional(await pageTables(page));
   return { grades, provisional };
 }
 
