@@ -20,6 +20,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  ShieldCheck,
   Sun,
   Target,
   Vibrate,
@@ -68,7 +69,7 @@ import { canTap } from "@/lib/haptics";
 import { semesterWindow } from "@acadkit/core/calendar";
 import { relativeDay, formatDate } from "@acadkit/core/dates";
 import { useAppStore, type ColorMode } from "@/store/app";
-import type { Subject } from "@acadkit/core/types";
+import type { PortalCheckMode, Subject } from "@acadkit/core/types";
 
 const SPRING = { type: "spring", stiffness: 380, damping: 32 } as const;
 
@@ -235,7 +236,43 @@ function PortalGroup() {
         <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
       </button>
       <PortalPasteSheet open={pasteOpen} onClose={() => setPasteOpen(false)} />
+      <PortalCheckRow />
     </Group>
+  );
+}
+
+const PORTAL_CHECK_HINT: Record<PortalCheckMode, string> = {
+  off: "Your Mac can check your marks against the portal at 1\u00a0PM and 6\u00a0PM.",
+  shadow: "Your Mac checks your marks against the portal at 1\u00a0PM and 6\u00a0PM and tells you what differs. Nothing else changes.",
+  on: "Your own marks set every number. The portal's sits beside them, and you hear when they differ.",
+};
+
+/** The Mac's portal check (scripts/portal-check.mjs): off, a shadow week that only reports, or on. */
+function PortalCheckRow() {
+  const { data: settings } = useSettings();
+  const { mutate } = useUpdateSettings();
+  const mode = settings?.portal_check ?? "off";
+  return (
+    <div className="flex items-start gap-3 px-4 py-3.5">
+      <Glyph icon={ShieldCheck} />
+      <div className="min-w-0 flex-1 space-y-2.5">
+        <div>
+          <p className="text-sm font-bold">Portal check</p>
+          <p className="mt-0.5 text-xs text-muted">{PORTAL_CHECK_HINT[mode]}</p>
+        </div>
+        <Segmented<PortalCheckMode>
+          layoutId="portal-check"
+          size="sm"
+          options={[
+            { value: "off", label: "Off" },
+            { value: "shadow", label: "Shadow" },
+            { value: "on", label: "On" },
+          ]}
+          value={mode}
+          onChange={(next) => mutate({ portal_check: next })}
+        />
+      </div>
+    </div>
   );
 }
 

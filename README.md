@@ -43,6 +43,8 @@ calendar in one tap; held, or from More in the top bar, it opens past semesters 
   ([the instant link](docs/instant-link.md)). Setup: `npm run mac:install`.
 - **The night shift** shrinks big PDFs and re-indexes at 02:00 on the charger, and the morning
   notification says what it did. Setup: [docs/night-shift.md](docs/night-shift.md).
+- **The portal check** reads the student portal's attendance at 13:00 and 18:00 and says which
+  class a teacher marked differently from me ([docs/portal-check.md](docs/portal-check.md)).
 - **Continue**: the page I was reading on the phone is offered on the Mac, at that page; the
   other way, Finder → Quick Actions → Send to AcadKit phone.
 

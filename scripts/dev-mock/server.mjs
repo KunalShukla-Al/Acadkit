@@ -219,6 +219,8 @@ const SEED = {
       // the device is already using rather than being reset by a default.
       theme: null,
       theme_mode: null,
+      // Migration 075: the Mac's portal check, off until Settings turns it on.
+      portal_check: "off",
     },
   ],
   subjects: SUBJECTS,
