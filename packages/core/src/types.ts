@@ -209,6 +209,22 @@ export interface DeclaredHoliday {
   cancels?: boolean;
 }
 
+/**
+ * The college's calendar for the semester, from the portal's Academic Calendar
+ * (scripts/portal-check.mjs, migration 076). Its day orders replace the weekday
+ * rotation; declared holidays still layer on top.
+ */
+export interface CollegeCalendar {
+  /** The portal's template, e.g. "FET Template". */
+  template: string;
+  /** Date → day order, for every class day, weekends the college works included. */
+  days: Record<string, number>;
+  /** Date → name, for each weekday holiday. */
+  holidays: Record<string, string>;
+  /** When the Mac read it. */
+  read_at: string;
+}
+
 export interface SubjectArchiveRow {
   code: string;
   name: string;
@@ -272,6 +288,8 @@ export interface Settings {
   study_evening_minutes?: number;
   /** The Mac's portal check (migration 075): off, shadow (report only) or on. */
   portal_check?: PortalCheckMode;
+  /** The college's calendar, once the Mac has read it (migration 076). */
+  calendar?: CollegeCalendar | null;
 }
 
 // ---------- what an archived semester keeps (src/lib/archivePattern.ts builds them) ----------

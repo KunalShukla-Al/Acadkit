@@ -130,3 +130,40 @@ test("Marks shows no portal card before the Mac first reads the marks", async ({
   await expect(page.getByRole("heading", { name: /marks/i }).first()).toBeVisible();
   await expect(page.getByRole("region", { name: "Portal marks" })).toHaveCount(0);
 });
+
+test("Calendar names each day ahead that the college calendar would change", async ({ signedIn: page }) => {
+  await mode(page, "shadow");
+  await report(page, {
+    calendar: {
+      at: AT,
+      outcome: "ok",
+      note: null,
+      template: "FET Template",
+      start: "2026-07-21",
+      end: "2026-11-20",
+      endNamed: true,
+      holidays: 9,
+      first: false,
+      changes: [{ date: "2026-10-09", was: "Day 4", now: "Ayudha Pooja" }],
+      earlier: 0,
+      absorbed: ["2026-08-24"],
+      applied: false,
+      said: null,
+    },
+  });
+  await page.goto("/calendar");
+  const card = page.getByRole("region", { name: "College calendar" });
+  await expect(card).toContainText(/college calendar · shadow week/i);
+  await expect(card).toContainText("1 day ahead differs from the college calendar");
+  await expect(card.getByRole("listitem")).toHaveText([
+    "Classes 21 Jul to 20 Nov, 9 holidays.",
+    "Fri, 9 Oct: Day 4 → Ayudha Pooja",
+    "1 of your declared days is on it. AcadKit drops it once the check is on.",
+  ]);
+  await expect(card).toContainText("Read yesterday, 6:02 PM · FET calendar");
+
+  await mode(page, "off");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: /calendar/i }).first()).toBeVisible();
+  await expect(card).toHaveCount(0);
+});

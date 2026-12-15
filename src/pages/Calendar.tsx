@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   CalendarCheck2,
@@ -41,6 +41,9 @@ function monthLabel(year: number, month: number): string {
     year: "numeric",
   });
 }
+
+/** The portal check's calendar card, loaded only while the check runs. */
+const PortalCalendarCard = lazy(() => import("@/components/portal-calendar-card"));
 
 export default function Calendar() {
   const { promptText } = useDialog();
@@ -206,6 +209,12 @@ export default function Calendar() {
           {COPY.titleCalendar()}
         </h1>
       </div>
+
+      {(settings?.portal_check ?? "off") !== "off" && (
+        <Suspense fallback={null}>
+          <PortalCalendarCard />
+        </Suspense>
+      )}
 
       <section className="card p-4 lg:p-6">
         <div className="mb-4 flex items-center justify-between">

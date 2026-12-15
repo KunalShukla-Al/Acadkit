@@ -1,7 +1,7 @@
 /**
  * The portal check's rules on the Mac (scripts/portal-check.mjs): which requests
- * the browser may make, reading the attendance and marks tables, what a reading
- * must pass before it's trusted, when a check is due, and the report AcadKit reads.
+ * the browser may make, reading the attendance, marks and calendar tables, what a
+ * reading must pass before it's trusted, when a check is due, and the report AcadKit reads.
  */
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -25,7 +25,7 @@ export const PAUSE_MS = 24 * 3_600_000;
 
 // ---------- what the browser may load ----------
 
-/** The portal pages the check needs: sign-in, the dashboard, the two reports and a subject's marks. */
+/** The portal pages the check needs: sign-in, the dashboard, the reports it reads and a subject's marks. */
 const PORTAL_PAGES = new Set([
   "/srmiststudentportal/students/loginManager/youLogin.jsp",
   "/srmiststudentportal/slogin",
@@ -34,6 +34,8 @@ const PORTAL_PAGES = new Set([
   "/srmiststudentportal/students/report/studentAttendanceDetails.jsp",
   "/srmiststudentportal/students/report/studentInternalMarkDetails.jsp",
   "/srmiststudentportal/students/report/studentInternalMarkDetailsInner.jsp",
+  "/srmiststudentportal/students/report/AcademicCalenderDetails.jsp",
+  "/srmiststudentportal/students/report/AcademicCalenderDetailsInner.jsp",
 ]);
 const SIGN_IN_HOSTS = new Set(["accounts.google.com", "accounts.youtube.com"]);
 const ASSETS = new Set(["stylesheet", "script", "image", "font", "media"]);
@@ -218,6 +220,39 @@ export function marksSeen(subjects) {
   return Object.fromEntries(subjects.flatMap((s) => s.components.map((c) => [`${s.code}|${labelMatchKey(c.label)}`, scoreText(c)])));
 }
 
+// ---------- reading the calendar ----------
+
+/** "21-07-2026" → "2026-07-21", or null. */
+export function dmyDate(text) {
+  const m = String(text ?? "").trim().match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  return m ? `${m[3]}-${pad(Number(m[2]))}-${pad(Number(m[1]))}` : null;
+}
+
+/**
+ * The Academic Calendar's table: each date, whether it's a working day, its day order and
+ * its remark. Throws when a column it needs is gone.
+ */
+export function readCalendarTable(table) {
+  const col = (re) => table.headers.findIndex((h) => re.test(String(h).trim()));
+  const date = col(/^date$/i);
+  const status = col(/^status$/i);
+  const order = col(/^day\s*order$/i);
+  const remarks = col(/^remarks?$/i);
+  if (date < 0 || status < 0 || order < 0) throw new Error(`the calendar's columns changed: ${table.headers.join(" | ")}`);
+  const blank = (text) => /^[\s\-–]*$/.test(String(text ?? ""));
+  return table.rows
+    .filter((cells) => dmyDate(cells[date]))
+    .map((cells) => {
+      const dayOrder = String(cells[order] ?? "").match(/^day\s*(\d+)$/i);
+      return {
+        date: dmyDate(cells[date]),
+        working: /working/i.test(String(cells[status] ?? "")),
+        dayOrder: dayOrder ? Number(dayOrder[1]) : null,
+        remark: remarks < 0 || blank(cells[remarks]) ? null : String(cells[remarks]).replace(/\s+/g, " ").trim(),
+      };
+    });
+}
+
 // ---------- when a check is due ----------
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -308,7 +343,7 @@ export function latest(readings) {
  * subject's check, the last marks read, and the pushes send-reminders makes
  * from them. A push's ref stays the same while its cause does, so each is sent once.
  */
-export function buildReport({ at, mode, outcome, note = null, subjects = [], unmatched = [], marks = null }) {
+export function buildReport({ at, mode, outcome, note = null, subjects = [], unmatched = [], marks = null, calendar = null }) {
   const day = at.slice(0, 10);
   const alerts = [];
   if (outcome === "signed_out") {
@@ -335,7 +370,20 @@ export function buildReport({ at, mode, outcome, note = null, subjects = [], unm
     alerts.push({ ref: `portal|${s.code}|${s.check.appeared?.by ?? ""}|${s.check.extra}`, title: s.said.title, body: s.said.body });
   }
   alerts.push(...marksAlerts(marks));
-  return { v: 1, at, mode, outcome, note, subjects, unmatched, marks, alerts };
+  alerts.push(...calendarAlerts(calendar));
+  return { v: 1, at, mode, outcome, note, subjects, unmatched, marks, calendar, alerts };
+}
+
+/** The calendar's push: a new semester's calendar, or the days it changed; and a read that didn't hold together. */
+function calendarAlerts(calendar) {
+  if (calendar?.outcome === "held") {
+    return [{ ref: `portal-calendar-held|${calendar.at.slice(0, 10)}`, title: "The portal's calendar didn't read right", body: `AcadKit kept it out. ${calendar.note ?? ""}`.trim(), url: "/calendar" }];
+  }
+  if (calendar?.outcome !== "ok" || !calendar.said) return [];
+  const cause = calendar.first
+    ? `first|${calendar.start}|${calendar.end}`
+    : calendar.changes.slice(0, 12).map((c) => `${c.date}=${c.now}`).join(",");
+  return [{ ref: `portal-calendar|${cause}`, ...calendar.said, url: "/calendar" }];
 }
 
 /** The marks' pushes: what went up since the last read, one per subject, and each mark that differs from mine. */

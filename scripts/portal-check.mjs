@@ -2,10 +2,10 @@
 /**
  * The portal check, started by the launch agent com.acadkit.portalcheck at 13:00, 18:00
  * and every half hour; scripts/lib/portal.mjs decides whether a run is due. It signs in
- * to the student portal in AcadKit's own Chrome profile, reads Attendance Details and,
- * once a day, Internal Mark Details, checks them against mine
- * (packages/core/src/portalCheck.ts, portalMarks.ts) and leaves the report for the app
- * and the pushes.
+ * to the student portal in AcadKit's own Chrome profile, reads Attendance Details, the
+ * Academic Calendar and, once a day, Internal Mark Details, checks them against mine
+ * (packages/core/src/portalCheck.ts, portalMarks.ts, portalCalendar.ts) and leaves the
+ * report for the app and the pushes.
  *
  *   npm run portal:check                   a due check, as the agent runs it
  *   npm run portal:check -- --force        now, marks included, whatever the schedule says
@@ -14,7 +14,8 @@
  *
  * In shadow mode it changes nothing in AcadKit: the report is all it leaves. With the
  * check on, the portal's attendance becomes the snapshot, a mark new on the portal joins
- * mine, and a mark the portal gave me follows it. A mark I typed is never changed.
+ * mine, a mark the portal gave me follows it, and the college's calendar sets the semester's
+ * days. A mark I typed is never changed.
  */
 import { mkdir, readdir, readlink, rm, stat } from "node:fs/promises";
 import path from "node:path";
@@ -24,6 +25,7 @@ import { istParts } from "@acadkit/core/dates";
 import { componentTypeOf } from "@acadkit/core/componentLabel";
 import { checkSubject, describeCheck, heldHours } from "@acadkit/core/portalCheck";
 import { checkMarks, describeMark, scoreText } from "@acadkit/core/portalMarks";
+import { describeCalendar, planCalendar, problemsWithCalendar } from "@acadkit/core/portalCalendar";
 import { subjectShort } from "@acadkit/core/subjectShort";
 import { reportJobs } from "./lib/jobs.mjs";
 import { macClient } from "./lib/mac-client.mjs";
@@ -43,6 +45,7 @@ import {
   problemsWithMarks,
   PROFILE,
   readAttendance,
+  readCalendarTable,
   readMarkComponents,
   readMarkTotals,
   saveJson,
@@ -52,6 +55,7 @@ import {
 const STATE_FILE = path.join(STATE_DIR, "portal-check-state.json");
 const READINGS_FILE = path.join(STATE_DIR, "portal-readings.json");
 const MARKS_FILE = path.join(STATE_DIR, "portal-marks.json");
+const CALENDAR_FILE = path.join(STATE_DIR, "portal-calendar.json");
 const LOCK = path.join(STATE_DIR, "portal-check.lock");
 const SHOTS = path.join(STATE_DIR, "portal-shots");
 const RUN_MS = 3 * 60_000;
@@ -111,6 +115,8 @@ let readings = await loadJson(READINGS_FILE, {});
 // The last marks read: what the report shows, and each score, to tell what went up since.
 const marksKept = await loadJson(MARKS_FILE, {});
 let marks = marksKept.section ?? null;
+// The last calendar read, for the report when this run doesn't reach it.
+let calendar = await loadJson(CALENDAR_FILE, null);
 let read = null;
 let subjectsQuery = null;
 
@@ -118,6 +124,8 @@ try {
   read = await readPortal(wantMarks);
   ({ outcome } = read);
   note = read.note ?? null;
+  // First, so that with the check on the attendance below counts on the college's day orders.
+  if (read.calendar) calendar = await settleCalendar(read.calendar);
   if (outcome === "ok") {
     rowsRead = read.rows;
     const problems = problemsWith(rowsRead, latest(readings));
@@ -155,7 +163,7 @@ if (marksRead) {
   }
 }
 
-const report = buildReport({ at, mode, outcome, note, subjects, unmatched, marks });
+const report = buildReport({ at, mode, outcome, note, subjects, unmatched, marks, calendar });
 if (dryRun) {
   console.log(JSON.stringify(report, null, 2));
   await releaseLock();
@@ -170,6 +178,7 @@ try {
     const settledMarks = marks.outcome === "ok" || marks.outcome === "other_semester";
     await saveJson(MARKS_FILE, { section: marks, seen: settledMarks ? marksSeen(read.marks.subjects) : (marksKept.seen ?? null) });
   }
+  if (read?.calendar) await saveJson(CALENDAR_FILE, calendar);
   await upload(report);
 } catch (err) {
   log(`couldn't save: ${err.message}`);
@@ -232,12 +241,55 @@ async function readPortal(withMarks) {
       throw new Error("couldn't find the attendance table");
     }
     const attendance = readAttendance(table);
-    // A marks page that fails leaves the attendance read standing.
+    // A page after attendance that fails leaves the attendance read standing.
+    const calendarRead = await readCalendar(page).catch((err) => ({ error: firstLine(err) }));
     const marksRead = withMarks ? await readMarks(page).then((list) => ({ subjects: list }), (err) => ({ error: firstLine(err) })) : null;
-    return { outcome: "ok", rows: attendance, marks: marksRead };
+    return { outcome: "ok", rows: attendance, marks: marksRead, calendar: calendarRead };
   } finally {
     await ctx.close();
   }
+}
+
+/**
+ * The Academic Calendar, in the college's FET template (Faculty of Engineering and
+ * Technology). SAID's, the School of Architecture and Interior Design's, differs on a few
+ * days and runs later.
+ */
+async function readCalendar(page) {
+  const [response] = await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/students/report/AcademicCalenderDetailsInner.jsp"), { timeout: 30_000 }),
+    page.getByText("Academic Calender/Planner", { exact: true }).first().click(),
+  ]);
+  if (isFirewallPage(await response.text())) throw new Error("the portal's firewall turned the calendar away");
+  if (!response.ok()) throw new Error(`the Academic Calendar answered ${response.status()}`);
+  await page.waitForLoadState("networkidle");
+
+  const options = await page.$$eval("#selTemplate option", (list) =>
+    list.map((o) => ({ value: o.value, text: o.textContent.trim(), selected: o.selected }))
+  );
+  const fet = options.find((o) => /\bFET\b/i.test(o.text));
+  if (!fet) throw new Error(`the calendar has no FET template: ${options.map((o) => o.text).join(", ") || "none"}`);
+  if (!fet.selected) {
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/students/report/AcademicCalenderDetailsInner.jsp"), { timeout: 30_000 }),
+      page.selectOption("#selTemplate", fet.value),
+    ]);
+    await page.waitForLoadState("networkidle");
+  }
+
+  const table = await page.evaluate(() => {
+    const found = [...document.querySelectorAll("table")].find((t) => /day\s*order/i.test(t.innerText) && /remarks/i.test(t.innerText));
+    if (!found) return null;
+    return {
+      headers: [...found.querySelectorAll("th")].map((th) => th.innerText.trim()),
+      rows: [...found.querySelectorAll("tbody tr")].map((tr) => [...tr.children].map((td) => td.innerText.trim())),
+    };
+  });
+  if (!table) {
+    await shot(page, "no-calendar");
+    throw new Error("couldn't find the calendar table");
+  }
+  return { template: fet.text, days: readCalendarTable(table) };
 }
 
 /** Internal Mark Details: each subject's total, then its components from its own View Details button. */
@@ -377,6 +429,74 @@ async function checkAll(portalRows, allReadings) {
     });
   }
   return { subjects, unmatched };
+}
+
+/**
+ * The college's calendar against AcadKit's: what it would change, applied with the check
+ * on. A calendar whose class days are all behind me is last semester's.
+ */
+async function settleCalendar(read) {
+  if (read.error) return { at, outcome: "failed", note: read.error };
+  const problems = problemsWithCalendar(read.days);
+  if (problems.length) return { at, outcome: "held", note: problems.join("; "), template: read.template };
+  const today = istParts(at).date;
+  const window = semesterWindow(settings);
+  const lastClass = read.days.filter((d) => d.working && d.dayOrder != null).at(-1).date;
+  if (lastClass < today || lastClass < window.start) {
+    return { at, outcome: "other_semester", note: "The portal's calendar is still last semester's.", template: read.template };
+  }
+  const declared = settings?.declared_holidays ?? [];
+  const plan = planCalendar({
+    days: read.days,
+    template: read.template,
+    readAt: at,
+    // Semester 4 is my second year.
+    year: Math.ceil((settings?.semester ?? 1) / 2),
+    today,
+    window,
+    declared,
+  });
+  let applied = false;
+  if (mode === "on" && !dryRun && changesAnything(plan)) {
+    const update = {
+      calendar: plan.calendar,
+      sem_start: plan.start,
+      sem_end: plan.end,
+      declared_holidays: declared.filter((h) => !plan.absorbed.includes(h)),
+    };
+    const { error } = await supabase.from("settings").update(update).eq("device_id", pin);
+    if (error) return { at, outcome: "failed", note: `couldn't save the calendar: ${error.message}`, template: read.template };
+    if (settings) Object.assign(settings, update);
+    applied = true;
+  }
+  const holidays = Object.keys(plan.calendar.holidays).filter((d) => d >= plan.start && d <= plan.end).length;
+  return {
+    at,
+    outcome: "ok",
+    note: null,
+    template: plan.calendar.template,
+    start: plan.start,
+    end: plan.end,
+    endNamed: plan.endNamed,
+    holidays,
+    first: plan.first,
+    changes: plan.changes,
+    earlier: plan.earlier,
+    absorbed: plan.absorbed.map((h) => h.date),
+    applied,
+    said: describeCalendar(plan, applied),
+  };
+}
+
+/** Whether following the plan would change what AcadKit keeps. Stored JSON comes back in its own key order. */
+function changesAnything(plan) {
+  const kept = settings?.calendar;
+  const sorted = (o) => JSON.stringify(Object.entries(o ?? {}).sort(([a], [b]) => a.localeCompare(b)));
+  const same =
+    kept?.template === plan.calendar.template &&
+    sorted(kept.days) === sorted(plan.calendar.days) &&
+    sorted(kept.holidays) === sorted(plan.calendar.holidays);
+  return !same || settings?.sem_start !== plan.start || settings?.sem_end !== plan.end || plan.absorbed.length > 0;
 }
 
 /**

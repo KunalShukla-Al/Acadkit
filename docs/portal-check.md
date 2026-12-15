@@ -1,9 +1,11 @@
 # Portal check
 
-My Mac reads the student portal's attendance at 13:00 and 18:00, and its marks once a day, and
-checks them against what I keep in AcadKit. When a teacher marks me wrong, Attendance and my
-phone say which subject and which class. When a mark goes up on the portal, Marks and my phone
-say so. Nothing I entered by hand is ever changed.
+My Mac reads the student portal's attendance and academic calendar at 13:00 and 18:00, and its
+marks once a day, and checks them against what I keep in AcadKit. When a teacher marks me wrong,
+Attendance and my phone say which subject and which class. When a mark goes up on the portal,
+Marks and my phone say so. When the college moves a holiday or a day order, Calendar and my phone
+say which days. Nothing I entered by hand is ever changed, except a declared holiday the college
+calendar now carries.
 
 ## Setup
 
@@ -16,11 +18,11 @@ say so. Nothing I entered by hand is ever changed.
 
 ## Modes
 
-| Mode | Attendance | Marks | Cards and pushes |
-|---|---|---|---|
-| Off | The portal's last snapshot, plus my marking since | As I entered them | None |
-| Shadow | As off | As off | What differs, new marks, sign-in alerts |
-| On | My marking alone; the portal's % beside each subject that differs | A mark new on the portal is added | As shadow; each attendance reading becomes the portal snapshot |
+| Mode | Attendance | Marks | Calendar | Cards and pushes |
+|---|---|---|---|---|
+| Off | The portal's last snapshot, plus my marking since | As I entered them | The built-in rotation and my declared days | None |
+| Shadow | As off | As off | As off | What differs, new marks, calendar changes, sign-in alerts |
+| On | My marking alone; the portal's % beside each subject that differs | A mark new on the portal is added | The college's day orders and holidays | As shadow; each attendance reading becomes the portal snapshot |
 
 I run a shadow week before turning it on, to see that its alerts are right. Off is also the
 pause switch.
@@ -56,6 +58,29 @@ FT, FJ, FP, FML and FMT are formative tests, LLT and LLJ are labs, PBL is a proj
 - **Sanity.** Each subject's components add up to its total to the hundredth. A read that
   doesn't is held back whole.
 
+## Calendar
+
+The portal's Academic Calendar lists every date of the semester: working day or holiday, its day
+order, and a remark. It has two templates. FET is the Faculty of Engineering and Technology's,
+mine. SAID is the School of Architecture and Interior Design's, which differs on a few days and
+runs later. The check reads FET on every run.
+
+- **The semester's days.** The first day with a day order starts it. The remark "Last Working Day"
+  that names B.Tech in my year ends it. Semester 4 is my second year. When no remark names mine,
+  AcadKit keeps its own end.
+- **Day orders and holidays.** With the check on, the college's day orders replace the weekday
+  rotation, and its weekday holidays replace the built-in list. Reminders follow the same days.
+- **My declared days.** A holiday I declared stays until the college calendar lists it. Then the
+  calendar carries it and AcadKit drops mine. A holiday the portal hasn't caught up on keeps
+  shifting or cancelling the day orders, as I chose.
+- **What it says.** A new semester's calendar gets one push. After that, a push names the days
+  ahead that read differently, such as "Fri, 15 Jan: Day 1 → Pongal". The Calendar card shows the
+  same, plus how many earlier days differ.
+- **Last semester's.** While every class day on the portal's calendar is behind me, it's last
+  semester's, and the check leaves AcadKit alone.
+- **Sanity.** Every date appears once and in order, and every day order is 1 to 5. A read that
+  doesn't hold together is kept out whole.
+
 ## When it can't read
 
 | What happened | What I see | What it does next |
@@ -65,6 +90,8 @@ FT, FJ, FP, FML and FMT are formative tests, LLT and LLJ are labs, PBL is a proj
 | The numbers don't add up (absent > held, totals off, hours going down) | A push and the card | Keeps the reading out |
 | The marks don't add up to their totals | A push and the Marks card | Keeps them out until tomorrow |
 | The marks page fails | The Marks card | Tries again at the next check time |
+| The calendar skips a day or misreads an order | A push and the Calendar card | Keeps it out until the next check |
+| The calendar page fails | The Calendar card | Tries again at the next check time |
 | The Mac was asleep at 13:00 or 18:00 | Nothing | Runs when it wakes |
 | No report for over a day | The 20:00 push and the card | Nothing |
 
@@ -73,7 +100,8 @@ FT, FJ, FP, FML and FMT are formative tests, LLT and LLJ are labs, PBL is a proj
 - At most three tries per check time, 25 minutes apart, one run at a time, three minutes each.
 - It skips a run while I have AcadKit Browser open.
 - It only loads the portal's sign-in, dashboard, report and View Details pages, and Google's
-  sign-in. Anything else is blocked and logged.
+  sign-in. Anything else is blocked and logged. The one control it changes is the calendar's
+  template list, to pick FET.
 - On Google's side it only clicks my `@srmist.edu.in` account in the account chooser. It never
   types a password.
 - It runs in a visible Chrome window placed off screen. Headless Chrome is refused by the

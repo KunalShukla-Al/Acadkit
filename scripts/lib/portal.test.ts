@@ -12,6 +12,7 @@ import {
   problemsWith,
   problemsWithMarks,
   readAttendance,
+  readCalendarTable,
   readMarkComponents,
   readMarkTotals,
   slotOf,
@@ -28,6 +29,7 @@ describe("what the browser may load", () => {
     expect(allowed(portal("/students/template/HRDSystem.jsp"), "document")).toBe(true);
     expect(allowed(portal("/students/report/studentAttendanceDetails.jsp"), "xhr")).toBe(true);
     expect(allowed(portal("/students/report/studentInternalMarkDetailsInner.jsp"), "xhr")).toBe(true);
+    expect(allowed(portal("/students/report/AcademicCalenderDetailsInner.jsp"), "xhr")).toBe(true);
     expect(allowed(portal("/resources/js/vendor/Chart.min.js"), "xhr")).toBe(true);
     expect(allowed("https://accounts.google.com/v3/signin/accountchooser", "document")).toBe(true);
     expect(allowed("about:blank", "document")).toBe(true);
@@ -256,6 +258,52 @@ describe("the marks in the report", () => {
         title: "The portal's marks didn't add up",
         body: "AcadKit kept them out. 21CSC204J: its marks add up to 1/2, its total says 2/2",
         url: "/marks",
+      },
+    ]);
+  });
+});
+
+describe("the calendar", () => {
+  const headers = ["DATE", "DAY", "STATUS", "WEEK", "DAY ORDER", "REMARKS"];
+  const rows = [
+    ["06-01-2027", "Wednesday", "Working day", "Wk 0", "-", "Enrolment Day - B.Tech - I,II,III,IV (Year)"],
+    ["07-01-2027", "Thursday", "Working day", "Wk 1", "Day 1", "-"],
+    ["15-01-2027", "Friday", "Holiday", "Wk 2", "-", "Pongal"],
+    ["Total", "", "", "", "", ""],
+  ];
+
+  it("reads each date's status, day order and remark", () => {
+    expect(readCalendarTable({ headers, rows })).toEqual([
+      { date: "2027-01-06", working: true, dayOrder: null, remark: "Enrolment Day - B.Tech - I,II,III,IV (Year)" },
+      { date: "2027-01-07", working: true, dayOrder: 1, remark: null },
+      { date: "2027-01-15", working: false, dayOrder: null, remark: "Pongal" },
+    ]);
+  });
+
+  it("stops when a column it needs is gone", () => {
+    expect(() => readCalendarTable({ headers: ["DATE", "STATUS", "REMARKS"], rows })).toThrow(/calendar's columns changed/);
+  });
+
+  const section = (over: Record<string, unknown>) =>
+    buildReport({ at: "2027-01-06T18:02:00+05:30", mode: "on", outcome: "ok", calendar: { at: "2027-01-06T18:02:00+05:30", outcome: "ok", note: null, ...over } }).alerts;
+
+  it("pushes a new semester's calendar once, and each set of days it changes once, to Calendar", () => {
+    const said = { title: "The college calendar for this semester is out", body: "…" };
+    expect(section({ first: true, start: "2027-01-07", end: "2027-05-05", changes: [], said })).toEqual([
+      { ref: "portal-calendar|first|2027-01-07|2027-05-05", ...said, url: "/calendar" },
+    ]);
+    const changes = [{ date: "2027-02-12", was: "Day 4", now: "Holiday" }];
+    expect(section({ first: false, changes, said })[0].ref).toBe("portal-calendar|2027-02-12=Holiday");
+    expect(section({ first: false, changes: [], said: null })).toEqual([]);
+  });
+
+  it("says when the calendar was held back", () => {
+    expect(section({ outcome: "held", note: "it skips from 2027-01-07 to 2027-01-09" })).toEqual([
+      {
+        ref: "portal-calendar-held|2027-01-06",
+        title: "The portal's calendar didn't read right",
+        body: "AcadKit kept it out. it skips from 2027-01-07 to 2027-01-09",
+        url: "/calendar",
       },
     ]);
   });

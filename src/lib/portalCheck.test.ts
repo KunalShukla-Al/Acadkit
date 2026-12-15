@@ -3,11 +3,14 @@ import type { SubjectCheck } from "@acadkit/core/portalCheck";
 import type { PortalSnapshot } from "@acadkit/core/types";
 import {
   baselines,
+  calendarHeadline,
+  calendarLines,
   headline,
   marksHeadline,
   marksWorthSaying,
   portalPercentage,
   worthSaying,
+  type PortalCalendar,
   type PortalCheckReport,
   type PortalCheckSubject,
   type PortalMarkCheck,
@@ -122,5 +125,51 @@ describe("the marks card", () => {
   it("lists differences first, and a mark the Mac added only in the read that added it", () => {
     const listed = marksWorthSaying(marks([check("new"), check("new", { key: "old", added: true }), check("new", { key: "just", added: true, fresh: true }), check("differs")]));
     expect(listed.map((l) => l.key)).toEqual(["21CS204J|f2-differs", "21CS204J|f2-new", "21CS204J|just"]);
+  });
+});
+
+describe("the calendar card", () => {
+  const calendar = (over: Partial<PortalCalendar> = {}): PortalCalendar => ({
+    at: "2027-01-06T18:02:00+05:30",
+    outcome: "ok",
+    note: null,
+    template: "FET Template",
+    start: "2027-01-07",
+    end: "2027-05-05",
+    endNamed: true,
+    holidays: 8,
+    first: true,
+    changes: [],
+    earlier: 0,
+    absorbed: [],
+    applied: false,
+    said: null,
+    ...over,
+  });
+  const ahead = [
+    { date: "2027-01-15", was: "Day 1", now: "Pongal" },
+    { date: "2027-01-18", was: "Day 2", now: "Day 1" },
+  ];
+
+  it("says whether my day orders match, differ or now follow the college's", () => {
+    expect(calendarHeadline(calendar())).toEqual({ tone: "good", text: "Your day orders match the college calendar" });
+    expect(calendarHeadline(calendar({ changes: ahead }))).toEqual({ tone: "warn", text: "2 days ahead differ from the college calendar" });
+    expect(calendarHeadline(calendar({ changes: ahead, applied: true }))).toEqual({ tone: "good", text: "Your day orders follow the college calendar now" });
+    expect(calendarHeadline(calendar({ outcome: "other_semester" }))).toEqual({ tone: "good", text: "The portal's calendar is still last semester's." });
+    expect(calendarHeadline(null)).toBeNull();
+  });
+
+  it("lists the semester, each day ahead that differs, and the declared days it carries", () => {
+    expect(calendarLines(calendar({ changes: ahead, earlier: 1, absorbed: ["2027-01-15"] }))).toEqual([
+      "Classes 7 Jan to 5 May, 8 holidays.",
+      "Fri, 15 Jan: Day 1 → Pongal",
+      "Mon, 18 Jan: Day 2 → Day 1",
+      "1 earlier day differs too.",
+      "1 of your declared days is on it. AcadKit drops it once the check is on.",
+    ]);
+    expect(calendarLines(calendar({ changes: ahead, applied: true, absorbed: ["2027-01-15", "2027-01-22"] }))).toEqual([
+      "Classes 7 Jan to 5 May, 8 holidays.",
+      "2 of your declared days are on it, so AcadKit dropped them.",
+    ]);
   });
 });

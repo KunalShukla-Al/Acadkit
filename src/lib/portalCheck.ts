@@ -1,10 +1,13 @@
 /**
  * The Mac's portal check, as the app shows it. The Mac (scripts/portal-check.mjs) leaves
- * <pin>/portal-check.json; this is its shape and what the Attendance and Marks cards say about it.
+ * <pin>/portal-check.json; this is its shape and what the Attendance, Marks and Calendar cards
+ * say about it.
  */
 import type { CheckState, SubjectCheck } from "@acadkit/core/portalCheck";
 import type { MarkCheck, Score } from "@acadkit/core/portalMarks";
+import type { CalendarChange } from "@acadkit/core/portalCalendar";
 import type { PortalCheckMode, PortalSnapshot } from "@acadkit/core/types";
+import { formatDate } from "@acadkit/core/dates";
 
 export type PortalOutcome = "ok" | "signed_out" | "blocked" | "held" | "failed" | "other_semester";
 
@@ -34,6 +37,30 @@ export interface PortalMarks {
   unmatched: string[];
 }
 
+/** The Mac's last read of the Academic Calendar, every check. */
+export interface PortalCalendar {
+  at: string;
+  outcome: Exclude<PortalOutcome, "signed_out" | "blocked">;
+  note: string | null;
+  template?: string;
+  start?: string;
+  end?: string;
+  /** A remark names my year's last working day. */
+  endNamed?: boolean;
+  holidays?: number;
+  /** AcadKit had no college calendar for this semester. */
+  first?: boolean;
+  /** Days from today on that read differently. */
+  changes?: CalendarChange[];
+  /** Days before today that read differently. */
+  earlier?: number;
+  /** My declared days the calendar carries, dropped once AcadKit follows it. */
+  absorbed?: string[];
+  /** The check on wrote it into AcadKit in this read. */
+  applied?: boolean;
+  said?: { title: string; body: string } | null;
+}
+
 /** What scripts/lib/portal.mjs buildReport writes. */
 export interface PortalCheckReport {
   v: 1;
@@ -45,6 +72,8 @@ export interface PortalCheckReport {
   unmatched: string[];
   /** Null until the Mac first reads the marks. */
   marks?: PortalMarks | null;
+  /** Null until the Mac first reads the calendar. */
+  calendar?: PortalCalendar | null;
 }
 
 /** The check runs twice a day: a report older than a day and a bit means it has stopped. */
@@ -136,4 +165,44 @@ export function marksWorthSaying(marks: PortalMarks | null | undefined): Array<{
         .map((c) => ({ key: `${s.code}|${c.key}`, differs: c.state === "differs", ...c.said! }))
     )
     .sort((a, b) => Number(b.differs) - Number(a.differs));
+}
+
+/** The Calendar card's first line; null before the Mac first reads the calendar. */
+export function calendarHeadline(calendar: PortalCalendar | null | undefined): Headline | null {
+  if (!calendar) return null;
+  switch (calendar.outcome) {
+    case "held":
+      return { tone: "warn", text: "The portal's calendar didn't read right, so AcadKit kept it out." };
+    case "failed":
+      return { tone: "warn", text: `The last calendar read failed${calendar.note ? `: ${calendar.note}` : "."}` };
+    case "other_semester":
+      return { tone: "good", text: "The portal's calendar is still last semester's." };
+  }
+  const ahead = calendar.changes?.length ?? 0;
+  if (calendar.applied) return { tone: "good", text: "Your day orders follow the college calendar now" };
+  if (ahead) return { tone: "warn", text: `${ahead} ${ahead === 1 ? "day ahead differs" : "days ahead differ"} from the college calendar` };
+  return { tone: "good", text: "Your day orders match the college calendar" };
+}
+
+/** The Calendar card's lines: the semester it sets, each day ahead that differs, and the declared days it carries. */
+export function calendarLines(calendar: PortalCalendar | null | undefined): string[] {
+  if (calendar?.outcome !== "ok" || !calendar.start || !calendar.end) return [];
+  const lines = [
+    calendar.endNamed
+      ? `Classes ${formatDate(calendar.start)} to ${formatDate(calendar.end)}, ${calendar.holidays ?? 0} holidays.`
+      : `Classes from ${formatDate(calendar.start)}, ${calendar.holidays ?? 0} holidays. It doesn't name my last working day.`,
+  ];
+  if (!calendar.applied) {
+    for (const c of (calendar.changes ?? []).slice(0, 5)) lines.push(`${formatDate(c.date, { weekday: "short" })}: ${c.was} → ${c.now}`);
+    const more = (calendar.changes?.length ?? 0) - 5;
+    if (more > 0) lines.push(`And ${more} more ${more === 1 ? "day" : "days"}.`);
+  }
+  const earlier = calendar.earlier ?? 0;
+  if (earlier && !calendar.applied) lines.push(`${earlier} earlier ${earlier === 1 ? "day differs" : "days differ"} too.`);
+  const absorbed = calendar.absorbed?.length ?? 0;
+  if (absorbed) {
+    const days = `${absorbed} of your declared days ${absorbed === 1 ? "is" : "are"} on it`;
+    lines.push(calendar.applied ? `${days}, so AcadKit dropped ${absorbed === 1 ? "it" : "them"}.` : `${days}. AcadKit drops ${absorbed === 1 ? "it" : "them"} once the check is on.`);
+  }
+  return lines;
 }
