@@ -15,7 +15,7 @@ import type {
   SubjectType,
 } from "@acadkit/core/types";
 import type { Direction, Frequency, Kind } from "@acadkit/core/icici";
-import type { MoneyAccount, MoneySource } from "@acadkit/core/money";
+import type { Goal, MoneyAccount, MoneySource } from "@acadkit/core/money";
 import type { Database as Generated } from "@/lib/database.types";
 import type { DeadlineSuggestionPayload, PlanSuggestionPayload, SuggestionStatus } from "@/lib/suggestions";
 
@@ -54,6 +54,7 @@ type Narrowed = {
   forecast_log: Shaped<Tables["forecast_log"], { distribution: Record<string, number> | null }>;
   money_entries: Shaped<Tables["money_entries"], { account: MoneyAccount; direction: Direction; kind: Kind; source: MoneySource }>;
   money_subscriptions: Shaped<Tables["money_subscriptions"], { frequency: Frequency }>;
+  money_settings: Shaped<Tables["money_settings"], { goals: Goal[] }>;
 };
 
 /**

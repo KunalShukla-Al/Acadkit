@@ -4,6 +4,7 @@ import webpush from "npm:web-push@3.6.7";
 import { dispatchConfig, dispatchDeliver, needsDueCount, shouldDispatch } from "./dispatch.ts";
 import { jobsFor, notYetSent, parseMode } from "./jobq.ts";
 import { cardSpends, LEDGER_COLUMNS, ledgerSince, paceNudge, statementReminder, unreadMessages, weekSummary, type Ledger } from "./money.ts";
+import { readGoals } from "./money-core.generated.js";
 import { portalMessages } from "./portal.ts";
 import { vapidFor, vapidKeys } from "./vapid.ts";
 import {
@@ -344,9 +345,10 @@ Deno.serve(async (req) => {
 
     // 11) Today's spend past its pace (with a budget), and Sunday evening's week (money.ts).
     const sundayEvening = ist.getDay() === 0 && ist.getHours() >= 20;
-    const { data: money } = await sb.from("money_settings").select("budget_paise, card_in_use").eq("device_id", pin).maybeSingle();
+    const { data: money } = await sb.from("money_settings").select("budget_paise, card_in_use, goals").eq("device_id", pin).maybeSingle();
     const budget = money?.budget_paise ?? null;
     const cardInUse = money?.card_in_use ?? false;
+    const goals = readGoals(money?.goals);
     if (budget !== null || sundayEvening) {
       const [entries, rules, upcoming] = await Promise.all([
         sb.from("money_entries").select(LEDGER_COLUMNS).eq("device_id", pin).gte("date", ledgerSince(date)),
@@ -354,7 +356,7 @@ Deno.serve(async (req) => {
         sb.from("money_upcoming").select("due, amount_paise, party").eq("device_id", pin),
       ]);
       if (!entries.error && !rules.error && !upcoming.error) {
-        const ledger = { entries: entries.data, rules: rules.data, upcoming: upcoming.data, budget, cardInUse } as Ledger;
+        const ledger = { entries: entries.data, rules: rules.data, upcoming: upcoming.data, budget, cardInUse, goals } as Ledger;
         msgs.push(...paceNudge(pin, date, ledger), ...weekSummary(pin, date, ist.getDay(), ist.getHours(), ledger));
       }
     }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { notYetSent } from "./jobq.ts";
-import type { MoneyRow } from "./money-core.generated.js";
+import type { Goal, MoneyRow } from "./money-core.generated.js";
 import { cardSpends, paceNudge, statementReminder, unreadMessages, weekSummary, type Ledger } from "./money.ts";
 
 const NOW = Date.parse("2026-12-13T20:00:00+05:30");
@@ -75,7 +75,7 @@ const row = (party: string, amount_paise: number, date: string, extra: Partial<M
 
 describe("paceNudge", () => {
   // ₹9,300 a month and nothing spent before today: ₹300 a day for the 31 days of October.
-  const ledger = (entries: MoneyRow[], budget: number | null = 930_000): Ledger => ({ entries, rules: [], upcoming: [], budget, cardInUse: false });
+  const ledger = (entries: MoneyRow[], budget: number | null = 930_000, goals: Goal[] = []): Ledger => ({ entries, rules: [], upcoming: [], budget, cardInUse: false, goals });
 
   it("goes once today's spend passes this morning's a day, under one ref for the day", () => {
     expect(paceNudge("1234", "2026-10-01", ledger([row("ZEPTO", 25_000, "2026-10-01")]))).toEqual([]);
@@ -89,6 +89,12 @@ describe("paceNudge", () => {
         url: "/money",
       },
     ]);
+  });
+
+  it("counts a goal's share before the day's pace", () => {
+    // ₹9,300 less ₹3,100 for a goal leaves ₹200 a day, so ₹250 today is over it.
+    const goal: Goal = { id: "g1", name: "Laptop", target_paise: 6_000_000, monthly_paise: 310_000, from: "2026-10-01", saved_paise: 0 };
+    expect(paceNudge("1234", "2026-10-01", ledger([row("ZEPTO", 25_000, "2026-10-01")], 930_000, [goal]))[0]?.body).toBe("₹250 spent today, against ₹200 a day.");
   });
 
   it("sends none for a second payment that day, once the first nudge went", () => {
@@ -108,7 +114,7 @@ describe("paceNudge", () => {
 
 describe("weekSummary", () => {
   const entries = [row("A SHOP", 100_000, "2026-10-04"), row("ZEPTO", 43_200, "2026-10-07"), row("ZOMATO", 30_000, "2026-10-10")];
-  const ledger: Ledger = { entries, rules: [], upcoming: [], budget: null, cardInUse: false };
+  const ledger: Ledger = { entries, rules: [], upcoming: [], budget: null, cardInUse: false, goals: [] };
 
   it("sends the week against the last on Sunday evening, with the biggest category", () => {
     expect(weekSummary("1234", "2026-10-11", 0, 20, ledger)).toEqual([

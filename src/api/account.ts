@@ -20,6 +20,7 @@ import type {
   TimetableSlot,
 } from "@acadkit/core/types";
 import type { Direction, Frequency, Kind } from "@acadkit/core/icici";
+import { readGoals } from "@acadkit/core/goals";
 import type { MoneyAccount, MoneySource } from "@acadkit/core/money";
 import type { Insert } from "@/lib/database";
 import type { DeskProgress, DeskResult, DeskStatus } from "@/lib/desk";
@@ -531,6 +532,7 @@ export async function importData(
           budget_paise: data.money_settings.budget_paise ?? null,
           categories: data.money_settings.categories,
           card_in_use: data.money_settings.card_in_use ?? false,
+          goals: readGoals(data.money_settings.goals),
         }
       : null;
 

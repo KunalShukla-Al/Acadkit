@@ -7,7 +7,10 @@
 
 import type { Account, Direction, Frequency, Kind } from "./icici.ts";
 import { addDays } from "./dates.ts";
+import { goalMonth, type Goal, type GoalMonth } from "./goals.ts";
 import { partyKey, sameParty } from "./party.ts";
+
+export { goalMonth, readGoals, retimeGoal, type Goal, type GoalMonth } from "./goals.ts";
 
 /** The bank's two accounts, and the wallet: cash logged by hand. */
 export type MoneyAccount = Account | "cash";
@@ -311,6 +314,8 @@ export interface Month {
   /** Money moved this month: transfers out and cash taken out at a branch. */
   transfers: number;
   aside: Aside[];
+  goals: GoalMonth[];
+  /** Kept back on the 1st: the monthly payments, and each goal's share. */
   setAside: number;
   /** Announced for after this month: shown as coming up, not set aside yet. */
   later: Aside[];
@@ -329,6 +334,7 @@ export function month(args: {
   budget: number | null;
   today: string;
   cardInUse?: boolean;
+  goals?: Goal[];
   /** From rolesOf, when the page has them already. */
   roles?: Map<string, Role>;
 }): Month {
@@ -342,7 +348,8 @@ export function month(args: {
   // Only spends set aside: a cancelled payment was never paid, and a card bill paid while the
   // card is in use is a transfer.
   const aside = setAside(entries.filter((e) => roles.get(e.id) === "spend"), upcoming, rules, today);
-  const kept = aside.reduce((sum, a) => sum + a.paise, 0);
+  const goals = (args.goals ?? []).map((g) => goalMonth(g, today));
+  const kept = aside.reduce((sum, a) => sum + a.paise, 0) + goals.reduce((sum, g) => sum + g.share, 0);
   const daysLeft = daysBetween(today, lastOf(today)) + 1;
   const left = budget === null ? null : budget - (total - oneOffs) - kept;
   const perDay = left === null ? null : left > 0 ? Math.floor(left / daysLeft / 100) * 100 : 0;
@@ -350,7 +357,7 @@ export function month(args: {
     .filter((u) => u.due > lastOf(today))
     .sort((a, b) => a.due.localeCompare(b.due))
     .map((u) => ({ party: u.party, paise: u.amount_paise, due: u.due, announced: true }));
-  return { spent: total, oneOffs, moneyIn: sum("income") + sum("person"), transfers: sum("transfer"), aside, setAside: kept, later, left, perDay, daysLeft };
+  return { spent: total, oneOffs, moneyIn: sum("income") + sum("person"), transfers: sum("transfer"), aside, goals, setAside: kept, later, left, perDay, daysLeft };
 }
 
 // ---------- pushes ----------
@@ -369,9 +376,10 @@ export function overPace(args: {
   budget: number | null;
   today: string;
   cardInUse?: boolean;
+  goals?: Goal[];
 }): { spent: number; allowed: number } | null {
-  const { entries, upcoming, rules, budget, today, cardInUse } = args;
-  const allowed = month({ entries: entries.filter((e) => e.date < today), upcoming, rules, budget, today, cardInUse }).perDay;
+  const { entries, upcoming, rules, budget, today, cardInUse, goals } = args;
+  const allowed = month({ entries: entries.filter((e) => e.date < today), upcoming, rules, budget, today, cardInUse, goals }).perDay;
   if (allowed === null) return null;
   const counted = entries.filter((e) => e.date === today && !e.one_off && !isMonthly(e, rules) && !OFF_PACE.includes(e.kind));
   const total = spent(counted, rolesOf(entries, rules, cardInUse));

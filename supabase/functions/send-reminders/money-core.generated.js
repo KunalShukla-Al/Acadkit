@@ -16,6 +16,50 @@ function addDays(iso, days) {
 	return toISODate(d);
 }
 //#endregion
+//#region packages/core/src/goals.ts
+/**
+* Money's savings goals: each sets its monthly amount aside on the 1st, like a monthly payment,
+* until it reaches its target. Apart from money.ts so the data import can check goals without
+* loading the rest of Money.
+*/
+var firstOf$1 = (day) => `${day.slice(0, 7)}-01`;
+var monthsFrom = (from, to) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
+/** Saved before this month: each month since `from` at its monthly amount, up to the target. */
+function savedBefore(goal, today) {
+	return Math.min(goal.target_paise, goal.saved_paise + Math.max(0, monthsFrom(goal.from, today)) * goal.monthly_paise);
+}
+function goalMonth(goal, today) {
+	const before = savedBefore(goal, today);
+	const share = monthsFrom(goal.from, today) < 0 ? 0 : Math.min(goal.monthly_paise, goal.target_paise - before);
+	return {
+		goal,
+		share,
+		saved: before + share
+	};
+}
+/** A new monthly amount from this month on, keeping what the old one saved. */
+function retimeGoal(goal, monthly_paise, today) {
+	return {
+		...goal,
+		monthly_paise,
+		saved_paise: savedBefore(goal, today),
+		from: firstOf$1(today)
+	};
+}
+/** Goals as stored, keeping only the ones whole enough to count. */
+function readGoals(raw) {
+	if (!Array.isArray(raw)) return [];
+	const whole = (n) => Number.isSafeInteger(n) && n >= 0;
+	return raw.flatMap((g) => g && typeof g.id === "string" && typeof g.name === "string" && g.name.trim() && whole(g.target_paise) && g.target_paise > 0 && whole(g.monthly_paise) && g.monthly_paise > 0 && typeof g.from === "string" && /^\d{4}-\d{2}-01$/.test(g.from) && whole(g.saved_paise) ? [{
+		id: g.id,
+		name: g.name.trim().slice(0, 40),
+		target_paise: g.target_paise,
+		monthly_paise: g.monthly_paise,
+		from: g.from,
+		saved_paise: g.saved_paise
+	}] : []);
+}
+//#endregion
 //#region packages/core/src/party.ts
 /**
 * How ICICI's names compare. Kept apart from the parser (icici.ts), so Money's rules (money.ts)
@@ -255,7 +299,8 @@ function month(args) {
 	const total = spent(thisMonth, roles);
 	const oneOffs = spent(thisMonth.filter((e) => e.one_off === true), roles);
 	const aside = setAside(entries.filter((e) => roles.get(e.id) === "spend"), upcoming, rules, today);
-	const kept = aside.reduce((sum, a) => sum + a.paise, 0);
+	const goals = (args.goals ?? []).map((g) => goalMonth(g, today));
+	const kept = aside.reduce((sum, a) => sum + a.paise, 0) + goals.reduce((sum, g) => sum + g.share, 0);
 	const daysLeft = daysBetween(today, lastOf(today)) + 1;
 	const left = budget === null ? null : budget - (total - oneOffs) - kept;
 	const perDay = left === null ? null : left > 0 ? Math.floor(left / daysLeft / 100) * 100 : 0;
@@ -271,6 +316,7 @@ function month(args) {
 		moneyIn: sum("income") + sum("person"),
 		transfers: sum("transfer"),
 		aside,
+		goals,
 		setAside: kept,
 		later,
 		left,
@@ -285,14 +331,15 @@ var OFF_PACE = ["emi", "charge"];
 * charges or one-offs, less what came back today. Null within pace, or without a budget.
 */
 function overPace(args) {
-	const { entries, upcoming, rules, budget, today, cardInUse } = args;
+	const { entries, upcoming, rules, budget, today, cardInUse, goals } = args;
 	const allowed = month({
 		entries: entries.filter((e) => e.date < today),
 		upcoming,
 		rules,
 		budget,
 		today,
-		cardInUse
+		cardInUse,
+		goals
 	}).perDay;
 	if (allowed === null) return null;
 	const total = spent(entries.filter((e) => e.date === today && !e.one_off && !isMonthly(e, rules) && !OFF_PACE.includes(e.kind)), rolesOf(entries, rules, cardInUse));
@@ -395,4 +442,4 @@ function rupees(paise) {
 	})}`;
 }
 //#endregion
-export { ASK_OVER, CATCH_ALL, DEFAULT_CATEGORIES, HABIT_CATEGORY, addMonths, asksOneOff, categoryOf, hasCategory, isCardBill, isMonthly, isTransfer, isTransferKind, month, overPace, paidBack, people, personOf, recurring, rolesOf, ruleFor, rupees, setAside, spendIn, spent, teach, week };
+export { ASK_OVER, CATCH_ALL, DEFAULT_CATEGORIES, HABIT_CATEGORY, addMonths, asksOneOff, categoryOf, goalMonth, hasCategory, isCardBill, isMonthly, isTransfer, isTransferKind, month, overPace, paidBack, people, personOf, readGoals, recurring, retimeGoal, rolesOf, ruleFor, rupees, setAside, spendIn, spent, teach, week };

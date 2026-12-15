@@ -265,6 +265,44 @@ test("the month reads what's left a day, with rent and an autopay set aside and 
   expect(shop?.one_off).toBe(true);
 });
 
+test("a goal is set aside each month like rent, keeps what it saved when its amount changes, and can be removed", async ({ signedIn: page }) => {
+  await seed(page, [payment("rrn:222222222222", "ZEPTO MARKETPLA", 43_200, "2026-10-07")]);
+  await openMoney(page);
+  const october = page.getByRole("region", { name: "October" });
+
+  await october.getByRole("button", { name: "Set a budget" }).click();
+  const budget = page.getByRole("dialog", { name: "Monthly budget" });
+  await budget.getByLabel("Each month").fill("15000");
+  await budget.getByRole("button", { name: "Save ₹15,000" }).click();
+
+  await october.getByRole("button", { name: "New goal" }).click();
+  const sheet = page.getByRole("dialog", { name: "New goal" });
+  await sheet.getByLabel("Name").fill("Laptop");
+  await sheet.getByLabel("Target").fill("60000");
+  await sheet.getByLabel("Each month").fill("2000");
+  await sheet.getByRole("button", { name: "Save ₹2,000 a month" }).click();
+
+  // 15,000 - 432 - 2,000 = 12,568.
+  await expect(october).toContainText("₹432 spent · ₹2,000 set aside · ₹12,568 left of ₹15,000");
+  const goals = page.getByRole("region", { name: "Goals" });
+  await expect(goals.getByRole("listitem")).toHaveText(["Laptop₹2,000 of ₹60,000₹2,000 set aside this month"]);
+
+  await goals.getByRole("button", { name: /Laptop/ }).click();
+  const laptop = page.getByRole("dialog", { name: "Laptop" });
+  await laptop.getByLabel("Each month").fill("1000");
+  await laptop.getByRole("button", { name: "Save ₹1,000 a month" }).click();
+  await expect(goals.getByRole("listitem")).toHaveText(["Laptop₹1,000 of ₹60,000₹1,000 set aside this month"]);
+  await expect.poll(() => serverRows<{ goals: unknown[] }>(page.request, "money_settings").then((r) => r[0]?.goals)).toEqual([
+    expect.objectContaining({ name: "Laptop", target_paise: 6_000_000, monthly_paise: 100_000, from: "2026-10-01", saved_paise: 0 }),
+  ]);
+
+  await goals.getByRole("button", { name: /Laptop/ }).click();
+  await page.getByRole("dialog", { name: "Laptop" }).getByRole("button", { name: "Remove goal" }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(goals).toHaveCount(0);
+  await expect(october).toContainText("₹432 spent · ₹14,568 left of ₹15,000");
+});
+
 test("money in: a reversal cancels its payment, refunds and paybacks come off spending, a transfer counts with a tap, and a person keeps one balance under two names", async ({
   signedIn: page,
 }) => {
