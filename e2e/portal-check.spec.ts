@@ -203,3 +203,37 @@ test("Deadlines lists each end-sem on the portal with its hall and seat, and one
   ]);
   await expect(card).toContainText("Read yesterday, 6:02 PM · once a day");
 });
+
+test("History says when a semester's official grades differ from the archive, with the portal's CGPA", async ({ signedIn: page }) => {
+  await mode(page, "shadow");
+  await report(page, {
+    results: {
+      at: AT,
+      outcome: "ok",
+      note: null,
+      semesters: [
+        {
+          semester: 3,
+          sgpa: 7.5,
+          archive: { id: "a3", label: "Semester 3", sgpa: 5.1 },
+          changes: [{ code: "21CSC201J", label: "DSA", was: "B", now: "A" }],
+          grades: [],
+          state: "differs",
+          said: { title: "Semester 3 results: SGPA 7.5", body: "AcadKit had 5.1. DSA A (had B)." },
+        },
+      ],
+      cgpa: 7.95,
+      credits: { registered: 63, earned: 63, required: 163 },
+      provisional: { held: null, out: false },
+    },
+  });
+  await page.goto("/history");
+  const card = page.getByRole("region", { name: "Results" });
+  await expect(card).toContainText(/results · shadow week/i);
+  await expect(card).toContainText("Semester 3: the official grades aren't in your archive");
+  await expect(card.getByRole("listitem")).toHaveText([
+    "Semester 3 results: SGPA 7.5AcadKit had 5.1. DSA A (had B).",
+    "CGPA 7.95 on the portal63 of 163 credits earned.",
+  ]);
+  await expect(card).toContainText("Read yesterday, 6:02 PM · daily in January, June and July");
+});

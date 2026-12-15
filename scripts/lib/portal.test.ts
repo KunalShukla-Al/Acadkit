@@ -15,8 +15,11 @@ import {
   readAttendance,
   readCalendarTable,
   readExamTable,
+  readGradesTables,
   readMarkComponents,
   readMarkTotals,
+  readProvisional,
+  resultsMonth,
   slotOf,
 } from "./portal.mjs";
 
@@ -370,5 +373,75 @@ describe("the exam timetable", () => {
       "portal-exam-seat|21CSC204J|H101|14"
     );
     expect(alerts([exam("21CSC204J", { state: "match", said: null })])).toEqual([]);
+  });
+});
+
+describe("the results", () => {
+  const headers = ["Semester", "Month / Year", "Code", "Description", "Credit", "Grade"];
+  const tables = [
+    {
+      headers,
+      rows: [
+        ["1", "DEC/2025", "21CYB101J", "CHEMISTRY", "5", "A"],
+        ["1", "DEC/2025", "21MAB101T", "CALCULUS AND LINEAR ALGEBRA", "4", "F"],
+        ["1", "MAY/2026", "21MAB101T", "CALCULUS AND LINEAR ALGEBRA", "4", "B+"],
+        ["SGPA", "7.444"],
+        ["2", "MAY/2026", "21CSC101T", "OBJECT ORIENTED DESIGN AND PROGRAMMING", "3", "O"],
+        ["SGPA", "10.000"],
+        ["CGPA", "8.08"],
+      ],
+    },
+    { headers: [], rows: [["Credits Registered", "12"], ["Credits Earned", "12"], ["Credits Required", "163"]] },
+    { headers, rows: [["No Record found."]] },
+  ];
+
+  it("reads each semester's latest attempts, its SGPA, the CGPA and the credits", () => {
+    expect(readGradesTables(tables)).toEqual({
+      semesters: [
+        {
+          semester: 1,
+          sgpa: 7.444,
+          courses: [
+            { code: "21CYB101J", name: "CHEMISTRY", held: "DEC/2025", credits: 5, grade: "A" },
+            { code: "21MAB101T", name: "CALCULUS AND LINEAR ALGEBRA", held: "MAY/2026", credits: 4, grade: "B+" },
+          ],
+        },
+        { semester: 2, sgpa: 10, courses: [{ code: "21CSC101T", name: "OBJECT ORIENTED DESIGN AND PROGRAMMING", held: "MAY/2026", credits: 3, grade: "O" }] },
+      ],
+      cgpa: 8.08,
+      credits: { registered: 12, earned: 12, required: 163 },
+    });
+  });
+
+  it("refuses a grades table whose columns changed", () => {
+    expect(() => readGradesTables([{ headers: ["Semester", "Code", "Grade", "Points"], rows: [["1", "X", "A", "8"]] }])).toThrow("couldn't find");
+    expect(() => readGradesTables([{ ...tables[0], headers: ["Semester", "Month / Year", "Code", "Name", "Credit", "Grade"] }])).toThrow("columns changed");
+  });
+
+  it("finds provisional results only once the exam month or a grade shows, and keeps no name or register number", () => {
+    const page = (held: string) => [{ headers: [], rows: [["Name", "A Student"], ["Register Number", "RA0000000000000"], ["Exam Month & Year", held]] }];
+    expect(readProvisional(page(""))).toEqual({ held: null, courses: [], out: false });
+    expect(readProvisional(page("NOV 2026"))).toEqual({ held: "NOV 2026", courses: [], out: true });
+  });
+
+  it("reads them in January, June and July", () => {
+    expect([0, 1, 4, 5, 6, 7, 11].map((m) => resultsMonth(new Date(2027, m, 15)))).toEqual([true, false, false, true, true, false, false]);
+  });
+
+  it("pushes a semester's results once, and provisional results once a session", () => {
+    const said = { title: "Semester 3 results: SGPA 7.5", body: "AcadKit had 5.1. DSA A (had B)." };
+    const results = {
+      at: "2027-01-20T18:02:00+05:30",
+      outcome: "ok",
+      note: null,
+      semesters: [
+        { semester: 2, sgpa: 7.571, state: "match", changes: [], grades: [], archive: null, said: null },
+        { semester: 3, sgpa: 7.5, state: "differs", changes: [{ code: "21CSC201J", label: "DSA", was: "B", now: "A" }], grades: [], archive: null, said },
+      ],
+      provisional: { held: "NOV 2026", out: true, courses: [] },
+    };
+    const report = buildReport({ at: results.at, mode: "shadow", outcome: "ok", results });
+    expect(report.alerts.map((a: { ref: string }) => a.ref)).toEqual(["portal-provisional|NOV 2026", "portal-results|3|7.5|21CSC201J=A"]);
+    expect(report.alerts[1]).toMatchObject({ ...said, url: "/history" });
   });
 });

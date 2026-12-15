@@ -7,6 +7,7 @@ import type { CheckState, SubjectCheck } from "@acadkit/core/portalCheck";
 import type { MarkCheck, Score } from "@acadkit/core/portalMarks";
 import type { CalendarChange } from "@acadkit/core/portalCalendar";
 import { examWhen, type ExamCheck } from "@acadkit/core/portalExams";
+import type { ResultCheck } from "@acadkit/core/portalResults";
 import type { PortalCheckMode, PortalSnapshot } from "@acadkit/core/types";
 import { formatDate } from "@acadkit/core/dates";
 
@@ -80,6 +81,23 @@ export interface PortalExams {
   unmatched: string[];
 }
 
+export interface PortalResultCheck extends ResultCheck {
+  /** The check on wrote the official grades into the archive in this read. */
+  applied?: boolean;
+  said: { title: string; body: string } | null;
+}
+
+/** The Mac's last read of Grade / Mark & Credit and the provisional results, daily in January, June and July. */
+export interface PortalResults {
+  at: string;
+  outcome: Exclude<PortalOutcome, "signed_out" | "blocked" | "other_semester">;
+  note: string | null;
+  semesters: PortalResultCheck[];
+  cgpa?: number | null;
+  credits?: { registered: number | null; earned: number | null; required: number | null } | null;
+  provisional?: { held: string | null; out: boolean } | null;
+}
+
 /** What scripts/lib/portal.mjs buildReport writes. */
 export interface PortalCheckReport {
   v: 1;
@@ -95,6 +113,8 @@ export interface PortalCheckReport {
   calendar?: PortalCalendar | null;
   /** Null until the Mac first reads the exam timetable. */
   exams?: PortalExams | null;
+  /** Null until the Mac first reads the results. */
+  results?: PortalResults | null;
 }
 
 /** The check runs twice a day: a report older than a day and a bit means it has stopped. */
@@ -254,4 +274,37 @@ export function examsLines(exams: PortalExams | null | undefined): Array<{ key: 
       const line = c.said ?? { title: `${c.label} end-sem: ${examWhen(c.portal)}`, body: seat ? `${seat}.` : "In your deadlines." };
       return { key: c.code, differs: c.state === "differs", ...line };
     });
+}
+
+/** History's card's first line; null before the Mac first reads the results. */
+export function resultsHeadline(results: PortalResults | null | undefined): Headline | null {
+  if (!results) return null;
+  switch (results.outcome) {
+    case "held":
+      return { tone: "warn", text: "The portal's grades didn't read right, so AcadKit kept them out." };
+    case "failed":
+      return { tone: "warn", text: `The last results read failed${results.note ? `: ${results.note}` : "."}` };
+  }
+  const differ = results.semesters.filter((r) => r.state === "differs" && !r.applied);
+  if (differ.length) {
+    return { tone: "bad", text: `${differ.map((r) => `Semester ${r.semester}`).join(" and ")}: the official grades aren't in your archive` };
+  }
+  const out = results.semesters.find((r) => r.state === "out");
+  if (out) return { tone: "warn", text: `Semester ${out.semester} results are out` };
+  if (results.provisional?.out) return { tone: "warn", text: "Provisional results are out on the portal" };
+  return { tone: "good", text: "Your archive has the official grades" };
+}
+
+/** History's card's lines: each semester whose official grades are new, then the portal's CGPA and credits. */
+export function resultsLines(results: PortalResults | null | undefined): Array<{ key: string; title: string; body: string }> {
+  if (results?.outcome !== "ok") return [];
+  const lines = results.semesters
+    .filter((r) => r.said)
+    .map((r) => ({ key: `sem-${r.semester}`, ...r.said! }));
+  const credits = results.credits;
+  if (results.cgpa != null || credits?.earned != null) {
+    const earned = credits?.earned != null ? `${credits.earned}${credits.required != null ? ` of ${credits.required}` : ""} credits earned.` : "";
+    lines.push({ key: "cgpa", title: results.cgpa != null ? `CGPA ${results.cgpa} on the portal` : "Credits on the portal", body: earned });
+  }
+  return lines;
 }

@@ -1,4 +1,4 @@
-import { countsInSgpa, GRADE_TABLE } from "@acadkit/core/grades";
+import { countsInSgpa, GRADE_POINTS as POINTS, sgpaOf } from "@acadkit/core/grades";
 import type { SemesterArchive, SubjectArchiveRow } from "@acadkit/core/types";
 
 /** Semesters before AcadKit, from the transcript, and what they say about you. */
@@ -44,8 +44,6 @@ export function subjectArea(code: string): Area | null {
 }
 
 // ---------- grades ----------
-
-const POINTS = new Map(GRADE_TABLE.map((g) => [g.grade as string, g.points]));
 
 /**
  * The middle of each grade's band out of 100 (O is 91–100 → 95.5). Only
@@ -132,14 +130,6 @@ function titleCase(s: string): string {
     .split(" ")
     .map((w, i) => (i > 0 && small.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
     .join(" ");
-}
-
-/** SGPA the SRM way: Σ points × credits over credit-bearing courses. */
-export function sgpaOf(rows: (Pick<TranscriptRow, "credits" | "grade"> & { code?: string })[]): { sgpa: number | null; credits: number } {
-  const counted = rows.filter((r) => countsInSgpa(r) && POINTS.has(r.grade));
-  const credits = counted.reduce((n, r) => n + r.credits, 0);
-  const points = counted.reduce((n, r) => n + r.credits * (POINTS.get(r.grade) ?? 0), 0);
-  return { sgpa: credits > 0 ? points / credits : null, credits };
 }
 
 /** A transcript semester as an archive to insert. */

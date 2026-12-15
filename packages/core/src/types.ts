@@ -246,6 +246,8 @@ export interface SubjectArchiveRow {
   attendance?: AttendancePattern;
   /** Every mark and the planned breakdown; semesters archived from 2026-10. */
   marks?: MarksPattern;
+  /** The grade is the university's, from the portal (scripts/portal-check.mjs), not a prediction. */
+  official?: boolean;
 }
 
 export interface SemesterArchive {

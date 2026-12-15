@@ -14,6 +14,9 @@ export const GRADE_TABLE: Array<{ grade: Grade; min: number; points: number }> =
   { grade: "F", min: 0, points: 0 },
 ];
 
+/** Each grade's points: "A+" → 9. A grade off the table (Ab, I, W, a withheld *) has none. */
+export const GRADE_POINTS: ReadonlyMap<string, number> = new Map(GRADE_TABLE.map((g) => [g.grade as string, g.points]));
+
 /** The epsilon is not cosmetic. */
 const BOUNDARY_EPSILON = 1e-9;
 
@@ -38,6 +41,14 @@ export function isNonGraded(code: string | null | undefined): boolean {
  */
 export function countsInSgpa(c: { code?: string | null; credits: number }): boolean {
   return c.credits > 0 && !isNonGraded(c.code);
+}
+
+/** SGPA the SRM way: Σ points × credits over credit-bearing, graded courses. */
+export function sgpaOf(rows: Array<{ code?: string | null; credits: number; grade: string }>): { sgpa: number | null; credits: number } {
+  const counted = rows.filter((r) => countsInSgpa(r) && GRADE_POINTS.has(r.grade));
+  const credits = counted.reduce((n, r) => n + r.credits, 0);
+  const points = counted.reduce((n, r) => n + r.credits * (GRADE_POINTS.get(r.grade) ?? 0), 0);
+  return { sgpa: credits > 0 ? points / credits : null, credits };
 }
 
 export const GRADE_COLORS: Record<Grade, string> = {

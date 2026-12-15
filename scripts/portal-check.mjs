@@ -3,19 +3,22 @@
  * The portal check, started by the launch agent com.acadkit.portalcheck at 13:00, 18:00
  * and every half hour; scripts/lib/portal.mjs decides whether a run is due. It signs in
  * to the student portal in AcadKit's own Chrome profile, reads Attendance Details, the
- * Academic Calendar and, once a day, Internal Mark Details and the Exam Time Table, checks
- * them against mine (packages/core/src/portalCheck.ts, portalMarks.ts, portalCalendar.ts,
- * portalExams.ts) and leaves the report for the app and the pushes.
+ * Academic Calendar and, once a day, Internal Mark Details and the Exam Time Table, and in
+ * January, June and July the results. It checks them against mine
+ * (packages/core/src/portalCheck.ts, portalMarks.ts, portalCalendar.ts, portalExams.ts,
+ * portalResults.ts) and leaves the report for the app and the pushes.
  *
  *   npm run portal:check                   a due check, as the agent runs it
  *   npm run portal:check -- --force        now, the daily pages included, whatever the schedule says
  *   npm run portal:check -- --dry-run      read and check now, save nothing, print the report
  *   npm run portal:check -- --mode shadow  as if Settings said so
+ *   npm run portal:check -- --results      read the results too, whatever the month
  *
  * In shadow mode it changes nothing in AcadKit: the report is all it leaves. With the
  * check on, the portal's attendance becomes the snapshot, a mark new on the portal joins
  * mine, a mark the portal gave me follows it, the college's calendar sets the semester's
- * days, and each end-sem becomes a deadline. A mark or deadline I typed is never changed.
+ * days, each end-sem becomes a deadline, and an archived semester takes its official grades.
+ * A mark or deadline I typed is never changed.
  */
 import { mkdir, readdir, readlink, rm, stat } from "node:fs/promises";
 import path from "node:path";
@@ -27,6 +30,7 @@ import { checkSubject, describeCheck, heldHours } from "@acadkit/core/portalChec
 import { checkMarks, describeMark, scoreText } from "@acadkit/core/portalMarks";
 import { describeCalendar, planCalendar, problemsWithCalendar } from "@acadkit/core/portalCalendar";
 import { checkExam, describeExam, examDue, examSource, EXAM_SOURCE } from "@acadkit/core/portalExams";
+import { checkResults, describeResult, officialSummary, problemsWithGrades } from "@acadkit/core/portalResults";
 import { subjectShort } from "@acadkit/core/subjectShort";
 import { reportJobs } from "./lib/jobs.mjs";
 import { macClient } from "./lib/mac-client.mjs";
@@ -49,8 +53,11 @@ import {
   readAttendance,
   readCalendarTable,
   readExamTable,
+  readGradesTables,
   readMarkComponents,
   readMarkTotals,
+  readProvisional,
+  resultsMonth,
   saveJson,
   STATE_DIR,
 } from "./lib/portal.mjs";
@@ -60,6 +67,7 @@ const READINGS_FILE = path.join(STATE_DIR, "portal-readings.json");
 const MARKS_FILE = path.join(STATE_DIR, "portal-marks.json");
 const CALENDAR_FILE = path.join(STATE_DIR, "portal-calendar.json");
 const EXAMS_FILE = path.join(STATE_DIR, "portal-exams.json");
+const RESULTS_FILE = path.join(STATE_DIR, "portal-results.json");
 const LOCK = path.join(STATE_DIR, "portal-check.lock");
 const SHOTS = path.join(STATE_DIR, "portal-shots");
 const RUN_MS = 3 * 60_000;
@@ -88,8 +96,9 @@ if (mode !== "shadow" && mode !== "on") process.exit(0);
 const state = await loadJson(STATE_FILE, {});
 const now = new Date();
 const when = due(state, now, { force: flag("force") || dryRun });
-// Marks and the exam timetable: once a day.
+// Marks and the exam timetable: once a day. The results too, in the months they come out.
 const daily = flag("force") || dryRun || marksDue(state, now);
+const withResults = daily && (resultsMonth(now) || flag("results"));
 if (!when.go) {
   if (flag("verbose")) log(when.why);
   process.exit(0);
@@ -123,11 +132,14 @@ let marks = marksKept.section ?? null;
 // The last calendar and exam reads, for the report when this run doesn't reach them.
 let calendar = await loadJson(CALENDAR_FILE, null);
 let exams = await loadJson(EXAMS_FILE, null);
+// The last results read, and the semesters it listed: one new since is announced.
+const resultsKept = await loadJson(RESULTS_FILE, {});
+let results = resultsKept.section ?? null;
 let read = null;
 let subjectsQuery = null;
 
 try {
-  read = await readPortal(daily);
+  read = await readPortal(daily, withResults);
   ({ outcome } = read);
   note = read.note ?? null;
   // First, so that with the check on the attendance below counts on the college's day orders.
@@ -184,7 +196,23 @@ if (read?.exams) {
   }
 }
 
-const report = buildReport({ at, mode, outcome, note, subjects, unmatched, marks, calendar, exams });
+if (read?.results) {
+  let archives = [];
+  try {
+    [results, archives] = await checkResultsAll(read.results, resultsKept.seen ?? null);
+  } catch (err) {
+    results = { at, outcome: "failed", note: firstLine(err), semesters: [] };
+  }
+  log(`results ${results.outcome}${results.note ? `: ${results.note}` : ""}`);
+  if (!dryRun && results.outcome === "ok" && mode === "on") {
+    await applyResults(results, archives, read.results.grades).catch((err) => {
+      results.note = `couldn't update the archive: ${firstLine(err)}`;
+      log(results.note);
+    });
+  }
+}
+
+const report = buildReport({ at, mode, outcome, note, subjects, unmatched, marks, calendar, exams, results });
 if (dryRun) {
   console.log(JSON.stringify(report, null, 2));
   await releaseLock();
@@ -201,6 +229,10 @@ try {
   }
   if (read?.calendar) await saveJson(CALENDAR_FILE, calendar);
   if (read?.exams) await saveJson(EXAMS_FILE, exams);
+  if (read?.results) {
+    const seen = results.outcome === "ok" ? read.results.grades.semesters.map((s) => s.semester) : (resultsKept.seen ?? null);
+    await saveJson(RESULTS_FILE, { section: results, seen });
+  }
   await upload(report);
 } catch (err) {
   log(`couldn't save: ${err.message}`);
@@ -217,7 +249,7 @@ process.exit(0);
  * Sign in if needed and read Attendance Details and the calendar, and the daily pages when
  * asked. Only the pages scripts/lib/portal.mjs allows can load.
  */
-async function readPortal(daily) {
+async function readPortal(daily, withResults) {
   const ctx = await chromium.launchPersistentContext(PROFILE, {
     channel: "chrome",
     headless: false,
@@ -270,7 +302,8 @@ async function readPortal(daily) {
     const calendarRead = await readCalendar(page).catch((err) => ({ error: firstLine(err) }));
     const marksRead = daily ? await readMarks(page).then((list) => ({ subjects: list }), (err) => ({ error: firstLine(err) })) : null;
     const examsRead = daily ? await readExams(page).then((list) => ({ exams: list }), (err) => ({ error: firstLine(err) })) : null;
-    return { outcome: "ok", rows: attendance, marks: marksRead, calendar: calendarRead, exams: examsRead };
+    const resultsRead = withResults ? await readResults(page).catch((err) => ({ error: firstLine(err) })) : null;
+    return { outcome: "ok", rows: attendance, marks: marksRead, calendar: calendarRead, exams: examsRead, results: resultsRead };
   } finally {
     await ctx.close();
   }
@@ -398,6 +431,35 @@ async function readExams(page) {
     throw new Error("couldn't find the exam timetable");
   }
   return readExamTable(found.table);
+}
+
+/** Every table on the page, as cell text. */
+function pageTables(page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll("table")].map((t) => ({
+      headers: [...t.querySelectorAll("th")].map((th) => th.innerText.replace(/\s+/g, " ").trim()),
+      rows: [...t.querySelectorAll("tbody tr")].map((tr) => [...tr.children].map((td) => td.innerText.replace(/\s+/g, " ").trim())),
+    }))
+  );
+}
+
+/** Opens a report from the menu and returns its tables. */
+async function openReport(page, name, file) {
+  const [response] = await Promise.all([
+    page.waitForResponse((r) => r.url().includes(file), { timeout: 30_000 }),
+    page.getByText(name, { exact: true }).first().click(),
+  ]);
+  if (isFirewallPage(await response.text())) throw new Error(`the portal's firewall turned ${name} away`);
+  if (!response.ok()) throw new Error(`${name} answered ${response.status()}`);
+  await page.waitForLoadState("networkidle");
+  return pageTables(page);
+}
+
+/** Grade / Mark & Credit, then Examination Results, the provisional page. */
+async function readResults(page) {
+  const grades = readGradesTables(await openReport(page, "Grade / Mark & Credit", "/students/report/studentMarksCredits.jsp"));
+  const provisional = readProvisional(await openReport(page, "Examination Results", "/students/transaction/onlineResult.jsp"));
+  return { grades, provisional };
 }
 
 /**
@@ -623,6 +685,37 @@ async function checkExamsAll(read) {
     exams,
     unmatched,
   };
+}
+
+/**
+ * Each semester's official grades against my archive of it, and the archives read, which
+ * stay out of the report. `seen`: the semesters the last read listed.
+ */
+async function checkResultsAll(read, seen) {
+  if (read.error) return [{ at, outcome: "failed", note: read.error, semesters: [] }, []];
+  const problems = problemsWithGrades(read.grades);
+  if (problems.length) return [{ at, outcome: "held", note: problems.join("; "), semesters: [] }, []];
+  const archives = await rows(supabase.from("semester_archives").select("id,label,sgpa,summary").eq("device_id", pin));
+  const semesters = checkResults(read.grades, archives, seen).map((r) => ({ ...r, said: describeResult(r) }));
+  // Never the name or register number the provisional page shows.
+  const provisional = { held: read.provisional.held, out: read.provisional.out, courses: read.provisional.courses };
+  return [{ at, outcome: "ok", note: null, semesters, cgpa: read.grades.cgpa, credits: read.grades.credits, provisional }, archives];
+}
+
+/** With the check on, an archived semester takes the official grades and SGPA. */
+async function applyResults(section, archives, grades) {
+  for (const r of section.semesters) {
+    if (r.state !== "differs" || !r.archive) continue;
+    const archive = archives.find((a) => a.id === r.archive.id);
+    const semester = grades.semesters.find((s) => s.semester === r.semester);
+    const { error } = await supabase
+      .from("semester_archives")
+      .update({ summary: officialSummary(archive.summary, semester), ...(r.sgpa != null ? { sgpa: r.sgpa } : {}) })
+      .eq("id", r.archive.id);
+    if (error) throw new Error(`Semester ${r.semester}: ${error.message}`);
+    r.applied = true;
+    r.said = describeResult(r, true);
+  }
 }
 
 /** With the check on, each end-sem new on the portal becomes a deadline, and one the portal gave me follows it. One I typed is never changed. */

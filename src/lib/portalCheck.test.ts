@@ -8,6 +8,8 @@ import {
   examsHeadline,
   examsLines,
   headline,
+  resultsHeadline,
+  resultsLines,
   marksHeadline,
   marksWorthSaying,
   portalPercentage,
@@ -16,6 +18,8 @@ import {
   type PortalCheckReport,
   type PortalExamCheck,
   type PortalExams,
+  type PortalResultCheck,
+  type PortalResults,
   type PortalCheckSubject,
   type PortalMarkCheck,
   type PortalMarks,
@@ -215,5 +219,51 @@ describe("the exams card", () => {
       { key: "A", differs: false, title: "DAA end-sem: Wed, 12 May, 9:30 AM to 12:30 PM", body: "Hall H101, seat 14." },
       { key: "B", differs: false, title: "OS end-sem: Fri, 14 May, 9:30 AM to 12:30 PM", body: "Hall H101, seat 14." },
     ]);
+  });
+});
+
+describe("the results card", () => {
+  const sem = (semester: number, state: PortalResultCheck["state"], over: Partial<PortalResultCheck> = {}): PortalResultCheck => ({
+    semester,
+    sgpa: 7.5,
+    archive: null,
+    changes: [],
+    grades: [],
+    state,
+    said: null,
+    ...over,
+  });
+  const results = (semesters: PortalResultCheck[], over: Partial<PortalResults> = {}): PortalResults => ({
+    at: "2027-01-20T18:02:00+05:30",
+    outcome: "ok",
+    note: null,
+    semesters,
+    cgpa: 7.95,
+    credits: { registered: 63, earned: 63, required: 163 },
+    provisional: { held: null, out: false },
+    ...over,
+  });
+  const said = { title: "Semester 3 results: SGPA 7.5", body: "AcadKit had 5.1." };
+
+  it("leads with a semester whose official grades aren't in the archive yet", () => {
+    expect(resultsHeadline(results([sem(2, "match"), sem(3, "differs", { said })]))).toEqual({
+      tone: "bad",
+      text: "Semester 3: the official grades aren't in your archive",
+    });
+    expect(resultsHeadline(results([sem(3, "differs", { said, applied: true })]))).toEqual({ tone: "good", text: "Your archive has the official grades" });
+    expect(resultsHeadline(results([sem(4, "out", { said })]))).toEqual({ tone: "warn", text: "Semester 4 results are out" });
+    expect(resultsHeadline(results([sem(2, "match")], { provisional: { held: "NOV 2026", out: true } }))).toEqual({
+      tone: "warn",
+      text: "Provisional results are out on the portal",
+    });
+    expect(resultsHeadline(null)).toBeNull();
+  });
+
+  it("lists each semester with news, then the portal's CGPA and credits", () => {
+    expect(resultsLines(results([sem(2, "match"), sem(3, "differs", { said })]))).toEqual([
+      { key: "sem-3", ...said },
+      { key: "cgpa", title: "CGPA 7.95 on the portal", body: "63 of 163 credits earned." },
+    ]);
+    expect(resultsLines(results([], { outcome: "held" }))).toEqual([]);
   });
 });
