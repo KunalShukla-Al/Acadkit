@@ -323,7 +323,7 @@ const states = new Map();
 // `unread`: fixture paths the search index can't read fully, set through /__search-index: `noText`
 // for a scan with nothing legible, `later` for a file added since the index last ran, `part` for a
 // long file read in part.
-const freshState = () => ({ db: structuredClone(SEED), stored: new Map(), asks: [], searches: [], unread: { noText: [], later: [], part: [] } });
+const freshState = () => ({ db: structuredClone(SEED), stored: new Map(), asks: [], searches: [], unread: { noText: [], later: [], part: [] }, factors: new Map() });
 const stateKey = (req) => String(req.headers["x-mock-db"] ?? "");
 function stateOf(req) {
   if (!states.has(stateKey(req))) states.set(stateKey(req), freshState());
@@ -579,7 +579,7 @@ const server = createServer((req, res) => {
   if (u.pathname.startsWith("/auth/v1/")) {
     let raw = "";
     req.on("data", (c) => (raw += c));
-    return req.on("end", () => authReply(req, res, u, raw));
+    return req.on("end", () => authReply(req, res, u, raw, state));
   }
 
   // ---- storage (study files) ---- Serves the real study folder from this Mac, so /files previews with real names and sizes.
@@ -665,11 +665,86 @@ const NEW_USER = "11111111-1111-4111-8111-111111111111";
 
 /** Which account a request comes from: the access token names it. */
 function userOf(req) {
-  return (req.headers.authorization || "").match(/mock-access-token\.([0-9a-f-]{36})/)?.[1] ?? SEEDED_USER;
+  return (req.headers.authorization || "").match(/mock-access-token\.(?:[A-Za-z0-9_-]+\.)?([0-9a-f-]{36})/)?.[1] ?? SEEDED_USER;
 }
 
-function authReply(req, res, u, raw) {
+/** "aal2" once the session gave an authenticator's code: the token carries it the way a real one does, in its middle part. */
+function levelOf(req) {
+  const middle = (req.headers.authorization || "").match(/mock-access-token\.([A-Za-z0-9_-]+)\.[0-9a-f-]{36}/)?.[1];
+  try {
+    return JSON.parse(Buffer.from(middle ?? "", "base64url").toString()).aal === "aal2" ? "aal2" : "aal1";
+  } catch {
+    return "aal1";
+  }
+}
+
+/** The code the mock refuses, so a spec can type a wrong one; any other six digits pass. */
+const WRONG_CODE = "000000";
+
+function sessionOf(uid, email, aal, state) {
+  const factors = state.factors.get(uid) ?? [];
+  const claims = Buffer.from(JSON.stringify({ sub: uid, role: "authenticated", aal })).toString("base64url");
+  return {
+    access_token: aal === "aal2" ? `mock-access-token.${claims}.${uid}` : `mock-access-token.${uid}`,
+    refresh_token: `mock-refresh-token.${uid}${aal === "aal2" ? ".aal2" : ""}`,
+    token_type: "bearer",
+    expires_in: 3600,
+    expires_at: Math.floor(Date.now() / 1000) + 3600,
+    user: {
+      id: uid,
+      aud: "authenticated",
+      role: "authenticated",
+      email,
+      app_metadata: {},
+      user_metadata: {},
+      factors,
+      created_at: new Date().toISOString(),
+    },
+  };
+}
+
+/** Two-step sign-in's endpoints: enrol, challenge, verify, remove. */
+function factorReply(req, res, u, raw, state) {
+  const uid = userOf(req);
+  const factors = state.factors.get(uid) ?? [];
+  state.factors.set(uid, factors);
+  const json = (code, body) => res.writeHead(code, { "content-type": "application/json" }).end(JSON.stringify(body));
+  const [, id, step] = u.pathname.match(/^\/auth\/v1\/factors(?:\/([^/]+))?(?:\/(challenge|verify))?$/) ?? [];
+  const now = new Date().toISOString();
+  if (req.method === "POST" && !id) {
+    const factor = { id: crypto.randomUUID(), friendly_name: JSON.parse(raw || "{}").friendly_name ?? "", factor_type: "totp", status: "unverified", created_at: now, updated_at: now };
+    factors.push(factor);
+    const secret = "JBSWY3DPEHPK3PXP";
+    return json(200, {
+      id: factor.id,
+      type: "totp",
+      friendly_name: factor.friendly_name,
+      totp: {
+        qr_code: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="#fff"/><rect x="2" y="2" width="4" height="4" fill="#000"/></svg>',
+        secret,
+        uri: `otpauth://totp/AcadKit:you@localhost.mock?secret=${secret}&issuer=AcadKit`,
+      },
+    });
+  }
+  const factor = factors.find((f) => f.id === id);
+  if (!factor) return json(404, { code: 404, error_code: "mfa_factor_not_found", msg: "Factor not found" });
+  if (req.method === "POST" && step === "challenge") return json(200, { id: crypto.randomUUID(), type: "totp", expires_at: Math.floor(Date.now() / 1000) + 300 });
+  if (req.method === "POST" && step === "verify") {
+    if (JSON.parse(raw || "{}").code === WRONG_CODE) return json(422, { code: 422, error_code: "mfa_verification_failed", msg: "Invalid TOTP code entered" });
+    factor.status = "verified";
+    return json(200, sessionOf(uid, "you@localhost.mock", "aal2", state));
+  }
+  if (req.method === "DELETE") {
+    state.factors.set(uid, factors.filter((f) => f.id !== id));
+    return json(200, { id });
+  }
+  json(405, { code: 405, msg: "Method not allowed" });
+}
+
+function authReply(req, res, u, raw, state) {
+  if (u.pathname.startsWith("/auth/v1/factors")) return factorReply(req, res, u, raw, state);
   let uid = userOf(req);
+  let aal = levelOf(req);
   let email = "you@localhost.mock";
   if (u.pathname.endsWith("/token") && raw) {
     try {
@@ -677,40 +752,26 @@ function authReply(req, res, u, raw) {
       if (body.email) {
         email = body.email;
         uid = /^new/i.test(email) ? NEW_USER : SEEDED_USER;
+        aal = "aal1";
       } else {
         // A refresh: the e2e tests pin the clock past this token's expiry,
-        // so the app swaps it straight away. Same account as before.
-        uid = String(body.refresh_token ?? "").match(/mock-refresh-token\.([0-9a-f-]{36})/)?.[1] ?? uid;
+        // so the app swaps it straight away. Same account and level as before.
+        const token = String(body.refresh_token ?? "");
+        uid = token.match(/mock-refresh-token\.([0-9a-f-]{36})/)?.[1] ?? uid;
+        aal = token.endsWith(".aal2") ? "aal2" : "aal1";
       }
     } catch {
       /* not JSON: keep the account from the access token */
     }
   }
-  {
-    const session = {
-      access_token: `mock-access-token.${uid}`,
-      refresh_token: `mock-refresh-token.${uid}`,
-      token_type: "bearer",
-      expires_in: 3600,
-      expires_at: Math.floor(Date.now() / 1000) + 3600,
-      user: {
-        id: uid,
-        aud: "authenticated",
-        role: "authenticated",
-        email,
-        app_metadata: {},
-        user_metadata: {},
-        created_at: new Date().toISOString(),
-      },
-    };
-    res.writeHead(200, { "content-type": "application/json" });
-    // A reset request answers with nothing, whatever the address (the real one doesn't say either).
-    if (u.pathname.endsWith("/recover")) return res.end("{}");
-    // A password change answers with the account.
-    if (u.pathname.endsWith("/user") && req.method === "PUT") return res.end(JSON.stringify(session.user));
-    // /logout returns no body; everything else (/token, /verify) gets the session.
-    res.end(u.pathname.includes("logout") ? "" : JSON.stringify(session));
-  }
+  const session = sessionOf(uid, email, aal, state);
+  res.writeHead(200, { "content-type": "application/json" });
+  // A reset request answers with nothing, whatever the address (the real one doesn't say either).
+  if (u.pathname.endsWith("/recover")) return res.end("{}");
+  // A password change answers with the account.
+  if (u.pathname.endsWith("/user") && req.method === "PUT") return res.end(JSON.stringify(session.user));
+  // /logout returns no body; everything else (/token, /verify, /user) gets the session.
+  res.end(u.pathname.includes("logout") ? "" : JSON.stringify(session));
 }
 
 function handleRest(req, res, u, { db }) {

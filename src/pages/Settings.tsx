@@ -14,6 +14,7 @@ import {
   Globe,
   HeartPulse,
   Library,
+  LockKeyhole,
   LogOut,
   Monitor,
   Moon,
@@ -58,6 +59,8 @@ import {
 } from "@/hooks/useData";
 import { updateSettings as apiUpdateSettings } from "@/api/settings";
 import { signOut } from "@/lib/auth";
+import { authenticator } from "@/lib/secondFactor";
+import { TwoStep } from "@/components/settings/two-step";
 import { describePending } from "@/lib/autoMark";
 import { COMMIT, notesFor, VERSION } from "@/lib/release";
 import { formatSize } from "@/lib/studyFiles";
@@ -602,6 +605,18 @@ function HapticsRow() {
   );
 }
 
+/** Two-step sign-in, folded away: on or off at a glance. */
+function TwoStepCard() {
+  const { session } = useSession();
+  return (
+    <div className="card overflow-hidden p-0">
+      <Disclosure icon={<Glyph icon={LockKeyhole} />} title="Two-step sign-in" detail={authenticator(session) ? "On" : "Off"}>
+        <TwoStep />
+      </Disclosure>
+    </div>
+  );
+}
+
 /** Settings, opened from the corner: who you are, then one short row per setting, the long lists folded away. */
 export default function Settings() {
   return (
@@ -610,6 +625,7 @@ export default function Settings() {
 
       <Section title="Account">
         <ProfileCard />
+        <TwoStepCard />
       </Section>
 
       <Section title="Portal">

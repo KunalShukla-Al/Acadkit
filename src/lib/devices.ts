@@ -28,6 +28,7 @@ export function chooseDevice(current: string | null, owned: string[]): string | 
 export type EntryScreen =
   | "holding" // nothing decided yet - a bare themed screen
   | "sign-in"
+  | "code" // signed in with the password; the authenticator's code is still to come (secondFactor.ts)
   | "onboarding"
   | "app";
 
@@ -36,12 +37,15 @@ export function entryScreen(state: {
   /** True until the stored auth session has been read back. */
   sessionLoading: boolean;
   signedIn: boolean;
+  /** The account has an authenticator this session hasn't given a code from yet. */
+  needsCode?: boolean;
   pin: string | null;
   /** True once the account's claimed PINs have been looked up. */
   devicesResolved: boolean;
 }): EntryScreen {
   if (state.sessionLoading) return "holding";
   if (!state.signedIn) return "sign-in";
+  if (state.needsCode) return "code";
   if (state.pin) return "app";
   return state.devicesResolved ? "onboarding" : "holding";
 }

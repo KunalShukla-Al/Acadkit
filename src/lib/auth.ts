@@ -2,6 +2,7 @@ import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { unsubscribeFromPush } from "@/lib/push";
 import { recoveryRedirect, type RecoveryReturn } from "@/lib/recovery";
+import { authenticator, needsCode } from "@/lib/secondFactor";
 
 /** Email + password. The only email AcadKit sends is a password-reset link, on request. */
 
@@ -42,8 +43,10 @@ export async function requestPasswordReset(email: string): Promise<void> {
  * Turn a reset link's return into a session. Any account already signed in on
  * this device is signed out first, so its data is cleared the way any account
  * change clears it (useAuthReset) instead of lingering under the new one.
+ * Resolves to the authenticator whose code must come before a new password
+ * can be set, for an account with two-step sign-in.
  */
-export async function completeRecovery(link: Exclude<RecoveryReturn, { kind: "failed" }>): Promise<void> {
+export async function completeRecovery(link: Exclude<RecoveryReturn, { kind: "failed" }>): Promise<string | null> {
   const { data: current } = await supabase.auth.getSession();
   if (current.session) await supabase.auth.signOut({ scope: "local" });
   const { error } =
@@ -54,6 +57,8 @@ export async function completeRecovery(link: Exclude<RecoveryReturn, { kind: "fa
     if (isAuthRetryableFetchError(error)) throw new Error("Couldn't reach AcadKit. Check your connection and try again.");
     throw new Error("This link has expired or was already used.");
   }
+  const { data } = await supabase.auth.getSession();
+  return needsCode(data.session) ? (authenticator(data.session)?.id ?? null) : null;
 }
 
 /** Set the signed-in account's password: the last step of a reset. */
