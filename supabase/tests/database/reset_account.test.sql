@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(10);
+select plan(11);
 
 insert into auth.users (id, aud, role, email) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'authenticated', 'authenticated', 'a@reset.test'),
@@ -35,6 +35,8 @@ insert into money_entries (device_id, key, account, direction, kind, date, amoun
   ('rst-b', 'manual:1', 'cash', 'out', 'cash', '2026-12-13', 4000, 'Tea', 'manual');
 insert into money_rules (device_id, party_key, category) values ('rst-a', 'TEA', 'Food out');
 insert into money_settings (device_id, budget_paise) values ('rst-a', 3000000);
+insert into classroom_posts (device_id, message_id, kind, title, posted_at) values
+  ('rst-a', '<1@classroom>', 'material', 'Unit 1 notes', now()), ('rst-b', '<1@classroom>', 'material', 'Unit 1 notes', now());
 
 -- signed out
 set local role anon;
@@ -70,6 +72,7 @@ select is(
     + (select count(*) from money_settings where device_id = 'rst-a')::int,
   0, 'A''s Money is gone'
 );
+select is((select count(*) from classroom_posts where device_id = 'rst-a')::int, 0, 'A''s Classroom materials are gone');
 select is((select count(*) from device_owners where device_id = 'rst-a')::int, 1, 'A stays signed in');
 select is(
   (select count(*) from subjects where device_id = 'rst-b')::int

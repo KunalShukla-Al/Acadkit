@@ -7,10 +7,15 @@ each one within 2 minutes of it arriving, so a deadline reaches AcadKit before I
 
 - A new assignment or question with a due date shows on Today as a suggested deadline within
   2 minutes while the Mac is awake.
+- An announcement that dates a test ("CT-1 on 25 Jan at 10 AM") shows as a suggested exam the same
+  way.
 - An email I delete still gets read, from whichever mailbox Mail has it in.
+- A new material shows on its subject's page in Study under "From Classroom", as a link into
+  Classroom (the Classroom app on an iPhone).
 - Every Classroom post, announcements too, is kept on the Mac in `posts.jsonl`.
 - No email text leaves the Mac. Only the suggestion's fields do: course code, title, due date,
-  class name and the due line it was read from.
+  class name and the due line it was read from. A material sends its title, class, course code,
+  when it was posted and its link.
 
 ## How it works
 
@@ -33,8 +38,22 @@ The first run starts after the newest email, so no past posts are read.
 | Course code | One in the class name, else the one subject of mine the class name holds, else one in the body |
 | Due | The first "Due …" that reads as a date: "Jan 15, 11:59 PM", "15 Jan", "tomorrow". With no time it's 11:59 PM; with no year, the next one on or after the email |
 | Type | Lab when the title says lab, experiment or record, else assignment |
+| Test | In an announcement: a test named the way SRM does (Cycle Test 1, CT-1, FT-II, Quiz 2, Model exam, viva) with a date within the next 160 characters: "25 Jan", "January 28th", "25/01", "30.01.2027", "tomorrow", "on Monday". The body first, then the subject line. 9:30 AM unless a time follows |
 
-An email whose subject is in no shape seen before is kept as `other` and suggests nothing.
+A test suggestion is an exam named as the announcement names it ("CT-1"). A date already past, or
+one the words before it give to marks, results or answer sheets ("CT-1 marks on 20 Jan"), suggests
+nothing. A time such as "10.10 am" is never read as a date. An email whose subject is in no shape
+seen before is kept as `other`, and suggests a test only when its body dates one.
+
+## Materials
+
+- A `New material` email becomes a row in `classroom_posts` (migration 079), one per Message-ID.
+- The link is the first classroom.google.com page of a class (`/c/…`) among the email's links,
+  the HTML's hrefs or the URLs written in the text, found inside a redirect too. Its query
+  string, which only tracks, is dropped. A material with no such link shows its title alone.
+- The subject's page shows the newest five, and Show all opens the rest. Hiding one deletes its
+  row; the email is never read again, so it stays hidden.
+- Reset clears them. Export leaves them out: they're links to Classroom, which keeps the posts.
 
 ## Suggestions
 

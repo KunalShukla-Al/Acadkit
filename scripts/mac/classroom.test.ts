@@ -64,7 +64,7 @@ describe.skipIf(process.platform !== "darwin")("classroom.sh", () => {
     expect(r.cursor).toEqual({ mail: 500, mailPending: [] });
   });
 
-  it("suggests an assignment's deadline, keeps every post once, and ignores other senders", () => {
+  it("suggests an assignment's deadline and an announced test, keeps every post once, and ignores other senders", () => {
     sql(`insert into messages values (501, 1), (502, 1), (503, 2), (504, 3), (505, 1);`);
     writeFileSync(path.join(inbox, "501.emlx"), ASSIGNMENT);
     writeFileSync(path.join(inbox, "502.emlx"), ANNOUNCEMENT);
@@ -79,7 +79,7 @@ describe.skipIf(process.platform !== "darwin")("classroom.sh", () => {
       { kind: "assignment", title: "Lab 3 record", code: "21CSC204J", due: "2027-01-15T23:59:00+05:30" },
       { kind: "announcement", title: "CT-1 on Monday", code: "21CSC204J", due: null },
     ]);
-    expect(r.plan.suggestions.map((s: { payload: { label: string } }) => s.payload.label)).toEqual(["Lab 3 record"]);
+    expect(r.plan.suggestions.map((s: { payload: { label: string } }) => s.payload.label)).toEqual(["Lab 3 record", "CT-1"]);
     expect(r.cursor).toEqual({ mail: 505, mailPending: [] });
     expect(posts().map((p) => p.title)).toEqual(["Lab 3 record", "CT-1 on Monday"]);
   });
@@ -97,9 +97,37 @@ describe.skipIf(process.platform !== "darwin")("classroom.sh", () => {
     expect(run().plan.posts).toEqual([]);
   });
 
+  it("keeps a material for its subject's page in Study, with the link into Classroom", () => {
+    sql(`insert into messages values (507, 1);`);
+    writeFileSync(
+      path.join(inbox, "507.emlx"),
+      emlx({
+        subject: 'New material: "Unit 2 notes"',
+        id: "<a4@classroom.google.com>",
+        from: FROM,
+        date: "Tue, 12 Jan 2027 10:00:00 +0530",
+        plain: "Notification settings DAA 21CSC204J: Sem-4 / A\n\nNEW MATERIAL\n\nUnit 2 notes\n\nOpen https://classroom.google.com/c/AAA/m/BBB/details?hl=en",
+      })
+    );
+    const r = run();
+    expect(r.plan.suggestions).toEqual([]);
+    expect(r.plan.materials).toEqual([
+      {
+        device_id: "dry",
+        message_id: "<a4@classroom.google.com>",
+        kind: "material",
+        subject_code: "21CSC204J",
+        class_name: "DAA 21CSC204J: Sem-4 / A",
+        title: "Unit 2 notes",
+        link: "https://classroom.google.com/c/AAA/m/BBB/details",
+        posted_at: "2027-01-12T04:30:00.000Z",
+      },
+    ]);
+  });
+
   it("leaves no copy of an email in the state folder but the posts it kept", () => {
     expect(existsSync(path.join(state, "mail-in"))).toBe(false);
     expect(existsSync(path.join(state, "mail-ids"))).toBe(false);
-    expect(posts()).toHaveLength(3);
+    expect(posts()).toHaveLength(4);
   });
 });

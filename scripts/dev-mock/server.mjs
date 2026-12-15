@@ -309,6 +309,11 @@ const SEED = {
   money_upcoming: [],
   money_subscriptions: [],
   money_settings: [],
+  // Migration 079: Classroom's materials, read from its emails on the Mac.
+  classroom_posts: [
+    { id: uid("cls", 1), device_id: PIN, message_id: "<m1@classroom.google.com>", kind: "material", subject_code: "21CSC202J", class_name: "OS 21CSC202J", title: "Unit 2 slides", link: "https://classroom.google.com/c/AAA/m/BBB/details", posted_at: `${SEED_DAY}T04:30:00.000Z` },
+    { id: uid("cls", 2), device_id: PIN, message_id: "<m2@classroom.google.com>", kind: "material", subject_code: "21CSC202J", class_name: "OS 21CSC202J", title: "Lab manual", link: null, posted_at: `${SEED_DAY}T03:30:00.000Z` },
+  ],
 };
 
 /**
