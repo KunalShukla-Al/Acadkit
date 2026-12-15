@@ -64,7 +64,7 @@ describe.skipIf(process.platform !== "darwin")("classroom.sh", () => {
     expect(r.cursor).toEqual({ mail: 500, mailPending: [] });
   });
 
-  it("suggests an assignment's deadline, keeps every post once, and ignores other senders", () => {
+  it("suggests an assignment's deadline and an announced test, keeps every post once, and ignores other senders", () => {
     sql(`insert into messages values (501, 1), (502, 1), (503, 2), (504, 3), (505, 1);`);
     writeFileSync(path.join(inbox, "501.emlx"), ASSIGNMENT);
     writeFileSync(path.join(inbox, "502.emlx"), ANNOUNCEMENT);
@@ -79,7 +79,7 @@ describe.skipIf(process.platform !== "darwin")("classroom.sh", () => {
       { kind: "assignment", title: "Lab 3 record", code: "21CSC204J", due: "2027-01-15T23:59:00+05:30" },
       { kind: "announcement", title: "CT-1 on Monday", code: "21CSC204J", due: null },
     ]);
-    expect(r.plan.suggestions.map((s: { payload: { label: string } }) => s.payload.label)).toEqual(["Lab 3 record"]);
+    expect(r.plan.suggestions.map((s: { payload: { label: string } }) => s.payload.label)).toEqual(["Lab 3 record", "CT-1"]);
     expect(r.cursor).toEqual({ mail: 505, mailPending: [] });
     expect(posts().map((p) => p.title)).toEqual(["Lab 3 record", "CT-1 on Monday"]);
   });

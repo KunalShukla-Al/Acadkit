@@ -2,7 +2,8 @@
  * Google Classroom's notification emails, read for scripts/classroom.mjs. The subject line names
  * the post: New assignment: "Lab 3 record". The body names the class after "Notification
  * settings", then the post, with "Due Jan 15, 11:59 PM" for work that has a due date. A new
- * assignment or question with one becomes a deadline suggestion.
+ * assignment or question with one becomes a deadline suggestion, and so does a test an
+ * announcement names with its date ("CT-1 on 25 Jan").
  */
 import { subjectShort } from "../../packages/core/src/subjectShort.ts";
 import { deadlineKey } from "./suggestions.mjs";
@@ -67,6 +68,88 @@ export function dueOf(body, sentAt) {
   return null;
 }
 
+/** The tests a class announces, by the names SRM gives them: Cycle Test 1, CT-1, FT-II, Quiz 2, Model exam. */
+const TEST = new RegExp(
+  String.raw`\b(?:((?:cycle|class|unit|surprise|formative|model|mid[-\s]?term|internal)\s*(?:test|exam|assessment)|quiz|viva(?:\s*voce)?)|(CT|FT|FA)(?=\s*[-–]?\s*(?:[1-4]|IV|I{1,3})\b))(?:\s*[-–]?\s*([1-4]|IV|I{1,3})\b)?`,
+  "gi"
+);
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+
+/** "CT-1", "FT-II", "Cycle test 1", "Quiz": how a test is named in a suggestion. */
+function testLabel(words, abbr, number) {
+  if (abbr) return `${abbr.toUpperCase()}-${number.toUpperCase()}`;
+  const name = words.replace(/\s+/g, " ").toLowerCase();
+  return `${name[0].toUpperCase()}${name.slice(1)}${number ? ` ${number.toUpperCase()}` : ""}`;
+}
+
+/**
+ * The first date in some text, as [year or null, month 0–11, day] with where it ends: "25 Jan",
+ * "January 25th", "25/01", "25.01.2027", "tomorrow", "on Monday". A bare weekday or relative day
+ * counts from the email's day; "10.10 am" is a time, not a date.
+ */
+function dateIn(text, [sy, sm, sd]) {
+  const found = [];
+  const at = (re, read) => {
+    const m = re.exec(text);
+    if (m) {
+      const date = read(m);
+      if (date) found.push({ index: m.index, end: m.index + m[0].length, date });
+    }
+  };
+  const shift = (days) => {
+    const d = new Date(Date.UTC(sy, sm, sd + days));
+    return [d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()];
+  };
+  at(/\b(today|tomorrow)\b/i, (m) => shift(m[1].toLowerCase() === "tomorrow" ? 1 : 0));
+  at(/\b(sun|mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?)(?:day)\b/i, (m) => {
+    const want = WEEKDAYS.findIndex((w) => w.startsWith(m[1].toLowerCase().slice(0, 3)));
+    const today = new Date(Date.UTC(sy, sm, sd)).getUTCDay();
+    return shift(((want - today + 7) % 7) || 7);
+  });
+  at(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?([a-z]{3,9})\.?(?:,?\s*(\d{4}))?/i, (m) => (month(m[2]) >= 0 ? [m[3] ? Number(m[3]) : null, month(m[2]), Number(m[1])] : null));
+  at(/\b([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s*(\d{4}))?/i, (m) => (month(m[1]) >= 0 ? [m[3] ? Number(m[3]) : null, month(m[1]), Number(m[2])] : null));
+  at(/\b(\d{1,2})(?:\/(\d{1,2})(?:\/(\d{2,4}))?|[.-](\d{1,2})[.-](\d{2,4}))\b(?!\s*(?:[ap]\.?m|hrs))/i, (m) => {
+    const [mo, yr] = m[2] ? [m[2], m[3]] : [m[4], m[5]];
+    const year = yr ? (yr.length === 2 ? 2000 + Number(yr) : Number(yr)) : null;
+    return [year, Number(mo) - 1, Number(m[1])];
+  });
+  const first = found.filter(({ date: [, mo, d] }) => mo >= 0 && mo <= 11 && d >= 1 && d <= 31).sort((a, b) => a.index - b.index)[0];
+  return first ?? null;
+}
+
+/**
+ * A test an announcement names with its date: its label, when it starts (9:30 AM unless a time
+ * is given) and the words it came from. Only a test still ahead of the email counts.
+ */
+export function testOf(body, sentAt) {
+  const sent = istDate(sentAt);
+  for (const m of body.matchAll(TEST)) {
+    const after = body.slice(m.index + m[0].length, m.index + m[0].length + 160);
+    const found = dateIn(after, sent);
+    if (!found) continue;
+    // "CT-1 marks on 20 Jan" dates the marks, not the test.
+    if (/\b(marks?|results?|answer\s*(?:sheets?|scripts?|keys?)|scores?|grades?|evaluat\w*|corrected)\b/i.test(after.slice(0, found.index))) continue;
+    const date = found.date;
+    if (date[0] == null) date[0] = Date.UTC(sent[0], date[1], date[2]) < Date.UTC(sent[0], sent[1], sent[2]) - 60 * DAY ? sent[0] + 1 : sent[0];
+    if (Date.UTC(date[0], date[1], date[2]) < Date.UTC(sent[0], sent[1], sent[2])) continue;
+
+    let [hh, mi] = [9, 30];
+    const clock = /\b(\d{1,2})(?:[:.](\d{2}))?\s*([ap])(?:m\b|\.m\.?)/i.exec(after.slice(0, found.end + 40));
+    if (clock) {
+      const h = Number(clock[1]);
+      [hh, mi] = [(h % 12) + (clock[3].toLowerCase() === "p" ? 12 : 0), Number(clock[2] ?? 0)];
+    }
+    if (hh > 23 || mi > 59) continue;
+    const said = `${m[0]}${after.slice(0, Math.max(found.end, clock ? clock.index + clock[0].length : 0))}`.replace(/\s+/g, " ").trim();
+    return {
+      label: testLabel(m[1] ?? "", m[2], m[3] ?? ""),
+      due: `${date[0]}-${pad(date[1] + 1)}-${pad(date[2])}T${pad(hh)}:${pad(mi)}:00+05:30`,
+      said: said.slice(0, 160),
+    };
+  }
+  return null;
+}
+
 /**
  * A class's course code: one in its name, else the one subject of mine whose short name or name
  * the class name holds, else one in the body.
@@ -96,6 +179,8 @@ export function readClassroom({ subject, at, body, messageId }, subjects, now) {
   const head = named && new RegExp(String.raw`Notification settings\s+(.+?)\s+New ${kind}\b`, "i").exec(body);
   const className = head ? head[1].trim().slice(0, 120) : null;
   const due = kind === "assignment" || kind === "question" ? dueOf(body, at ?? now.toISOString()) : null;
+  // The body first: the subject line is its first words, often without the time.
+  const test = kind === "announcement" || kind === "other" ? (testOf(body, at ?? now.toISOString()) ?? testOf(title, at ?? now.toISOString())) : null;
   return {
     at: at ?? now.toISOString(),
     messageId,
@@ -105,19 +190,22 @@ export function readClassroom({ subject, at, body, messageId }, subjects, now) {
     code: codeOf(className, body, subjects),
     due: due?.due ?? null,
     said: due?.said ?? null,
+    test,
     text: body.slice(0, 4000),
   };
 }
 
-/** A post's deadline suggestion: a new assignment or question with a due date, else null. */
+/** A post's deadline suggestion: a new assignment or question with a due date, or an announced test, else null. */
 export function classroomSuggestion(post, pin) {
-  if (!post.due) return null;
-  const deadline = {
-    subject_code: post.code,
-    label: post.title.slice(0, 120),
-    type: /\blab\b|experiment|record/i.test(post.title) ? "lab" : "assignment",
-    due_date: post.due,
-  };
+  if (!post.due && !post.test) return null;
+  const deadline = post.due
+    ? {
+        subject_code: post.code,
+        label: post.title.slice(0, 120),
+        type: /\blab\b|experiment|record/i.test(post.title) ? "lab" : "assignment",
+        due_date: post.due,
+      }
+    : { subject_code: post.code, label: post.test.label, type: "exam", due_date: post.test.due };
   // The app shows a source's last "/" part, so a class name's slashes become dots.
   const where = (post.className ?? "Classroom").replace(/\s*\/\s*/g, " · ");
   return {
@@ -126,6 +214,6 @@ export function classroomSuggestion(post, pin) {
     kind: "deadline",
     payload: { ...deadline, max_marks: null, moved_from: null },
     source: `${CLASSROOM_SOURCE} · ${where}`.slice(0, 300),
-    evidence: post.said,
+    evidence: post.due ? post.said : post.test.said,
   };
 }
