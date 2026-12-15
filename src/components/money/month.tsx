@@ -19,6 +19,7 @@ export function MonthCard({
   onBudget,
   onSubscriptions,
   onPeople,
+  onGoal,
 }: {
   month: Month;
   budget: number | null;
@@ -26,8 +27,16 @@ export function MonthCard({
   onBudget: () => void;
   onSubscriptions: () => void;
   onPeople: () => void;
+  onGoal: () => void;
 }) {
-  const { left, perDay, daysLeft, spent, oneOffs, moneyIn, transfers, aside, setAside } = month;
+  const { left, perDay, daysLeft, spent, oneOffs, moneyIn, transfers, aside, goals, setAside } = month;
+  const saving = goals.filter((g) => g.share > 0).length;
+  const keptFor = [
+    aside.length > 0 && `${aside.length} monthly payment${aside.length === 1 ? "" : "s"}`,
+    saving > 0 && `${saving} goal${saving === 1 ? "" : "s"}`,
+  ]
+    .filter(Boolean)
+    .join(" and ");
   const moved = [moneyIn > 0 && `${rupees(moneyIn)} in`, transfers > 0 && `${rupees(transfers)} in transfers`].filter(Boolean).join(" · ");
   const name = formatDate(today, { day: undefined, month: "long" });
   const inBudget = spent - oneOffs;
@@ -90,7 +99,7 @@ export function MonthCard({
         ) : (
           setAside > 0 && (
             <p>
-              {rupees(setAside)} set aside for {aside.length} monthly payment{aside.length === 1 ? "" : "s"}
+              {rupees(setAside)} set aside for {keptFor}
             </p>
           )
         )}
@@ -107,6 +116,9 @@ export function MonthCard({
         </Button>
         <Button type="button" variant="ghost" size="sm" onClick={onPeople}>
           People
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={onGoal}>
+          New goal
         </Button>
       </div>
     </section>

@@ -10,7 +10,7 @@
  * The numbers come from core Money's bundled copy. No Deno or npm imports, so Vitest can load it.
  */
 
-import { addMonths, overPace, rupees, week, type Announced, type MoneyRow, type Rule } from "./money-core.generated.js";
+import { addMonths, overPace, rupees, week, type Announced, type Goal, type MoneyRow, type Rule } from "./money-core.generated.js";
 
 /** The entry columns the numbers read. */
 export const LEDGER_COLUMNS = "id, key, account, direction, kind, date, amount_paise, party, category, monthly, one_off, reverses, settles";
@@ -25,6 +25,8 @@ export interface Ledger {
   upcoming: Announced[];
   budget: number | null;
   cardInUse: boolean;
+  /** Each one's share comes off the month before the pace is worked out. */
+  goals: Goal[];
 }
 
 /** To the rupee: a push has no room for paise. */

@@ -20,7 +20,8 @@ import type {
   TimetableSlot,
 } from "@acadkit/core/types";
 import type { Direction, Frequency, Kind } from "@acadkit/core/icici";
-import { readGoals, type MoneyAccount, type MoneySource } from "@acadkit/core/money";
+import { readGoals } from "@acadkit/core/goals";
+import type { MoneyAccount, MoneySource } from "@acadkit/core/money";
 import type { Insert } from "@/lib/database";
 import type { DeskProgress, DeskResult, DeskStatus } from "@/lib/desk";
 import type { Tick } from "@/lib/units";

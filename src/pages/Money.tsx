@@ -6,6 +6,7 @@ import { BudgetSheet } from "@/components/money/budget-sheet";
 import { ByHandSheet } from "@/components/money/by-hand-sheet";
 import { Day } from "@/components/money/day";
 import { EntrySheet } from "@/components/money/entry-sheet";
+import { Goals, GoalSheet } from "@/components/money/goals";
 import { ComingUp, MonthCard, OneOffQuestions } from "@/components/money/month";
 import { PeopleSheet } from "@/components/money/people-sheet";
 import { SubscriptionsSheet } from "@/components/money/subscriptions-sheet";
@@ -16,6 +17,7 @@ import { useLockGate } from "@/hooks/useLockGate";
 import {
   useMoneyCategories,
   useMoneyEntries,
+  useMoneyGoals,
   useMoneyRules,
   useMoneySettings,
   useMoneySubscriptions,
@@ -47,15 +49,17 @@ function Entries() {
   const budget = settings?.budget_paise ?? null;
   const cardInUse = settings?.card_in_use ?? false;
   const categories = useMoneyCategories();
+  const goals = useMoneyGoals();
   const [openId, setOpenId] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<"by hand" | "budget" | "subscriptions" | "people" | null>(null);
+  const [goalId, setGoalId] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<"by hand" | "budget" | "subscriptions" | "people" | "goal" | null>(null);
   const [shown, setShown] = useState(DAYS_SHOWN);
   const today = todayISO();
   const all = useMemo(() => entries.data ?? [], [entries.data]);
   const days = useMemo(() => byDay(all), [all]);
   const roles = useMemo(() => rolesOf(all, rules, cardInUse), [all, rules, cardInUse]);
   const back = useMemo(() => paidBack(all, roles), [all, roles]);
-  const thisMonth = useMemo(() => month({ entries: all, upcoming, rules, budget, today, roles }), [all, upcoming, rules, budget, today, roles]);
+  const thisMonth = useMemo(() => month({ entries: all, upcoming, rules, budget, today, goals, roles }), [all, upcoming, rules, budget, today, goals, roles]);
   const lines = useMemo(() => recurring({ subscriptions, entries: all, upcoming, rules, today }), [subscriptions, all, upcoming, rules, today]);
   const persons = useMemo(() => people(all, rules, roles), [all, rules, roles]);
   const asks = all.filter((e) => e.date.slice(0, 7) === today.slice(0, 7) && roles.get(e.id) === "spend" && asksOneOff(e, rules));
@@ -79,9 +83,20 @@ function Entries() {
             onBudget={() => setSheet("budget")}
             onSubscriptions={() => setSheet("subscriptions")}
             onPeople={() => setSheet("people")}
+            onGoal={() => {
+              setGoalId(null);
+              setSheet("goal");
+            }}
           />
           <OneOffQuestions entries={asks} today={today} />
           <ComingUp items={[...thisMonth.aside, ...thisMonth.later]} today={today} />
+          <Goals
+            goals={thisMonth.goals}
+            onOpen={(id) => {
+              setGoalId(id);
+              setSheet("goal");
+            }}
+          />
         </>
       )}
 
@@ -113,6 +128,7 @@ function Entries() {
       <BudgetSheet open={sheet === "budget"} budget={budget} cardInUse={cardInUse} onClose={close} />
       <SubscriptionsSheet open={sheet === "subscriptions"} lines={lines} today={today} onClose={close} />
       <PeopleSheet open={sheet === "people"} persons={persons} rules={rules} onClose={close} />
+      <GoalSheet open={sheet === "goal"} id={goalId} today={today} onClose={close} />
     </div>
   );
 }

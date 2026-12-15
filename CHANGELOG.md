@@ -56,6 +56,9 @@ existing data or installs, a minor version for new features, a patch version for
   Restore opens one on an erased tracker or another device that has the passkey.
 - Tapering limits in the tracker. Under a limit, Down by lowers it that much each week after this
   one, until it reaches Down to; changing either carries on from where the limit has got to.
+- Savings goals in Money. Each sets its monthly amount aside on the 1st like rent, until it reaches
+  its target; what's left, "a day" and the pace nudge all count it. A goal opens to change its
+  amount, keeping what it saved, or to remove it.
 - The portal check: at 13:00 and 18:00 my Mac signs in to the student portal in its own Chrome
   profile (AcadKit Browser) and checks its attendance against my marking. Attendance and a push
   name the subject and the class the portal counts differently, and say when the portal wants a

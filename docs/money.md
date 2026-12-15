@@ -39,6 +39,7 @@ line tells me what I can still spend today, and the habit tracker sees what the 
 | Storage | Plain Supabase tables behind my login and row-level security. Balances are never kept |
 | Budget | One monthly amount from the 1st, covering everything but one-offs and transfers, rent included |
 | Monthly payments | Rent, autopays, standing instructions and EMIs are set aside on the 1st, so "a day" is honest from day one. Autopays are marked monthly automatically; rent with one tap |
+| Goals | A name, a target and an amount each month. The amount is set aside on the 1st like a monthly payment, so it comes off what's left and "a day", until the goal reaches its target. Changing the amount keeps what it saved and goes on from that month. They're a list on the settings row (migration 080), and the pace nudge counts them too |
 | Categories | Food out, Groceries, Travel, Shopping, Bills & subscriptions, Smokes & drinks, People, Study, and Other as the catch-all |
 | Habit tracker | Smokes & drinks' weekly spend replaces the tracker's price × count estimate in "Spent", and each week card also shows the week's total spend. The tracker reads them from Money's entries already on the phone and makes no request; the prices still count weeks before Money |
 | Lock | Shares the tracker's Face ID lock: with it on, Money asks too, and one unlock opens both |
