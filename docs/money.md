@@ -43,7 +43,7 @@ line tells me what I can still spend today, and the habit tracker sees what the 
 | Habit tracker | Smokes & drinks' weekly spend replaces the tracker's price × count estimate in "Spent", and each week card also shows the week's total spend. The tracker reads them from Money's entries already on the phone and makes no request; the prices still count weeks before Money |
 | Lock | Shares the tracker's Face ID lock: with it on, Money asks too, and one unlock opens both |
 | Extras | Upcoming payments, a subscriptions list, an over-pace nudge and a Sunday summary |
-| Look | Three directions built on the real page; I pick one |
+| Look | The ledger, picked from three built on the real page: what's left and a day's share on one line, a bar of the budget split into spent, set aside and left, and each day as a passbook block where a filled dot marks what counts |
 | Unknown wording | An ICICI text or email that matches no template stays on the Mac, and my phone gets a notification saying when it arrived. The parser learns it from there |
 
 ## How a payment travels
