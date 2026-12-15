@@ -3,6 +3,8 @@
 import type { PortalSnapshot, PortalSnapshotHistory } from "@acadkit/core/types";
 import { supabase } from "@/lib/supabase";
 import { isMissingTable, throwIf } from "@/api/db";
+import { storedJson } from "@/api/studyFiles";
+import type { PortalCheckReport } from "@/lib/portalCheck";
 
 /** Write what was parsed out of a pasted portal page. */
 /** A pasted attendance page's totals, saved as each subject's snapshot and its history. Returns how many subjects. */
@@ -63,6 +65,11 @@ export async function fetchSnapshotHistory(pin: string): Promise<PortalSnapshotH
   if (isMissingTable(error)) return [];
   throwIf(error);
   return data ?? [];
+}
+
+/** The Mac's last portal check (scripts/portal-check.mjs), or null before its first. */
+export function fetchPortalCheck(pin: string): Promise<PortalCheckReport | null> {
+  return storedJson<PortalCheckReport>(`${pin}/portal-check.json`);
 }
 
 export async function clearPortalSnapshots(pin: string): Promise<void> {

@@ -1,0 +1,535 @@
+#!/usr/bin/env node
+/**
+ * The portal check, started by the launch agent com.acadkit.portalcheck at 13:00, 18:00
+ * and every half hour; scripts/lib/portal.mjs decides whether a run is due. It signs in
+ * to the student portal in AcadKit's own Chrome profile, reads Attendance Details and,
+ * once a day, Internal Mark Details, checks them against mine
+ * (packages/core/src/portalCheck.ts, portalMarks.ts) and leaves the report for the app
+ * and the pushes.
+ *
+ *   npm run portal:check                   a due check, as the agent runs it
+ *   npm run portal:check -- --force        now, marks included, whatever the schedule says
+ *   npm run portal:check -- --dry-run      read and check now, save nothing, print the report
+ *   npm run portal:check -- --mode shadow  as if Settings said so
+ *
+ * In shadow mode it changes nothing in AcadKit: the report is all it leaves. With the
+ * check on, the portal's attendance becomes the snapshot, a mark new on the portal joins
+ * mine, and a mark the portal gave me follows it. A mark I typed is never changed.
+ */
+import { mkdir, readdir, readlink, rm, stat } from "node:fs/promises";
+import path from "node:path";
+import { chromium } from "@playwright/test";
+import { buildEffectiveMap, semesterWindow } from "@acadkit/core/calendar";
+import { istParts } from "@acadkit/core/dates";
+import { componentTypeOf } from "@acadkit/core/componentLabel";
+import { checkSubject, describeCheck, heldHours } from "@acadkit/core/portalCheck";
+import { checkMarks, describeMark, scoreText } from "@acadkit/core/portalMarks";
+import { subjectShort } from "@acadkit/core/subjectShort";
+import { reportJobs } from "./lib/jobs.mjs";
+import { macClient } from "./lib/mac-client.mjs";
+import {
+  addReading,
+  afterTry,
+  allowed,
+  buildReport,
+  due,
+  isFirewallPage,
+  latest,
+  loadJson,
+  LOGIN_URL,
+  marksDue,
+  marksSeen,
+  problemsWith,
+  problemsWithMarks,
+  PROFILE,
+  readAttendance,
+  readMarkComponents,
+  readMarkTotals,
+  saveJson,
+  STATE_DIR,
+} from "./lib/portal.mjs";
+
+const STATE_FILE = path.join(STATE_DIR, "portal-check-state.json");
+const READINGS_FILE = path.join(STATE_DIR, "portal-readings.json");
+const MARKS_FILE = path.join(STATE_DIR, "portal-marks.json");
+const LOCK = path.join(STATE_DIR, "portal-check.lock");
+const SHOTS = path.join(STATE_DIR, "portal-shots");
+const RUN_MS = 3 * 60_000;
+const SHOTS_KEPT_MS = 7 * 24 * 3_600_000;
+
+const argv = process.argv.slice(2);
+const flag = (name) => argv.includes(`--${name}`);
+const option = (name) => (argv.includes(`--${name}`) ? argv[argv.indexOf(`--${name}`) + 1] : undefined);
+const dryRun = flag("dry-run");
+
+const stamp = () => new Date().toLocaleString("sv-SE").slice(0, 19);
+const log = (line) => console.log(`${stamp()} Portal check: ${line}`);
+
+const { VITE_SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key, STUDY_PIN: pin } = process.env;
+if (!url || !key || !/^\d{4}$/.test(pin ?? "")) {
+  log("needs VITE_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and STUDY_PIN");
+  process.exit(0);
+}
+const supabase = macClient(url, key);
+
+// Settings → Portal check: off, shadow (report only) or on.
+const settings = await rows(supabase.from("settings").select("*").eq("device_id", pin).limit(1)).then((r) => r[0] ?? null);
+const mode = option("mode") ?? settings?.portal_check ?? "off";
+if (mode !== "shadow" && mode !== "on") process.exit(0);
+
+const state = await loadJson(STATE_FILE, {});
+const now = new Date();
+const when = due(state, now, { force: flag("force") || dryRun });
+const wantMarks = flag("force") || dryRun || marksDue(state, now);
+if (!when.go) {
+  if (flag("verbose")) log(when.why);
+  process.exit(0);
+}
+if (await profileInUse()) {
+  log("AcadKit Browser is open, so the check waits for the next half hour");
+  process.exit(0);
+}
+if (!(await takeLock())) {
+  log("another check is running");
+  process.exit(0);
+}
+
+// A run that hangs is stopped whole. Playwright closes the browser as the process exits.
+setTimeout(() => {
+  log("took more than 3 minutes; stopped");
+  process.exit(1);
+}, RUN_MS).unref();
+
+await pruneShots();
+const at = now.toISOString();
+let outcome = "failed";
+let note = null;
+let subjects = [];
+let unmatched = [];
+let rowsRead = [];
+let readings = await loadJson(READINGS_FILE, {});
+// The last marks read: what the report shows, and each score, to tell what went up since.
+const marksKept = await loadJson(MARKS_FILE, {});
+let marks = marksKept.section ?? null;
+let read = null;
+let subjectsQuery = null;
+
+try {
+  read = await readPortal(wantMarks);
+  ({ outcome } = read);
+  note = read.note ?? null;
+  if (outcome === "ok") {
+    rowsRead = read.rows;
+    const problems = problemsWith(rowsRead, latest(readings));
+    if (problems.length) {
+      outcome = "held";
+      note = problems.join("; ");
+    } else {
+      readings = addReading(readings, rowsRead, at);
+      ({ subjects, unmatched } = await checkAll(rowsRead, readings));
+      if (!subjects.length) {
+        outcome = "other_semester";
+        note = "None of the portal's subjects are in AcadKit: it's on another semester.";
+      }
+    }
+  }
+} catch (err) {
+  outcome = "failed";
+  note = firstLine(err);
+}
+log(`${outcome}${note ? `: ${note}` : ""} (${mode})`);
+
+const marksRead = Boolean(read?.marks);
+if (marksRead) {
+  try {
+    marks = await checkMarksAll(read.marks, marksKept.seen ?? null);
+  } catch (err) {
+    marks = { at, outcome: "failed", note: firstLine(err), subjects: [], unmatched: [] };
+  }
+  log(`marks ${marks.outcome}${marks.note ? `: ${marks.note}` : ""}`);
+  if (!dryRun && marks.outcome === "ok" && mode === "on") {
+    await applyMarks(marks).catch((err) => {
+      marks.note = `couldn't add them all: ${firstLine(err)}`;
+      log(marks.note);
+    });
+  }
+}
+
+const report = buildReport({ at, mode, outcome, note, subjects, unmatched, marks });
+if (dryRun) {
+  console.log(JSON.stringify(report, null, 2));
+  await releaseLock();
+  process.exit(0);
+}
+
+const settled = outcome === "ok" || outcome === "other_semester" || outcome === "held";
+try {
+  if (outcome === "ok" || outcome === "other_semester") await saveJson(READINGS_FILE, readings);
+  if (outcome === "ok" && mode === "on") await saveSnapshots(subjects, at);
+  if (marksRead) {
+    const settledMarks = marks.outcome === "ok" || marks.outcome === "other_semester";
+    await saveJson(MARKS_FILE, { section: marks, seen: settledMarks ? marksSeen(read.marks.subjects) : (marksKept.seen ?? null) });
+  }
+  await upload(report);
+} catch (err) {
+  log(`couldn't save: ${err.message}`);
+}
+await reportJobs({ supabase, pin, ran: { portal: { at: Date.now(), ok: settled, ...(note ? { note: note.slice(0, 140) } : {}) } }, log });
+const marksSettled = marksRead && marks.outcome !== "failed";
+await saveJson(STATE_FILE, { ...afterTry(state, when.slot, settled ? "ok" : outcome, now), ...(marksSettled ? { marksAt: at } : {}) });
+await releaseLock();
+process.exit(0);
+
+// ---------- the portal ----------
+
+/** Sign in if needed and read Attendance Details, and the marks when asked. Only the pages scripts/lib/portal.mjs allows can load. */
+async function readPortal(withMarks) {
+  const ctx = await chromium.launchPersistentContext(PROFILE, {
+    channel: "chrome",
+    headless: false,
+    viewport: { width: 1280, height: 900 },
+    // Out of sight rather than headless: the portal's firewall turns headless Chrome away.
+    args: ["--window-position=-3000,-3000", "--no-first-run", "--no-default-browser-check"],
+    // The real Keychain, so the cookies my own sign-in saved still open.
+    ignoreDefaultArgs: ["--use-mock-keychain"],
+  });
+  await ctx.route("**/*", (route) => {
+    const request = route.request();
+    if (allowed(request.url(), request.resourceType())) return route.continue();
+    const { host, pathname } = new URL(request.url());
+    log(`blocked ${request.method()} ${host}${pathname}`);
+    return route.abort("blockedbyclient");
+  });
+  try {
+    const page = ctx.pages()[0] ?? (await ctx.newPage());
+    await page.goto(LOGIN_URL, { waitUntil: "networkidle", timeout: 45_000 });
+    if (isFirewallPage(await page.content())) return { outcome: "blocked" };
+
+    if (await page.locator("#g_id_onload").count()) {
+      const signedIn = await signIn(ctx, page);
+      if (signedIn !== true) return signedIn;
+    }
+    if (isFirewallPage(await page.content())) return { outcome: "blocked" };
+
+    const [response] = await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/students/report/studentAttendanceDetails.jsp"), { timeout: 30_000 }),
+      page.getByText("Attendance Details", { exact: true }).first().click(),
+    ]);
+    if (isFirewallPage(await response.text())) return { outcome: "blocked" };
+    if (!response.ok()) throw new Error(`Attendance Details answered ${response.status()}`);
+    await page.waitForLoadState("networkidle");
+
+    const table = await page.evaluate(() => {
+      const found = [...document.querySelectorAll("table")].find((t) => /max\.?\s*hours/i.test(t.innerText) && /absent/i.test(t.innerText));
+      if (!found) return null;
+      return {
+        headers: [...found.querySelectorAll("th")].map((th) => th.innerText.trim()),
+        rows: [...found.querySelectorAll("tbody tr")].map((tr) => [...tr.children].map((td) => td.innerText.trim())),
+      };
+    });
+    if (!table) {
+      await shot(page, "no-table");
+      throw new Error("couldn't find the attendance table");
+    }
+    const attendance = readAttendance(table);
+    // A marks page that fails leaves the attendance read standing.
+    const marksRead = withMarks ? await readMarks(page).then((list) => ({ subjects: list }), (err) => ({ error: firstLine(err) })) : null;
+    return { outcome: "ok", rows: attendance, marks: marksRead };
+  } finally {
+    await ctx.close();
+  }
+}
+
+/** Internal Mark Details: each subject's total, then its components from its own View Details button. */
+async function readMarks(page) {
+  const [response] = await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/students/report/studentInternalMarkDetails.jsp"), { timeout: 30_000 }),
+    page.getByText("Internal Mark Details", { exact: true }).first().click(),
+  ]);
+  if (isFirewallPage(await response.text())) throw new Error("the portal's firewall turned the marks page away");
+  if (!response.ok()) throw new Error(`Internal Mark Details answered ${response.status()}`);
+  await page.waitForLoadState("networkidle");
+
+  const table = await page.evaluate(() => {
+    const found = [...document.querySelectorAll("table")].find((t) => /mark\s*\/\s*max/i.test(t.innerText) && /code/i.test(t.innerText));
+    if (!found) return null;
+    return {
+      headers: [...found.querySelectorAll("th")].map((th) => th.innerText.trim()),
+      rows: [...found.querySelectorAll("tbody tr")].map((tr) => [...tr.children].map((td) => td.innerText.trim())),
+    };
+  });
+  if (!table) {
+    await shot(page, "no-marks-table");
+    throw new Error("couldn't find the marks table");
+  }
+  const totals = readMarkTotals(table);
+  const buttons = page.locator('button[onclick^="funViewComponentWiseMarks"]');
+  const count = await buttons.count();
+  if (count !== totals.length) throw new Error(`the marks table has ${totals.length} subjects and ${count} View Details buttons`);
+
+  const subjects = [];
+  for (let i = 0; i < count; i++) {
+    const button = buttons.nth(i);
+    // funViewComponentWiseMarks('<id>', '<code>', '<name>', <status>)
+    const code = (await button.getAttribute("onclick"))?.match(/'[^']*'\s*,\s*'([^']+)'/)?.[1]?.trim().toUpperCase();
+    const total = totals.find((t) => t.code === code);
+    if (!total) throw new Error(`a View Details button names ${code ?? "no subject"}, which the marks table doesn't list`);
+    const [inner] = await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/students/report/studentInternalMarkDetailsInner.jsp"), { timeout: 20_000 }),
+      // The portal's own button, clicked in the page: the last subject's dialog may still cover it.
+      button.evaluate((el) => el.click()),
+    ]);
+    const html = await inner.text();
+    if (isFirewallPage(html)) throw new Error("the portal's firewall turned a subject's marks away");
+    const details = await page.evaluate((text) => {
+      const doc = new DOMParser().parseFromString(text, "text/html");
+      const found = [...doc.querySelectorAll("table")].find((t) => /component/i.test(t.textContent));
+      const cell = (el) => el.textContent.replace(/\s+/g, " ").trim();
+      return found
+        ? { headers: [...found.querySelectorAll("th")].map(cell), rows: [...found.querySelectorAll("tbody tr")].map((tr) => [...tr.children].map(cell)) }
+        : null;
+    }, html);
+    subjects.push({ ...total, components: readMarkComponents(details) });
+  }
+  return subjects;
+}
+
+/**
+ * Google's account chooser, my college account picked. Anything more (a password, a
+ * code, "verify it's you") is mine to do, so the check stops and asks me.
+ */
+async function signIn(ctx, page) {
+  const button = page.frameLocator('iframe[src*="gsi/button"]').locator('[role="button"]').first();
+  const [popup] = await Promise.all([ctx.waitForEvent("page", { timeout: 20_000 }), button.click({ timeout: 20_000 })]);
+  await popup.waitForLoadState("domcontentloaded");
+  const account = popup.getByText(/@srmist\.edu\.in\b/i).first();
+  const seen = await Promise.race([
+    account.waitFor({ timeout: 15_000 }).then(() => "chooser"),
+    popup.locator('input[type="password"], input[type="email"]').first().waitFor({ timeout: 15_000 }).then(() => "sign-in"),
+  ]).catch(() => "nothing");
+  if (seen !== "chooser") {
+    await shot(popup, "google");
+    return { outcome: "signed_out", note: "Google wants a sign-in" };
+  }
+  await account.click();
+  const reached = await page.waitForURL(/\/students\/template\/HRDSystem\.jsp/, { timeout: 30_000 }).then(
+    () => true,
+    () => false
+  );
+  if (reached) return true;
+  if (!popup.isClosed()) await shot(popup, "google-after");
+  return { outcome: "signed_out", note: "Google asked for more than the account" };
+}
+
+// ---------- AcadKit ----------
+
+/** AcadKit's subjects, fetched once a run. */
+function acadkitSubjects() {
+  subjectsQuery ??= rows(supabase.from("subjects").select("id,code,name,short_name").eq("device_id", pin));
+  return subjectsQuery;
+}
+
+/** Each portal subject AcadKit has, checked against my marks this semester. */
+async function checkAll(portalRows, allReadings) {
+  const window = semesterWindow(settings);
+  const [subjectRows, timetable, attendance] = await Promise.all([
+    acadkitSubjects(),
+    rows(supabase.from("timetable_slots").select("subject_id,day_order,start_time,end_time").eq("device_id", pin)),
+    rows(
+      supabase
+        .from("attendance")
+        .select("subject_id,date,start_time,end_time,status")
+        .eq("device_id", pin)
+        .gte("date", window.start)
+        .limit(10_000)
+    ),
+  ]);
+  const dayOrders = buildEffectiveMap(settings?.declared_holidays ?? [], window);
+  const istNow = istParts(at);
+  const byCode = new Map(subjectRows.map((s) => [String(s.code).trim().toUpperCase(), s]));
+  const subjects = [];
+  const unmatched = [];
+  for (const r of portalRows) {
+    const subject = byCode.get(r.code);
+    if (!subject) {
+      unmatched.push(r.code);
+      continue;
+    }
+    const hours = heldHours({
+      subjectId: subject.id,
+      timetable,
+      dayOrders,
+      attendance,
+      from: window.start,
+      now: istNow,
+      // As the app counts it: a held class with no mark was attended (src/lib/autoMark.ts).
+      assumePresent: true,
+    });
+    const check = checkSubject(hours, (allReadings[r.code] ?? []).filter((x) => istParts(x.at).date >= window.start));
+    const label = subjectShort(subject);
+    subjects.push({
+      code: r.code,
+      id: subject.id,
+      label,
+      reading: { conducted: r.conducted, absent: r.absent, percentage: r.percentage },
+      check,
+      said: check ? describeCheck(label, check) : null,
+    });
+  }
+  return { subjects, unmatched };
+}
+
+/**
+ * The marks read this run against mine. `seen` is each score at the last read: a mark
+ * that differs from it went up since. The first read only sets that baseline.
+ */
+async function checkMarksAll(read, seen) {
+  if (read.error) return { at, outcome: "failed", note: read.error, subjects: [], unmatched: [] };
+  const problems = problemsWithMarks(read.subjects);
+  if (problems.length) return { at, outcome: "held", note: problems.join("; "), subjects: [], unmatched: [] };
+  const [subjectRows, markRows] = await Promise.all([
+    acadkitSubjects(),
+    rows(supabase.from("marks").select("id,subject_id,label,marks_obtained,max_marks,is_external,source").eq("device_id", pin).limit(10_000)),
+  ]);
+  const byCode = new Map(subjectRows.map((s) => [String(s.code).trim().toUpperCase(), s]));
+  const subjects = [];
+  const unmatched = [];
+  for (const r of read.subjects) {
+    const subject = byCode.get(r.code);
+    if (!subject) {
+      unmatched.push(r.code);
+      continue;
+    }
+    const label = subjectShort(subject);
+    const checks = checkMarks(r.components, markRows.filter((m) => m.subject_id === subject.id)).map((c) => ({
+      ...c,
+      fresh: seen !== null && seen[`${r.code}|${c.key}`] !== scoreText(c.portal),
+      said: describeMark(label, c),
+    }));
+    subjects.push({ code: r.code, id: subject.id, label, total: r.total, checks });
+  }
+  const elsewhere = read.subjects.length > 0 && subjects.length === 0;
+  return {
+    at,
+    outcome: elsewhere ? "other_semester" : "ok",
+    note: elsewhere ? "None of the portal's subjects are in AcadKit: it's on another semester." : null,
+    subjects,
+    unmatched,
+  };
+}
+
+/** With the check on, a mark new on the portal joins mine, and a mark the portal gave me follows it. */
+async function applyMarks(section) {
+  for (const s of section.subjects) {
+    for (const c of s.checks) {
+      if (c.state === "new") {
+        const { error } = await supabase.from("marks").insert({
+          device_id: pin,
+          subject_id: s.id,
+          component_type: componentTypeOf(c.label),
+          label: c.label,
+          marks_obtained: c.portal.obtained,
+          max_marks: c.portal.max,
+          is_external: false,
+          source: "portal",
+        });
+        if (error) throw new Error(`${s.label} ${c.label}: ${error.message}`);
+      } else if (c.state === "changed") {
+        // Only a portal mark: one I typed is never written over.
+        const { error } = await supabase
+          .from("marks")
+          .update({ marks_obtained: c.portal.obtained, max_marks: c.portal.max })
+          .eq("id", c.mine.id)
+          .eq("source", "portal");
+        if (error) throw new Error(`${s.label} ${c.label}: ${error.message}`);
+      } else {
+        continue;
+      }
+      c.added = true;
+      c.said = describeMark(s.label, c, true);
+    }
+  }
+}
+
+/** With the check on, the portal's numbers become AcadKit's snapshots, as a pasted page's do. */
+async function saveSnapshots(subjects, at) {
+  const snapshots = subjects.map((s) => ({
+    device_id: pin,
+    subject_code: s.code,
+    conducted: s.reading.conducted,
+    absent: s.reading.absent,
+    percentage: s.reading.percentage,
+    as_of: istParts(at).date,
+    synced_at: at,
+  }));
+  if (!snapshots.length) return;
+  const { error } = await supabase.from("portal_snapshots").upsert(snapshots, { onConflict: "device_id,subject_code" });
+  if (error) throw new Error(`snapshots: ${error.message}`);
+  const history = await supabase.from("portal_snapshot_history").insert(snapshots.map((s) => ({ ...s, source: "mac" })));
+  if (history.error) throw new Error(`snapshot history: ${history.error.message}`);
+}
+
+async function upload(report) {
+  const { error } = await supabase.storage
+    .from("study-files")
+    .upload(`${pin}/portal-check.json`, JSON.stringify(report), { contentType: "application/json", upsert: true, cacheControl: "0" });
+  if (error) throw new Error(`the report: ${error.message}`);
+}
+
+function firstLine(err) {
+  return String(err?.message ?? err).split("\n")[0].slice(0, 200);
+}
+
+async function rows(query) {
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+// ---------- the Mac ----------
+
+/** Whether a Chrome has AcadKit's profile open: Chrome's lock names its process. */
+async function profileInUse() {
+  const target = await readlink(path.join(PROFILE, "SingletonLock")).catch(() => null);
+  const pid = Number(target?.split("-").pop());
+  if (!pid) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** One check at a time. A lock left by a run that died goes stale after 10 minutes. */
+async function takeLock() {
+  try {
+    await mkdir(LOCK);
+    return true;
+  } catch (err) {
+    if (err.code !== "EEXIST") throw err;
+    const age = Date.now() - (await stat(LOCK).then((s) => s.mtimeMs, () => 0));
+    if (age < 10 * 60_000) return false;
+    await rm(LOCK, { recursive: true, force: true });
+    return takeLock();
+  }
+}
+
+function releaseLock() {
+  return rm(LOCK, { recursive: true, force: true });
+}
+
+/** A picture of what went wrong, kept on this Mac for a week. */
+async function shot(page, name) {
+  await mkdir(SHOTS, { recursive: true });
+  await page.screenshot({ path: path.join(SHOTS, `${stamp().replace(/[: ]/g, "-")}-${name}.png`) }).catch(() => {});
+}
+
+async function pruneShots() {
+  const names = await readdir(SHOTS).catch(() => []);
+  for (const name of names) {
+    const file = path.join(SHOTS, name);
+    const { mtimeMs } = await stat(file);
+    if (Date.now() - mtimeMs > SHOTS_KEPT_MS) await rm(file, { force: true });
+  }
+}

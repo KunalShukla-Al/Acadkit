@@ -26,7 +26,8 @@ import { deleteAutoMarks, fetchAttendance, insertAutoMarks } from "@/api/attenda
 import { fetchDeadlines } from "@/api/deadlines";
 import { fetchArchives } from "@/api/history";
 import { fetchMarks } from "@/api/marks";
-import { fetchPortalSnapshots } from "@/api/portal";
+import { fetchPortalCheck, fetchPortalSnapshots } from "@/api/portal";
+import { baselines } from "@/lib/portalCheck";
 import { PlanTick, fetchPlanTicks } from "@/api/runup";
 import { fetchDeskProgress } from "@/api/desk";
 import { blankProgress, type DeskProgress } from "@/lib/desk";
@@ -311,14 +312,38 @@ export function useMarks() {
 }
 
 /**
- * Portal attendance snapshots, from a pasted attendance page.
- * Empty until migration 012 runs, which just falls back to manual counts.
+ * The portal counts attendance builds on: snapshots from a pasted page or the Mac's
+ * check. With the portal check on, none, so every number is my own marks
+ * (src/lib/portalCheck.ts). Empty until migration 012 runs.
  */
 export function usePortalSnapshots() {
+  const pin = usePin();
+  const mode = useSettings().data?.portal_check;
+  return useQuery({
+    queryKey: ["portal_snapshots", pin],
+    queryFn: () => fetchPortalSnapshots(pin),
+    select: (rows) => baselines(mode, rows),
+  });
+}
+
+/** The portal's snapshots as stored, whatever the check's mode: when it last reported, for sync health. */
+export function usePortalReadings() {
   const pin = usePin();
   return useQuery({
     queryKey: ["portal_snapshots", pin],
     queryFn: () => fetchPortalSnapshots(pin),
+  });
+}
+
+/** The Mac's last portal check, while Settings has it on or in shadow. */
+export function usePortalCheck() {
+  const pin = usePin();
+  const mode = useSettings().data?.portal_check ?? "off";
+  return useQuery({
+    queryKey: ["portal_check", pin],
+    queryFn: () => fetchPortalCheck(pin),
+    enabled: mode !== "off",
+    staleTime: 5 * 60_000,
   });
 }
 

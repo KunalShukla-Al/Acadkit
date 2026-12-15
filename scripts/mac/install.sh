@@ -1,7 +1,7 @@
 #!/bin/bash
 # The Mac side of the study sync: the auto-sync tick, the launch agent that keeps the folder
 # watcher running (scripts/mac/watch.mjs), the night shift's, the Desk's Ask listener, Money's
-# reader of ICICI's texts, emails and statements, and the Finder's Quick Action. Run
+# reader of ICICI's texts, emails and statements, the portal check, and the Finder's Quick Action. Run
 # from the repo the Mac syncs from, after pulling:
 #   npm run mac:install
 set -euo pipefail
@@ -64,6 +64,18 @@ elif read_from texts; then
 else
   echo "Money: can't read Messages yet. Add /bin/bash under System Settings → Privacy & Security → Full Disk Access, then run this again. Log: ~/Library/Logs/AcadKit/money.log"
 fi
+
+# The portal check: my attendance against the portal's at 13:00 and 18:00 (scripts/portal-check.mjs), in its
+# own Chrome profile. AcadKit Browser opens that profile for me to sign in when Google asks.
+PORTAL="$HOME/Library/LaunchAgents/com.acadkit.portalcheck.plist"
+sed -e "s|__HOME__|$HOME|g" -e "s|__REPO__|$REPO|g" "$REPO/scripts/mac/com.acadkit.portalcheck.plist" > "$PORTAL"
+plutil -lint "$PORTAL" >/dev/null
+launchctl bootout "gui/$(id -u)/com.acadkit.portalcheck" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u)" "$PORTAL"
+mkdir -p "$HOME/Applications"
+rm -rf "$HOME/Applications/AcadKit Browser.app"
+osacompile -o "$HOME/Applications/AcadKit Browser.app" -e "do shell script \"/bin/bash '$REPO/scripts/mac/portal-signin.sh'\""
+echo "Portal check: 13:00 and 18:00, once Settings turns it on. Sign in with AcadKit Browser. Log: ~/Library/Logs/AcadKit/portal-check.log"
 
 # Continue from the Mac: "Send to AcadKit phone" in the Finder's Quick Actions (scripts/mac/send-to-phone.mjs).
 SERVICE="$HOME/Library/Services/Send to AcadKit phone.workflow"

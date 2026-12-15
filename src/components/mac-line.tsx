@@ -30,7 +30,7 @@ export function MacLine() {
       </button>
       <Sheet open={open} onOpenChange={setOpen} title="Your Mac" description="When each job last ran.">
         <ul className="divide-y">
-          {JOBS.map(({ name, label }) => {
+          {JOBS.filter(({ name, optional }) => !optional || data.jobs[name]).map(({ name, label }) => {
             const job = data.jobs[name];
             return (
               <li key={name} className="flex items-baseline justify-between gap-3 py-3 text-sm">

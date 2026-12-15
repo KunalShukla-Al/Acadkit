@@ -45,10 +45,22 @@ export function labelMatchKey(label: string): string {
   const roman = /^([a-z]+)[\s_-]+([ivx]+)$/.exec(text);
   if (roman && ROMAN[roman[2]]) text = `${roman[1]}${ROMAN[roman[2]]}`;
   const flat = text.replace(/[\s_-]+/g, "");
-  const family = /^(?:ct|ft|fj)(\d+)$/.exec(flat);
+  // The portal names a formative test by its course's kind: FP for P courses, FML and FMT for LEM.
+  const family = /^(?:ct|ft|fj|fp|fml|fmt)(\d+)$/.exec(flat);
   if (family) return `f${family[1]}`;
   const learning = /^(?:lab|llt|llj)(\d+)$/.exec(flat);
   if (learning) return `ll${learning[1]}`;
+  const project = /^(?:pbl|project)(\d+)$/.exec(flat);
+  if (project) return `pbl${project[1]}`;
   return flat;
+}
+
+/** The component type a name stands for, as the portal or a hand writes it: "FJ-II" is a CT, "PBL-I" a project. */
+export function componentTypeOf(label: string): Exclude<MarkComponentType, "External"> {
+  const key = labelMatchKey(label);
+  if (/^f\d+$/.test(key) || /test|summative|\bct\b/i.test(label)) return "CT";
+  if (/^ll\d+$/.test(key) || /\blab|practical/i.test(label)) return "Lab";
+  if (/^pbl\d+$/.test(key) || /project|report|viva/i.test(label)) return "Project";
+  return "Assignment";
 }
 

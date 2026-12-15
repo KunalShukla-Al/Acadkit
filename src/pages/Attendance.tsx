@@ -32,6 +32,7 @@ import { formatDate, relativeDay, todayISO } from "@acadkit/core/dates";
 import { attendanceTrend, type SubjectProjection } from "@acadkit/core/projections";
 import { useSyncHealth } from "@/hooks/useSyncHealth";
 import { ShareImageButton } from "@/components/share-image-button";
+import { PortalCheckCard } from "@/components/portal-check-card";
 import { buildAttendanceShare, renderAttendanceCard } from "@/lib/shareCard";
 import { COPY } from "@/lib/copy";
 import { say, VOICE } from "@/lib/voice";
@@ -175,6 +176,9 @@ function AttendanceInner() {
   );
   // Read on or after the last class day, the portal is final: no nudge to sync again.
   const health = useSyncHealth();
+  // With the Mac's portal check on, its card says how the portal stands instead.
+  const checking = settings?.portal_check === "on";
+  const mine = useMemo(() => new Map(overall.subjects.map((s) => [s.subject.id, s.percentage])), [overall.subjects]);
 
   // The rest of the semester, each day carrying its day order's class
   // count - what a pencilled-in skip actually costs.
@@ -223,13 +227,13 @@ function AttendanceInner() {
           {/* Silent staleness is the failure mode: the sync writes with no
               announcement, so a broken job looks exactly like a quiet
               week. Only shouts once the numbers are actually suspect. */}
-          {health.state === "stale" && health.days !== null && (
+          {!checking && health.state === "stale" && health.days !== null && (
             <p className="mt-1 flex items-center gap-1.5 text-xs font-bold text-warn-deep">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
               {COPY.syncStale(health.days)}
             </p>
           )}
-          {health.state === "never" && (
+          {!checking && health.state === "never" && (
             <p className="mt-1 text-xs font-semibold text-muted">
               {COPY.syncNever()}
             </p>
@@ -257,6 +261,8 @@ function AttendanceInner() {
           }
         />
       </div>
+
+      <PortalCheckCard mine={mine} />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         <section className="card flex flex-col items-center p-6 lg:col-span-2">

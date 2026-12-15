@@ -1,11 +1,11 @@
 import { useMemo } from "react";
 import { buildEffectiveMap, semesterWindow } from "@acadkit/core/calendar";
 import { lastClassDay, syncHealth } from "@/lib/syncHealth";
-import { usePortalSnapshots, useSettings } from "@/hooks/useData";
+import { usePortalReadings, useSettings } from "@/hooks/useData";
 
 /** Whether the portal sync is keeping up, final once it read the semester's last class day. */
 export function useSyncHealth() {
-  const { data: snapshots } = usePortalSnapshots();
+  const { data: snapshots } = usePortalReadings();
   const { data: settings } = useSettings();
 
   // Depend on the fields, not the settings object: React Query hands back a new one on every refetch.
