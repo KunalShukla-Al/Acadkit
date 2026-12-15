@@ -53,6 +53,18 @@ existing data or installs, a minor version for new features, a patch version for
   up on the portal and which differ from what I typed, with the check on adding new ones to my
   marks. A score typed out of the paper's total matches the portal's scaled one, and FP, FML,
   FMT and PBL marks line up with FT and Project ones.
+- The portal check reads the FET academic calendar at each check. With the check on, its day
+  orders, holidays and last working day set the semester, and a declared holiday it now carries
+  is folded in; Calendar and a push say which days ahead change. Migration 076.
+- The portal check reads the Exam Time Table once a day. Each end-sem for a subject of mine
+  becomes an End Sem deadline with its hall and seat, a moved one follows, and one I typed on
+  another day gets a push.
+- The portal check reads my results daily in January, June and July. History shows the portal's
+  CGPA and credits, a push names each official grade a predicted semester got wrong, and with
+  the check on the archive takes the official grades.
+- Classroom: the Mac reads Google Classroom's emails from Mail every 2 minutes, before I delete
+  them. A new assignment or question with a due date becomes a suggested deadline, and every
+  post is kept on the Mac.
 - Money, opened from beside Today's greeting next to the tracker: every payment by day, logged
   from ICICI's texts and emails, which the Mac reads every minute. Each day shows what was spent;
   transfers and money in have lines of their own. A tap files a payment under a category, and

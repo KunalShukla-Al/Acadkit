@@ -43,6 +43,8 @@ done
 
 [ -f "$REPO/scripts/mac/auto-sync.sh" ] || bad "auto-sync.sh is missing"
 [ -x "$REPO/scripts/mac/money.sh" ] || bad "money.sh is missing or not executable"
+[ -x "$REPO/scripts/mac/classroom.sh" ] || bad "classroom.sh is missing or not executable"
+[ -f "$REPO/scripts/mac/mail-store.sh" ] || bad "mail-store.sh is missing"
 [ -x "$REPO/scripts/mac/portal-signin.sh" ] || bad "portal-signin.sh is missing or not executable"
 flow="$OUT/document.wflow"
 render "$REPO/scripts/mac/send-to-phone.workflow/Contents/document.wflow" "$flow"

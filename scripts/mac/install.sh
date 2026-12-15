@@ -65,6 +65,23 @@ else
   echo "Money: can't read Messages yet. Add /bin/bash under System Settings → Privacy & Security → Full Disk Access, then run this again. Log: ~/Library/Logs/AcadKit/money.log"
 fi
 
+# Classroom: its new emails every 2 minutes, before I delete them (scripts/mac/classroom.sh). Its first run
+# starts after the newest email, which shows Mail is open to bash.
+CLASSROOM="$HOME/Library/LaunchAgents/com.acadkit.classroom.plist"
+sed -e "s|__HOME__|$HOME|g" -e "s|__REPO__|$REPO|g" "$REPO/scripts/mac/com.acadkit.classroom.plist" > "$CLASSROOM"
+plutil -lint "$CLASSROOM" >/dev/null
+launchctl bootout "gui/$(id -u)/com.acadkit.classroom" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u)" "$CLASSROOM"
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  /usr/bin/plutil -extract mail raw -o - "$HOME/.config/acadkit/classroom/cursor.json" >/dev/null 2>&1 && break
+  sleep 1
+done
+if /usr/bin/plutil -extract mail raw -o - "$HOME/.config/acadkit/classroom/cursor.json" >/dev/null 2>&1; then
+  echo "Classroom: reading its emails every 2 minutes. Log: ~/Library/Logs/AcadKit/classroom.log"
+else
+  echo "Classroom: can't read Mail yet. Check Mail has the college Gmail and /bin/bash has Full Disk Access, then run this again. Log: ~/Library/Logs/AcadKit/classroom.log"
+fi
+
 # The portal check: my attendance against the portal's at 13:00 and 18:00 (scripts/portal-check.mjs), in its
 # own Chrome profile. AcadKit Browser opens that profile for me to sign in when Google asks.
 PORTAL="$HOME/Library/LaunchAgents/com.acadkit.portalcheck.plist"

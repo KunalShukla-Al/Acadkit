@@ -8,7 +8,7 @@ import type { MarkCheck, Score } from "@acadkit/core/portalMarks";
 import type { CalendarChange } from "@acadkit/core/portalCalendar";
 import { examWhen, type ExamCheck } from "@acadkit/core/portalExams";
 import type { ResultCheck } from "@acadkit/core/portalResults";
-import type { PortalCheckMode, PortalSnapshot } from "@acadkit/core/types";
+import type { PortalCheckMode } from "@acadkit/core/types";
 import { formatDate } from "@acadkit/core/dates";
 
 export type PortalOutcome = "ok" | "signed_out" | "blocked" | "held" | "failed" | "other_semester";
@@ -119,17 +119,6 @@ export interface PortalCheckReport {
 
 /** The check runs twice a day: a report older than a day and a bit means it has stopped. */
 export const STALE_AFTER = 26 * 3_600_000;
-
-const NONE: PortalSnapshot[] = [];
-
-/**
- * The portal counts attendance builds on. With the check on, none: every number is my
- * own marks, and the portal's sits beside them on the card. One empty array, so a memo
- * that depends on it holds.
- */
-export function baselines(mode: PortalCheckMode | undefined, snapshots: PortalSnapshot[]): PortalSnapshot[] {
-  return mode === "on" ? NONE : snapshots;
-}
 
 export interface Headline {
   tone: "good" | "warn" | "bad";

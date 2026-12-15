@@ -78,7 +78,7 @@ test("Settings turns the check on and off, and off hides the card", async ({ sig
   await page.goto("/settings");
   const tabs = page.getByRole("tablist").filter({ has: page.getByRole("tab", { name: "Shadow" }) });
   await tabs.getByRole("tab", { name: "Shadow" }).click();
-  await expect(page.getByText(/^Your Mac checks your attendance at 1\sPM and 6\sPM and your marks once a day, and tells you what differs\. Nothing else changes\.$/)).toBeVisible();
+  await expect(page.getByText("Your Mac checks your attendance, calendar, marks, end-sems and results against the portal, and tells you what differs. Nothing else changes.")).toBeVisible();
   await expect.poll(async () => (await serverRows<{ portal_check: string }>(page.request, "settings"))[0].portal_check).toBe("shadow");
 
   await page.goto("/attendance");

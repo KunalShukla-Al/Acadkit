@@ -242,9 +242,9 @@ function PortalGroup() {
 }
 
 const PORTAL_CHECK_HINT: Record<PortalCheckMode, string> = {
-  off: "Your Mac can check your attendance at 1\u00a0PM and 6\u00a0PM, and your marks once a day, against the portal.",
-  shadow: "Your Mac checks your attendance at 1\u00a0PM and 6\u00a0PM and your marks once a day, and tells you what differs. Nothing else changes.",
-  on: "Attendance counts your own marking, with the portal's beside it. A mark new on the portal is added; one you typed is never changed.",
+  off: "Your Mac can check your attendance, calendar, marks, end-sems and results against the portal.",
+  shadow: "Your Mac checks your attendance, calendar, marks, end-sems and results against the portal, and tells you what differs. Nothing else changes.",
+  on: "Attendance counts your own marking, with the portal's beside it. The college calendar sets your days, new marks and end-sems are added, and results replace predicted grades. What you typed is never changed.",
 };
 
 /** The Mac's portal check (scripts/portal-check.mjs): off, a shadow week that only reports, or on. */

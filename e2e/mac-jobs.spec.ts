@@ -13,6 +13,7 @@ test("Study ends on how the Mac's jobs went, and opens when each last ran", asyn
     sync: { at: NOW - 4 * MIN, ok: true, note: "412 files" },
     night: { at: NOW - 5 * 60 * MIN, ok: true, note: "12 files indexed, 96 MB saved by shrinking." },
     money: { at: NOW - 2 * MIN, ok: true, note: "2 payments added" },
+    classroom: { at: NOW - 1 * MIN, ok: true, note: "1 deadline suggested" },
   });
   await page.goto("/study");
   const line = page.getByRole("button", { name: /^Your Mac is keeping up\s*synced \d+ min ago$/ });
@@ -23,6 +24,7 @@ test("Study ends on how the Mac's jobs went, and opens when each last ran", asyn
     /^Study folder sync412 files\d+ min ago$/,
     /^Night shift12 files indexed, 96 MB saved by shrinking\.5 h ago$/,
     /^ICICI texts, emails and statements2 payments added\d+ min ago$/,
+    /^Classroom emails1 deadline suggested(\d+ min ago|just now)$/,
   ]);
 });
 
