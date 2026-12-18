@@ -1,5 +1,7 @@
 # 0002. AI stays local
 
+> **18 December 2026:** [0005](0005-an-assistant-may-read-acadkit.md) lets an assistant I choose read AcadKit with a key. AcadKit itself still runs every model locally and holds no key to a model API.
+
 > **13 November 2026:** Autopilot, the class recorder, Siri's questions and the flashcards were removed after a month unused. The decision below still holds for what remains: the sync, search and Everything connected.
 
 - Status: accepted, 16 Nov 2026

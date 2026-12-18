@@ -25,13 +25,16 @@ Only the latest release on `main` gets fixes.
 | The Mac's access | The service-role key, in the repo's `.env.local` on the Mac and in the edge functions' secrets, never in the app. Anything prefixed `VITE_` is bundled into the app, so the service key never gets that prefix. |
 | The tracker | Its entries stay in the browser's storage on the device and never reach Supabase. Its week cards read Money's spending from what the device already holds, and ask the server for nothing. The optional lock is a passkey on the device: opening asks for Face ID or Touch ID, and the app checks that the device verified the user. The passkey also gives a secret (WebAuthn's PRF extension) that the entries are sealed with, as AES-GCM under a key derived by HKDF. The key lives in memory only while the section is open, so the browser's storage holds ciphertext. A backup is sealed under a second secret from the same passkey and opens only with it. Where the passkey gives no secret, the lock says so and closes the screen only. |
 | Money | Payments are ordinary rows under row-level security. The Mac reads ICICI's texts, emails and the statements saved to Downloads, and uploads only the parsed fields (amount, date, the name ICICI gives, the reference), never a message's text; one it can't read stays on the Mac, and the phone is told only when it arrived. The tracker's lock closes Money too, with the same limits: it keeps the page closed on the phone, and the rows sync like the rest of the account. The pace nudge and the Sunday summary show amounts and a category in the notification itself, lock or no lock. |
-| Models | All local ([ADR 0002](docs/adr/0002-ai-stays-local.md)): no photo, note or recording goes to a model API, and nothing holds a key to one. |
+| Models | All local ([ADR 0002](docs/adr/0002-ai-stays-local.md)): AcadKit sends no photo, note or recording to a model API, and holds no key to one. An assistant reads it only with the key below. |
+| The assistant's key | Off until I make one in Settings → Assistant ([docs/connector.md](docs/connector.md)). 24 random bytes from the database, taken only from a header, limited to 60 requests a minute, and deleted to turn it off. It only reads, and Money only with its own switch on. |
 | Deploys | Migrations and functions deploy from CI only after a required reviewer approves the run in the `production` environment. `main` takes changes only through a squashed pull request whose checks pass, and can't be force-pushed or deleted. CodeQL scans every pull request. |
 
 ## Where the edges are
 
 - **The edge functions read with the service role**, so for those the function, not row-level
   security, is the boundary.
+- **The assistant's key opens marks, attendance and notes without two-step sign-in**, to whoever
+  holds it, until I turn it off. What an assistant reads stays with the company behind it.
 - **Leaked-password protection** (checking passwords against breach lists) needs a paid
   Supabase plan, so it's off.
 - **The Mac holds the keys.** Anyone with my Mac's login has the service key and the study folder.

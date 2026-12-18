@@ -126,6 +126,11 @@ Supabase <- src/api/<table>.ts <- src/hooks/useData.ts (React Query) <- pages
   same rules, in a bundled copy (`money-core.generated.js`): after editing
   `packages/core/src/money.ts` or a file it imports, run `node scripts/gen-edge-money.mjs`.
 
+- An AI assistant can read the account through the `connect` edge function
+  ([docs/connector.md](docs/connector.md)), an MCP server with the same tools as plain GET addresses.
+  It works on a key from Settings (`feed_tokens`), reads with the service role through one read-only
+  module (`reader.ts`), and takes its numbers from core. The key is never in the persisted query cache.
+
 ## Five tabs
 
 The app is five tabs: Today, Timetable, Attendance, Marks and Study (`src/lib/screens.ts`).

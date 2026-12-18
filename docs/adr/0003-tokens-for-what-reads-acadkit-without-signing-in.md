@@ -1,6 +1,6 @@
 # 0003. Feeds, Siri and Shortcuts behind revocable tokens
 
-> **14 November 2026: superseded.** The feeds, the iPhone's Shortcuts and the calendar subscription were removed: I didn't use them. `feed_tokens` stays in the database, empty of use, until a migration drops it.
+> **14 November 2026: superseded.** The feeds, the iPhone's Shortcuts and the calendar subscription were removed: I didn't use them. `feed_tokens` and `feed_use` are in use again for the assistant connector ([0005](0005-an-assistant-may-read-acadkit.md)), read-only and without the key in an address.
 
 > **13 November 2026:** Autopilot, the class recorder, Siri's questions and the flashcards were removed after a month unused. The decision below still holds for what remains: the sync, search and Everything connected.
 
