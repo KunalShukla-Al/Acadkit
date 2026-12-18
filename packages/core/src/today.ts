@@ -1,6 +1,6 @@
 /**
- * A day at a glance, for what can't open the app: the iPhone's Shortcuts
- * (an alarm before the first class, Focus through class hours).
+ * A day at a glance, for an assistant that can't open the app
+ * (supabase/functions/connect).
  * It is built from the same rows and the same rules as the app's screens:
  * the Day Order calendar, the timetable, and attendance as the portal and
  * marked classes give it.
@@ -11,7 +11,7 @@
  */
 import { computeSubjectAttendance, snapshotsByCode } from "./attendance.ts";
 import { getDayInfo, nextWorkingDate, semesterWindow, type DayKind } from "./calendar.ts";
-import { diffDays, formatTime, istParts, stillAhead, timeToMinutes } from "./dates.ts";
+import { diffDays, formatTime, istParts, stillAhead } from "./dates.ts";
 import { subjectShort, testTitle } from "./subjectShort.ts";
 import type { AttendanceRecord, Deadline, PortalSnapshot, Settings, Subject, TimetableSlot } from "./types.ts";
 
@@ -34,7 +34,7 @@ export interface TodayClass {
 
 export interface TodayTest {
   title: string;
-  /** The title with its subject in front when it doesn't name it ("TBVP End-sem"), to say aloud. */
+  /** The title with its subject in front when it doesn't name it ("TBVP End-sem"). */
   name: string;
   code: string | null;
   type: Deadline["type"];
@@ -55,45 +55,32 @@ export interface Today {
   /** First start and last end, "HH:MM"; null with no classes. */
   first: string | null;
   last: string | null;
-  /** When to wake: `lead` minutes before the first class. */
-  alarm: string | null;
   /** The next day with classes, when today has none. */
   next: { date: string; dayOrder: number } | null;
   /** Tests and deadlines still to do in the next seven days, soonest first; with `time`, one already past today has gone. */
   tests: TodayTest[];
-  /** The day in one sentence, for a notification. */
+  /** The day in a sentence or two. */
   say: string;
-  /** Only with `time`: until when Focus should hold, the last class's end while one is still ahead; null once they are over. */
-  focusUntil: string | null;
-  /** Only with `time`: the day from where you stand, for arriving on campus: the class on now, or the next one. */
-  arrive: string;
 }
 
 export interface TodayInput {
   /** IST date, "YYYY-MM-DD". */
   date: string;
-  settings: Pick<Settings, "sem_start" | "sem_end" | "declared_holidays"> | null;
+  settings: Pick<Settings, "sem_start" | "sem_end" | "declared_holidays" | "calendar"> | null;
   subjects: Subject[];
   slots: TimetableSlot[];
   attendance: AttendanceRecord[];
   snapshots: PortalSnapshot[];
   deadlines: Deadline[];
-  /** Minutes between the alarm and the first class. */
-  lead?: number;
-  /** IST "HH:MM", when the answer is for a moment in the day (arriving on campus). */
+  /** IST "HH:MM", when `date` is today: a test already sat is left out. */
   time?: string;
 }
 
 const norm = (code: string) => code.replace(/\s/g, "").toUpperCase();
 const hhmm = (time: string) => time.slice(0, 5);
 
-function minutesToHHMM(min: number): string {
-  const m = ((min % 1440) + 1440) % 1440;
-  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-}
-
 /** "Day Order 3: 4 classes from 8:00 AM, the first OS in TP301. Don't miss DSA." */
-function sentence(t: Omit<Today, "say" | "focusUntil" | "arrive">): string {
+function sentence(t: Omit<Today, "say">): string {
   const parts: string[] = [];
   if (t.classes.length === 0) {
     const why = t.holiday ? `No classes today: ${t.holiday}.` : "No classes today.";
@@ -121,22 +108,7 @@ function list(items: string[]): string {
   return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
-/** "Day Order 3. Now: OS in TP301, until 8:50 AM. Last class ends at 12:50 PM." */
-function arrival(t: Omit<Today, "say" | "focusUntil" | "arrive">, time: string | undefined): string {
-  if (!t.classes.length || time === undefined) return sentence(t);
-  const now = timeToMinutes(time);
-  const on = t.classes.find((c) => timeToMinutes(c.start) <= now && now < timeToMinutes(c.end));
-  const next = t.classes.find((c) => timeToMinutes(c.start) > now);
-  const room = (c: TodayClass) => (c.room ? ` in ${c.room}` : "");
-  if (!on && !next) return `Day Order ${t.dayOrder}. Classes are over for today.`;
-  const parts = [`Day Order ${t.dayOrder}.`];
-  if (on) parts.push(`Now: ${on.short}${room(on)}, until ${formatTime(on.end)}.`);
-  else if (next) parts.push(`Next: ${next.short}${room(next)} at ${formatTime(next.start)}.`);
-  parts.push(`Last class ends at ${formatTime(t.last!)}.`);
-  return parts.join(" ");
-}
-
-export function today({ date, settings, subjects, slots, attendance, snapshots, deadlines, lead = 60, time }: TodayInput): Today {
+export function today({ date, settings, subjects, slots, attendance, snapshots, deadlines, time }: TodayInput): Today {
   const window = semesterWindow(settings);
   const declared = settings?.declared_holidays ?? [];
   const info = getDayInfo(date, declared, window);
@@ -192,7 +164,7 @@ export function today({ date, settings, subjects, slots, attendance, snapshots, 
       inDays: diffDays(date, day),
     }));
 
-  const t: Omit<Today, "say" | "focusUntil" | "arrive"> = {
+  const t: Omit<Today, "say"> = {
     date,
     kind: info.kind,
     dayOrder: info.dayOrder,
@@ -200,10 +172,8 @@ export function today({ date, settings, subjects, slots, attendance, snapshots, 
     classes,
     first,
     last,
-    alarm: first === null ? null : minutesToHHMM(timeToMinutes(first) - lead),
     next: next?.dayOrder ? { date: next.date, dayOrder: next.dayOrder } : null,
     tests,
   };
-  const ahead = time !== undefined && last !== null && timeToMinutes(time) < timeToMinutes(last);
-  return { ...t, say: sentence(t), focusUntil: ahead ? last : null, arrive: arrival(t, time) };
+  return { ...t, say: sentence(t) };
 }

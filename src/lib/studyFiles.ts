@@ -1,42 +1,8 @@
-/** The study-folder tree, as written by scripts/sync-study-folder.mjs. */
+/** The study-folder tree, as written by scripts/sync-study-folder.mjs. A file's shape is in core (packages/core/src/studyFile.ts). */
 
-export interface StudyFile {
-  /** Path inside the synced folder, "/"-separated, e.g. "OS_21CSC202J/02_Notes/Unit1.pdf". */
-  path: string;
-  size: number;
-  /** Last-modified time on the Mac, epoch ms. */
-  mtime: number;
-  /** Storage object key: "<device_id>/blobs/<sha256>.<ext>". */
-  key: string;
-  /**
-   * Read off the path by the sync (scripts/lib/tags.mjs). Absent in a
-   * manifest written before tagging.
-   */
-  subject_code?: string | null;
-  unit?: number | null;
-  kind?: FileKind;
-  /**
-   * A converted copy the viewer can read, for formats no browser can
-   * (.doc → .docx, .ppt → .pdf), made on the Mac at sync
-   * (scripts/lib/renditions.mjs). Absent when the Mac couldn't convert.
-   */
-  preview?: { key: string; ext: string } | null;
-  /**
-   * A past paper that isn't plainly this course's current paper, from the past-paper export via the sync
-   * (scripts/lib/paperbank.mjs): set by an older regulation ("old"), filed from another course as
-   * the nearest material ("neighbour"), or scanned too badly to read well. Absent when it is fine.
-   */
-  pyq?: { status?: "old" | "neighbour"; quality?: "fair" | "poor" } | null;
-}
+import { FILE_KINDS, type FileKind, type StudyFile } from "@acadkit/core/studyFile";
 
-/** A short label for a past paper's note ("old syllabus · poor scan"), or null. */
-export function pyqLabel(f: StudyFile): string | null {
-  const parts = [
-    f.pyq?.status === "old" ? "old syllabus" : f.pyq?.status === "neighbour" ? "another course's paper" : null,
-    f.pyq?.quality === "poor" ? "poor scan" : null,
-  ].filter(Boolean);
-  return parts.length ? parts.join(" · ") : null;
-}
+export * from "@acadkit/core/studyFile";
 
 /**
  * How much a search hit in this file counts: an old syllabus, another course's paper or a poor scan
@@ -49,47 +15,12 @@ export function searchWeight(f: StudyFile): number {
   return w;
 }
 
-export type FileKind =
-  | "notes"
-  | "lab"
-  | "guide"
-  | "project"
-  | "pyq"
-  | "solved"
-  | "syllabus"
-  | "assignment"
-  | "whatsapp"
-  | "other";
-
-/** The kinds in the order a subject's files show them, with their names. */
-export const FILE_KINDS: { kind: FileKind; label: string }[] = [
-  { kind: "notes", label: "Notes" },
-  { kind: "guide", label: "Guides & prep" },
-  { kind: "lab", label: "Lab" },
-  { kind: "assignment", label: "Assignments" },
-  { kind: "project", label: "Project" },
-  { kind: "pyq", label: "Past papers" },
-  { kind: "solved", label: "Solved papers" },
-  { kind: "syllabus", label: "Syllabus & plan" },
-  { kind: "whatsapp", label: "From WhatsApp" },
-  { kind: "other", label: "Other" },
-];
-
 /**
  * A file's kind as this build knows it. The Mac's sync can tag a kind newer
  * than the app in hand; that file shows under Other rather than nowhere.
  */
 export function kindOfFile(f: Pick<StudyFile, "kind">): FileKind {
   return f.kind && FILE_KINDS.some((k) => k.kind === f.kind) ? f.kind : "other";
-}
-
-export interface StudyManifest {
-  version: 1;
-  /** Name of the folder on the Mac, e.g. "SRM_Sem3". */
-  root: string;
-  /** When the sync ran, epoch ms. */
-  syncedAt: number;
-  files: StudyFile[];
 }
 
 export interface FolderEntry {
