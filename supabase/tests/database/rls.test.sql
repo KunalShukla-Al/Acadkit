@@ -11,7 +11,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(140);
+select plan(142);
 
 -- ---------------------------------------------------------------------------
 -- Seed, as the table owner (RLS does not apply)
@@ -315,7 +315,7 @@ select throws_ok(
   '42501', null, 'A cannot write a Classroom post, even their own'
 );
 
--- Feed tokens: the database makes them, and A can only make and revoke their own.
+-- The assistant's key (feed_tokens): the database makes it, and A can only make, switch Money on for, and cancel their own.
 select throws_ok(
   $$insert into feed_tokens (device_id) values ('2222')$$,
   '42501', null, 'A cannot make a token under B''s PIN'
@@ -324,11 +324,20 @@ select throws_ok(
   $$insert into feed_tokens (device_id, token) values ('1111', 'chosen-by-the-client')$$,
   '42501', null, 'A cannot choose their own token''s value'
 );
+select throws_ok(
+  $$update feed_tokens set token = 'chosen-by-the-client' where device_id = '1111'$$,
+  '42501', null, 'A cannot change their own token''s value'
+);
+select results_eq(
+  $$update feed_tokens set money = true returning device_id$$,
+  $$values ('1111'::text)$$,
+  'A can switch Money on for their own key, and for no other'
+);
 delete from feed_tokens where device_id = '2222';
 
 select throws_ok(
   $$select * from feed_use((select token from feed_tokens where device_id = '1111'))$$,
-  '42501', null, 'A cannot call feed_use: only the feeds, as the service role, can'
+  '42501', null, 'A cannot call feed_use: only the connector, as the service role, can'
 );
 
 -- Siri's marks: written by the feeds alone; A can only undo their own.

@@ -315,6 +315,7 @@ export type Database = {
           device_id: string;
           hits: number;
           last_used_at: string | null;
+          money: boolean;
           token: string;
           window_start: string | null;
         };
@@ -323,6 +324,7 @@ export type Database = {
           device_id: string;
           hits?: number;
           last_used_at?: string | null;
+          money?: boolean;
           token?: string;
           window_start?: string | null;
         };
@@ -331,6 +333,7 @@ export type Database = {
           device_id?: string;
           hits?: number;
           last_used_at?: string | null;
+          money?: boolean;
           token?: string;
           window_start?: string | null;
         };
