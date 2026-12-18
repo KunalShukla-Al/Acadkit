@@ -56,7 +56,7 @@ const Recover = lazy(() => import("@/pages/Recover"));
 const SecondFactor = lazy(() => import("@/pages/SecondFactor"));
 
 /** Query roots kept in memory only (see dehydrateOptions below). */
-const UNPERSISTED = new Set(["study-blob", "study-file", "study-download", "theme-account"]);
+const UNPERSISTED = new Set(["study-blob", "study-file", "study-download", "theme-account", "assistant-key"]);
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -2,7 +2,13 @@ import { defineConfig } from "vitest/config";
 import path from "path";
 
 export default defineConfig({
-  resolve: { alias: { "@": path.resolve(import.meta.dirname, "./src") } },
+  resolve: {
+    alias: [
+      { find: "@", replacement: path.resolve(import.meta.dirname, "./src") },
+      // An edge function's "npm:name@version" is the package of that name here.
+      { find: /^npm:(@[^/]+\/[^@]+|[^@]+)@.+$/, replacement: "$1" },
+    ],
+  },
   test: {
     environment: "node",
     setupFiles: ["src/test/setup.ts"],
@@ -11,7 +17,7 @@ export default defineConfig({
       "src/**/*.test.tsx",
       "scripts/**/*.test.ts",
       "packages/*/src/**/*.test.ts",
-      // Only modules with no Deno or npm: imports (send-reminders/vapid.ts, jobq.ts, dispatch.ts).
+      // Only modules with no Deno globals: everything but each function's index.ts.
       "supabase/functions/**/*.test.ts",
     ],
     // Tests never talk to a real project. Without these, anything that

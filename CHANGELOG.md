@@ -43,6 +43,10 @@ existing data or installs, a minor version for new features, a patch version for
 
 ### Added
 
+- An AI assistant such as Muse can read AcadKit: classes, attendance, marks, tests, the study plan,
+  the syllabus, past questions, and the notes themselves. Settings → Assistant makes the key, shows
+  when it was last used and turns it off. It can't change anything, and Money stays closed to it
+  unless I switch that on.
 - Money: a small model on the Mac reads an ICICI text or email no template reads, and proposes the
   payment it records. It waits under "To confirm" with Add and Dismiss, and a notification says
   so. The model finds the amount, name, date and reference, each kept only if the message carries

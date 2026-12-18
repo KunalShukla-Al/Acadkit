@@ -49,7 +49,7 @@ Every table is keyed by `device_id` (the PIN). "App may delete" is the signed-in
 | `reading_now` | a moment's handoff from the Mac | 062 |
 | `suggestions` | the Mac's offers, rebuilt from the study folder | 026 |
 | `study_uploads`, `study_file_deletions` | queues the Mac works through | 033, 032 |
-| `feed_tokens` | a secret | 047 |
+| `feed_tokens` | a secret: the assistant's key ([connector.md](connector.md)) | 047, 082 |
 
 ### Unused since PR #49
 

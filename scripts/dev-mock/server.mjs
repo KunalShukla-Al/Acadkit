@@ -309,6 +309,8 @@ const SEED = {
   money_upcoming: [],
   money_subscriptions: [],
   money_settings: [],
+  // Migrations 047 and 082: the assistant's key.
+  feed_tokens: [],
   // Migration 079: Classroom's materials, read from its emails on the Mac.
   classroom_posts: [
     { id: uid("cls", 1), device_id: PIN, message_id: "<m1@classroom.google.com>", kind: "material", subject_code: "21CSC202J", class_name: "OS 21CSC202J", title: "Unit 2 slides", link: "https://classroom.google.com/c/AAA/m/BBB/details", posted_at: `${SEED_DAY}T04:30:00.000Z` },
@@ -339,6 +341,8 @@ let seq = 1000;
 
 /** Columns the real tables fill in on insert, where the app reads them back. */
 const COLUMN_DEFAULTS = {
+  // Migrations 047 and 082.
+  feed_tokens: () => ({ token: randomBytes(24).toString("hex"), money: false, last_used_at: null }),
   // Migration 032.
   study_file_deletions: () => ({ status: "pending", note: null, created_at: new Date().toISOString(), done_at: null }),
   // Migration 033.

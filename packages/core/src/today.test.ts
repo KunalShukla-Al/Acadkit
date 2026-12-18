@@ -64,9 +64,9 @@ const base = (date: string, extra: Partial<TodayInput> = {}): TodayInput => ({
 
 describe("today", () => {
   // Wednesday 7 Oct 2026 is Day Order 3 (e2e/fixtures.ts).
-  it("lists the day's classes in order, with an alarm an hour before the first", () => {
+  it("lists the day's classes in order", () => {
     const t = today(base("2026-10-07"));
-    expect(t).toMatchObject({ kind: "working", dayOrder: 3, holiday: null, first: "08:00", last: "10:50", alarm: "07:00", next: null });
+    expect(t).toMatchObject({ kind: "working", dayOrder: 3, holiday: null, first: "08:00", last: "10:50", next: null });
     expect(t.classes.map((c) => [c.start, c.short, c.room])).toEqual([
       ["08:00", "OS", "TP301"],
       ["08:50", "OS", "TP301"],
@@ -77,14 +77,10 @@ describe("today", () => {
     expect(t.say).toBe("Day Order 3: 3 classes from 8:00 AM, the first OS in TP301. Don't miss DSA.");
   });
 
-  it("takes the alarm's lead time", () => {
-    expect(today(base("2026-10-07", { lead: 45 })).alarm).toBe("07:15");
-  });
-
   it("names a holiday and the next day with classes", () => {
     // Fri 2 Oct is Gandhi Jayanthi; Mon 5 Oct has the next day order.
     const t = today(base("2026-10-02"));
-    expect(t).toMatchObject({ kind: "official-holiday", holiday: "Gandhi Jayanthi", classes: [], first: null, alarm: null });
+    expect(t).toMatchObject({ kind: "official-holiday", holiday: "Gandhi Jayanthi", classes: [], first: null });
     expect(t.next?.date).toBe("2026-10-05");
     expect(t.say).toBe(`No classes today: Gandhi Jayanthi. Next is Day Order ${t.next!.dayOrder} on Monday.`);
   });
@@ -138,13 +134,16 @@ describe("today", () => {
     expect(today(base("2026-12-01"))).toMatchObject({ kind: "post-semester", classes: [], next: null, say: "No classes today." });
   });
 
-  it("from a moment in the day: the class on now or next, and Focus only while classes are ahead", () => {
-    const at = (time: string) => today({ ...base("2026-10-07"), time });
-    expect(at("07:10")).toMatchObject({ focusUntil: "10:50", arrive: "Day Order 3. Next: OS in TP301 at 8:00 AM. Last class ends at 10:50 AM." });
-    expect(at("08:20")).toMatchObject({ focusUntil: "10:50", arrive: "Day Order 3. Now: OS in TP301, until 8:50 AM. Last class ends at 10:50 AM." });
-    expect(at("09:45").arrive).toBe("Day Order 3. Next: DSA in TP402 at 10:00 AM. Last class ends at 10:50 AM.");
-    expect(at("11:00")).toMatchObject({ focusUntil: null, arrive: "Day Order 3. Classes are over for today." });
-    expect(today(base("2026-10-07")).focusUntil).toBeNull();
-    expect(today({ ...base("2026-10-02"), time: "09:00" }).arrive).toMatch(/^No classes today: Gandhi Jayanthi\./);
+  it("drops a test already sat today, given the time", () => {
+    const deadlines = [deadline("OS quiz", "2026-10-07T09:00:00+05:30")];
+    expect(today(base("2026-10-07", { deadlines, time: "08:30" })).tests).toHaveLength(1);
+    expect(today(base("2026-10-07", { deadlines, time: "09:30" })).tests).toHaveLength(0);
+  });
+
+  it("takes its day orders from the college's calendar once there is one", () => {
+    const calendar = { template: "FET", days: { "2026-10-07": 4 }, holidays: {}, read_at: "2026-10-01T00:00:00Z" };
+    const t = today(base("2026-10-07", { settings: { sem_start: "2026-07-21", sem_end: "2026-11-18", declared_holidays: [], calendar } }));
+    expect(t.dayOrder).toBe(4);
+    expect(t.classes.map((c) => c.short)).toEqual(["DSA"]);
   });
 });

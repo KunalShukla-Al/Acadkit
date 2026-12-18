@@ -21,8 +21,15 @@ declare const Supabase: {
   };
 };
 
+/** Keeps the function running for work that outlives its answer. */
+declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void };
+
 declare module "npm:@supabase/supabase-js@2" {
   export * from "@supabase/supabase-js";
+}
+
+declare module "npm:@modelcontextprotocol/server@2.6.0" {
+  export * from "@modelcontextprotocol/server";
 }
 
 declare module "npm:web-push@3.6.7" {

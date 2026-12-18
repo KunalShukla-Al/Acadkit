@@ -37,6 +37,7 @@ import { Dot, Glyph } from "@/components/ui/misc";
 import { Switch } from "@/components/ui/switch";
 import { SubjectSheet } from "@/components/sheets/subject-sheet";
 import { PortalPasteSheet } from "@/components/sheets/portal-paste-sheet";
+import { AssistantCard } from "@/components/settings/assistant";
 import { DataActions } from "@/components/settings/data-actions";
 import { ThemePicker } from "@/components/settings/theme-picker";
 import { usePush } from "@/hooks/usePush";
@@ -653,6 +654,10 @@ export default function Settings() {
           <AutoDownloadRow />
           <HapticsRow />
         </Group>
+      </Section>
+
+      <Section title="Assistant">
+        <AssistantCard />
       </Section>
 
       <Section title="Data">
