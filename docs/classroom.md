@@ -23,7 +23,7 @@ each one within 2 minutes of it arriving, so a deadline reaches AcadKit before I
 2. `com.acadkit.classroom` runs `scripts/mac/classroom.sh` every 2 minutes. Full Disk Access
    reaches bash and the Apple tools it starts, never node. So sqlite3 finds emails from
    `@classroom.google.com` in Mail's index, past the cursor and in any mailbox, and cp copies
-   each one into `~/.config/acadkit/classroom` (`scripts/mac/mail-store.sh`, shared with Money).
+   each one into `~/.config/acadkit/classroom` (`scripts/mac/mail-store.sh`).
 3. `scripts/classroom.mjs` reads what was copied (`scripts/lib/classroom.mjs`), sends the
    suggestions, keeps each post and moves the cursor. The copies go once read.
 

@@ -7,7 +7,7 @@ Settings → Data has two buttons that cover the account:
 
 This page records what each one reaches, and what a restore brings back. It closes blocker 9 with the all-or-nothing import, and PR slice 5 in [v2.md](v2.md).
 
-As of 14 Dec 2026: migrations through `074`. Policies were read from the live database on 27 Nov, and Money's from migration 074.
+As of 24 Dec 2026: migrations through `083`. Policies were read from the live database on 27 Nov.
 
 ## Tables
 
@@ -31,7 +31,6 @@ Every table is keyed by `device_id` (the PIN). "App may delete" is the signed-in
 | `desk_progress` | yes (`desk_progress`) | yes | yes | app (`src/api/desk.ts`) | 065 |
 | `syllabus_progress` | yes (`syllabus_ticks`) | yes | yes | app (`src/api/units.ts`) | 034 |
 | `active_days` | no: the app may write it but not read it | yes | insert only | app (`src/lib/activity.ts`) | 039 |
-| `money_entries`, `money_rules`, `money_upcoming`, `money_subscriptions`, `money_settings` | yes, under the same names (export version 3) | yes | yes | Mac (`scripts/lib/money.mjs`), app (`src/api/money.ts`) | 074 |
 
 ### Kept by reset, left out of export
 
@@ -72,7 +71,6 @@ Bucket `study-files` (025), one folder per PIN.
 | `manifest.json` | the file list the app reads |
 | `units.json`, `syllabi.json`, `curriculum.json`, `prereqs.json`, `prep.json`, `quiz.json` | course data the Mac builds |
 | `jobs.json`, `heartbeat.json`, `night-shift.json`, `storage.json`, `semester-switch.json` | Mac status |
-| `money-unread.json` | when each ICICI text or email Money couldn't read arrived, never what it said ([money.md](money.md)) |
 | `inbox/` | uploads and asks from the phone |
 
 - Only the Mac writes, with the service role. The app may insert and delete under `<pin>/inbox/` and nowhere else (033).
@@ -82,7 +80,6 @@ Bucket `study-files` (025), one folder per PIN.
 
 After a reset, `clearAccountFromDevice` removes what sign-out removes: tomorrow's offline downloads, the files opened on this device, the offline pins ([offline.md](offline.md)), the persisted query cache and the record of pending deletes.
 
-The tracker is outside all of this. Its entries never reach Supabase, so the JSON export doesn't include them and a reset doesn't delete them. Its own CSV export, CSV import and "Erase all" cover it, on the device that holds it. With the lock on, its backup is a file sealed with the lock's passkey: Restore opens it with Face ID or Touch ID on any device that has the passkey, and replaces every entry there. Without the lock, the CSV is how its entries move to another device.
 
 ## Backup and restore
 
@@ -98,7 +95,6 @@ The tracker is outside all of this. Its entries never reach Supabase, so the JSO
 | Deadlines | Deadlines | The backup's, in place of B's, each with the file it was read from |
 | Past semesters | Past semesters | The backup's, except a name B already has |
 | Holidays, semester dates | Holidays & semester dates | The backup's |
-| Money | Money | The backup's entries, rules, upcoming payments and subscriptions, merged: a row B already has keeps B's. A credit still settles its payment. Settings arrive only if B has none |
 | Day-plan, Desk and syllabus progress | Study progress | The backup's, merged: an item B has keeps B's state |
 | Other settings | none | B's own. Name, semester, target SGPA, minimum attendance and theme come from onboarding and Settings. |
 | Active days | none | Not in the backup: the app can't read them |

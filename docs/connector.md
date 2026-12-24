@@ -40,11 +40,8 @@ address is ignored, because logs keep addresses.
 | `syllabus` | Units, topics, what's done, the lecture videos |
 | `exam_priorities`, `past_questions` | The Desk: what each test is likely to ask, and the questions with their answers |
 | `classroom_posts` | Classroom's materials |
-| `money` | A month's spending, the budget and what's coming up, only while "Let it read Money" is on |
 
 The numbers come from `packages/core`, the code the app runs, so the two can't disagree.
-
-**The tracker isn't there and can't be.** Its entries never leave the phone.
 
 ## How it works
 
@@ -53,7 +50,7 @@ The numbers come from `packages/core`, the code the app runs, so the two can't d
   a minute.
 - `reader.ts` is all it can read. It uses the service role, so the function is the boundary, not
   row-level security: the PIN is fixed when the reader is made, and it has no method that writes.
-- `college.ts`, `plan.ts`, `study.ts` and `money.ts` are the tools; `args.ts` checks what each takes.
+- `college.ts`, `plan.ts` and `study.ts` are the tools; `args.ts` checks what each takes.
 - A refusal ("No subject matches …") reaches the assistant in words. A failure reaches only the log.
 - A search waits 8 seconds for the model, then answers by words alone. A cold start loads the model
   after the answer has gone, so the next search has it.

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useResetOn } from "@/hooks/useResetOn";
 import { useQueryClient } from "@tanstack/react-query";
-import { Archive, CalendarDays, CheckCheck, ClipboardList, Clock3, IndianRupee, ListChecks, Loader2 } from "lucide-react";
+import { Archive, CalendarDays, CheckCheck, ClipboardList, Clock3, ListChecks, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Sheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -63,14 +63,6 @@ const ROWS: Array<{
     count: (d) => (d.plan_ticks ?? []).length + (d.desk_progress ?? []).length + (d.syllabus_ticks ?? []).length,
     note: "day-plan ticks, Desk answers and syllabus ticks - merged, nothing here is overwritten",
   },
-  {
-    key: "money",
-    icon: IndianRupee,
-    label: "Money",
-    count: (d) =>
-      (d.money_entries ?? []).length + (d.money_rules ?? []).length + (d.money_upcoming ?? []).length + (d.money_subscriptions ?? []).length,
-    note: "payments, what you taught it, upcoming payments and subscriptions - merged, nothing here is overwritten",
-  },
 ];
 
 /**
@@ -84,7 +76,6 @@ const DEFAULT_OPTIONS: ImportOptions = {
   holidays: false,
   archives: false,
   progress: false,
-  money: false,
 };
 
 export function ImportSheet({ data, onClose }: ImportSheetProps) {
@@ -113,7 +104,6 @@ export function ImportSheet({ data, onClose }: ImportSheetProps) {
           opts.holidays && "holidays",
           opts.archives && `${res.archives} past semesters`,
           opts.progress && `${res.progress} ticks and Desk answers`,
-          opts.money && `${res.money} Money rows`,
         ]
           .filter(Boolean)
           .join(" · "),

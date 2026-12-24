@@ -20,9 +20,6 @@ One read-only edge function that an assistant calls with a key I make and can tu
 - **It only reads.** No tool writes, and the reader it uses has no method that could.
 - **The key is `feed_tokens`' (047)**: made by the database, one per account, deleted to turn it off,
   counted by `feed_use` (052). It travels in a header and never in an address, which 0003's could.
-- **Money has its own switch**, off for every new key (migration 082). My payments name other people,
-  and an assistant rarely needs them.
-- **The tracker stays out**, because it never leaves the phone.
 - **MCP through its official package**, because it's what assistants speak, and plain web addresses
   beside it for one that doesn't.
 

@@ -11,7 +11,7 @@ function connector(over: Partial<Use> = {}, reader = fakeReader()) {
   const asked: string[] = [];
   const pins: string[] = [];
   const deps: Deps = {
-    use: async (key) => (asked.push(key), key === KEY ? { pin: "1234", allowed: true, money: false, ...over } : null),
+    use: async (key) => (asked.push(key), key === KEY ? { pin: "1234", allowed: true, ...over } : null),
     reader: (pin) => (pins.push(pin), reader),
     now: () => new Date("2026-10-06T19:00:00Z"),
     base: BASE,
@@ -102,7 +102,7 @@ describe("over plain web addresses", () => {
     for (const path of Object.keys(spec.paths)) {
       const needs = spec.paths[path].get.parameters.filter((p: { required: boolean }) => p.required).map((p: { name: string }) => p.name);
       const values: Record<string, string> = { subject: "OS", query: "scheduling", path: "unit_1/scheduling" };
-      const res = await connector({ money: true }).get(`${path}?${new URLSearchParams(needs.map((n: string) => [n, values[n]]))}`);
+      const res = await connector().get(`${path}?${new URLSearchParams(needs.map((n: string) => [n, values[n]]))}`);
       expect([path, res.status]).toEqual([path, 200]);
     }
   });
@@ -142,19 +142,5 @@ describe("over MCP", () => {
     const body = await res.text();
     expect(body).toContain('"protocolVersion":"2025-06-18"');
     expect(body).toContain("AcadKit");
-  });
-});
-
-describe("Money", () => {
-  it("is out of sight and out of reach while its switch is off", async () => {
-    const { tools } = await (await assistant()).listTools();
-    expect(tools.map((t) => t.name)).not.toContain("money");
-    expect((await connector().get("/money")).status).toBe(404);
-  });
-
-  it("answers once it's on", async () => {
-    const c = connector({ money: true });
-    expect((await (await assistant(c)).listTools()).tools.map((t) => t.name)).toContain("money");
-    expect(await (await c.get("/money")).json()).toMatchObject({ spent: "₹250" });
   });
 });

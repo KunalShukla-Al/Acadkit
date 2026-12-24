@@ -19,11 +19,6 @@ const TABLES = {
   plan_ticks: ["task_id"],
   syllabus_progress: ["course_code", "unit", "topic"],
   desk_progress: ["item_key"],
-  money_entries: ["id"],
-  money_rules: ["party_key"],
-  money_upcoming: ["key"],
-  money_subscriptions: ["ref"],
-  money_settings: ["device_id"],
 } as const;
 
 export type Table = keyof typeof TABLES;

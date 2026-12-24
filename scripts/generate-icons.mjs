@@ -2,7 +2,7 @@ import sharp from "sharp";
 import { writeFileSync } from "fs";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
-import { markAlpha } from "./lib/mark.mjs";
+import { markAlpha, tintedMark } from "./lib/mark.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, "..");
@@ -13,13 +13,12 @@ const source = join(root, "scripts", "assets", "source-logo.png");
 // iOS/macOS 26 (Liquid Glass) auto-masks whatever square you hand it - it applies its own corner radius and specular/glass treatment on top, so the source must be a flat, full-bleed, opaque square with NO pre-baked corner rounding of its own (a manually-rounded source fights the system mask and produces a visible double-edge).
 const MASTER_SIZE = 1024;
 const CONTENT_SCALE = 0.82; // fraction of the canvas the artwork occupies
-const BACKGROUND = { r: 255, g: 255, b: 255, alpha: 1 }; // matches the artwork's white card
+const BACKGROUND = { r: 10, g: 10, b: 10, alpha: 1 }; // brutalist dark's --bg
+const INK = { r: 255, g: 255, b: 255 };
 
+/** The mark in white on near-black. */
 async function buildMasterBuffer() {
-  const content = Math.round(MASTER_SIZE * CONTENT_SCALE);
-  const artwork = await sharp(source)
-    .resize(content, content, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
-    .toBuffer();
+  const artwork = await tintedMark(source, Math.round(MASTER_SIZE * CONTENT_SCALE), INK);
 
   return sharp({
     create: {

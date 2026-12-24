@@ -9,6 +9,9 @@ existing data or installs, a minor version for new features, a patch version for
 
 ### Removed
 
+- The daily tracker and Money, with their Face ID lock, notifications, database tables and the Mac's
+  reader of ICICI's messages. I rarely used either. A backup file that has Money in it still
+  restores everything else.
 - The timetable's check that its subjects don't match the portal.
 - The heatmap's legend and its "tap a future day" hint; a skip you pencil in still shows its cost.
 - The attendance forecast, with its Now / Forecast switch and the "Which classes you miss" card it
@@ -45,28 +48,13 @@ existing data or installs, a minor version for new features, a patch version for
 
 - An AI assistant such as Muse can read AcadKit: classes, attendance, marks, tests, the study plan,
   the syllabus, past questions, and the notes themselves. Settings → Assistant makes the key, shows
-  when it was last used and turns it off. It can't change anything, and Money stays closed to it
-  unless I switch that on.
-- Money: a small model on the Mac reads an ICICI text or email no template reads, and proposes the
-  payment it records. It waits under "To confirm" with Add and Dismiss, and a notification says
-  so. The model finds the amount, name, date and reference, each kept only if the message carries
-  it; the message's own words decide the account, the direction and whether it's a payment.
+  when it was last used and turns it off. It can't change anything.
 - Two-step sign-in: Settings → Account sets up an authenticator app (scan the code, open it in the
   iPhone's Passwords, or type the key), and every new sign-in and password reset then asks for its
   six-digit code. The database refuses the account's data to a session without it.
   `npm run mfa:reset` removes a lost authenticator from the Mac.
 - Classroom: an announcement that dates a test ("CT-1 on 25 Jan at 10 AM") becomes a suggested
   exam, and a new material shows on its subject's page in Study as a link into Classroom.
-- The tracker's lock encrypts its entries. The Face ID or Touch ID passkey gives a secret that
-  seals them on the device, so the browser's storage holds ciphertext, and they're dropped from
-  memory each time it locks. Turning the lock off writes them back in the open.
-- An encrypted tracker backup. Back up asks for Face ID and saves a file only that passkey opens;
-  Restore opens one on an erased tracker or another device that has the passkey.
-- Tapering limits in the tracker. Under a limit, Down by lowers it that much each week after this
-  one, until it reaches Down to; changing either carries on from where the limit has got to.
-- Savings goals in Money. Each sets its monthly amount aside on the 1st like rent, until it reaches
-  its target; what's left, "a day" and the pace nudge all count it. A goal opens to change its
-  amount, keeping what it saved, or to remove it.
 - The portal check: at 13:00 and 18:00 my Mac signs in to the student portal in its own Chrome
   profile (AcadKit Browser) and checks its attendance against my marking. Attendance and a push
   name the subject and the class the portal counts differently, and say when the portal wants a
@@ -89,50 +77,9 @@ existing data or installs, a minor version for new features, a patch version for
 - Classroom: the Mac reads Google Classroom's emails from Mail every 2 minutes, before I delete
   them. A new assignment or question with a due date becomes a suggested deadline, and every
   post is kept on the Mac.
-- Money, opened from beside Today's greeting next to the tracker: every payment by day, logged
-  from ICICI's texts and emails, which the Mac reads every minute. Each day shows what was spent;
-  transfers and money in have lines of their own. A tap files a payment under a category, and
-  every payment to that merchant moves with it, however ICICI spells the name. Cash takes the
-  amount, a category and Add. Any payment keeps a note. The tracker's Face ID lock closes Money
-  too, and one unlock opens both. The data export and import carry Money (export version 3).
-- Money's month: one budget from the 1st, and what's left of it with a day's share. Rent,
-  autopays, standing instructions and EMIs are set aside on the 1st, at the amount ICICI announced
-  or else last month's, and a tap marks rent monthly. A spend over ₹15,000 asks once whether it's
-  a one-off, which counts in spent but stays outside the budget. Coming up lists each payment set
-  aside and what's announced for next month; Subscriptions lists every mandate and monthly payment
-  with what it costs a month.
-- Money in: a UPI reversal cancels the payment it names, and money back from a name already paid
-  is a refund that comes off spending. A credit can pay back one payment instead. A transfer stays
-  outside spent until a tap counts it as spending, and the month shows money in and transfers on a
-  line of their own. A tap says a name is a person: their payments file under People, and People
-  keeps each person's balance, with one tap to merge two of ICICI's spellings.
-- Statements: an iMobile statement saved to Downloads on the Mac adds what texts and emails
-  missed, from the day Money started reading, and its balances are checked before any of it is
-  added. A UPI payment paid by hand waits for ICICI's record, which takes its place and keeps its
-  category and note; logging one whose record is already in files that record instead. A push on
-  Sunday morning asks for the week's statement.
-- Money's pushes: one when today's spend passes what "a day" allowed this morning, once a day,
-  and on Sunday at 20:00 the week's spend against the week before, with where most of it went.
-- The tracker's week cards show Smokes & drinks spending and all spending from Money, in place of
-  the price × count estimate, from what the phone already holds: the tracker still makes no
-  request.
-- Money's page takes the ledger look: what's left and a day's share on one line, a bar of the
-  budget split into spent, set aside and left, and each day as a passbook block where a filled dot
-  marks what counts as spending and an empty one what doesn't. One-offs show under the figures as
-  outside the budget.
 - "Credit card in use", under Budget and off to start: while it's off, the card's own spends count
   nowhere and its bill counts as an EMI, and a card spend sends a push to switch it on. On, the
   card's spends count and its bill is a transfer.
-- A tracker, opened from beside Today's greeting, for cutting down habits: one entry a day (Habit,
-  urges not acted on, cigarettes, soft drinks, study and walk/exercise minutes, sleep time,
-  trigger, note) with +1 / −1 buttons that keep the time of each tap. Weekly totals sit against
-  the week before, with optional weekly limits ("Habit: 14 of 20"), money spent at prices I set,
-  a weekly weight and a chart of Habit. Patterns shows a grey year heatmap, when in the day the
-  taps come, how different kinds of day compare, and the triggers written most; earlier triggers
-  come back as one-tap chips. Below the patterns sit every day logged (a tap edits one) and CSV
-  export and import. A swipe moves between Today, Week and Patterns. There's a six-week review.
-  It stays on the device: no sync, no backup, no reports. Face ID or Touch ID can lock it, and
-  asks as soon as the tracker opens.
 - Study's Mac line says when the last sync was partial: "Your Mac's last sync was partial · 2 files
   left out". Tapped, it names each file and why: over 50 MB, no room left in storage, unreadable on
   the Mac (with its last version still showing), or an Office file that wouldn't convert for a

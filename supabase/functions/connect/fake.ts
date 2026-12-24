@@ -18,10 +18,6 @@ const classes = (subject_id: string, present: number, total: number) =>
 
 const slot = (subject_id: string, day_order: number, start: string, end: string, room: string) => ({ id: `${subject_id}-${day_order}-${start}`, subject_id, day_order, start_time: `${start}:00`, end_time: `${end}:00`, room });
 
-const payment = (id: string, date: string, amount_paise: number, party: string, category: string) => ({
-  id, key: id, account: "savings", direction: "out", kind: "upi", date, amount_paise, party, category, monthly: null, one_off: null, reverses: null, settles: null,
-});
-
 const item = (key: string, extra: Partial<DeskItem>): DeskItem => ({
   key, unit: 1, topic: "os_sched", topicName: "CPU scheduling", kind: "end", paper: "End-sem May 2025", slot: "B21", part: "B", marks: 8, mcq: false, text: "Compare FCFS and SJF.", options: [], answer: null, note: null, file: "Operating_Systems/07_PYQs/May_2025.pdf", page: 2, date: "2025-05-20", repeats: 3, solution: null, ...extra,
 });
@@ -80,8 +76,6 @@ const tables: Partial<Record<Table, unknown[]>> = {
   syllabus_progress: [{ course_code: "21CSC 202J", unit: 1, topic: "Threads" }],
   desk_progress: [{ item_key: "topic:OS:1.1", status: "learning", flag: false, result: null }, { item_key: "OS/es/2", status: null, flag: true, result: "wrong" }],
   classroom_posts: [{ subject_code: "21CSC202J", class_name: "OS", title: "Unit 2 slides", link: "https://classroom.google.com/c/A", posted_at: "2026-10-05T04:30:00Z" }],
-  money_entries: [payment("p1", "2026-10-03", 25_000, "A Cafe", "Food out"), payment("p2", "2026-09-30", 10_000, "A Shop", "Shopping")],
-  money_settings: [{ budget_paise: 500_000, card_in_use: false, goals: [] }],
 };
 
 const files: Record<string, unknown> = {

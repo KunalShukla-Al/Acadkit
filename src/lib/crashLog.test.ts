@@ -61,14 +61,6 @@ describe("fileReport", () => {
     await fileReport({ ...buildReport(new Error("e")), url: "/marks" });
     expect(insert).toHaveBeenCalledTimes(1);
   });
-
-  /** The tracker stays on the device, and an error's text can quote an entry. */
-  it("drops a crash on the tracker, and keeps none of it for later", async () => {
-    await fileReport({ ...buildReport(new Error('Unexpected token in "bored after class"')), url: "/tracker/day/2026-12-12" });
-    await fileReport({ ...buildReport(new Error("e")), url: "/tracker" });
-    expect(insert).not.toHaveBeenCalled();
-    expect(localStorage.getItem("acadkit:pending-crashes")).toBeNull();
-  });
 });
 
 describe("blockedSource", () => {

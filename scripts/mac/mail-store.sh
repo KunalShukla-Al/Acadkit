@@ -1,4 +1,4 @@
-# Mail's store, for the jobs that read it (money.sh, classroom.sh). Sourced, not run. bash and the
+# Mail's store, for the jobs that read it (classroom.sh). Sourced, not run. bash and the
 # Apple tools it starts have Full Disk Access; node doesn't, so these copy what node reads.
 
 # MAIL: $1 when given, else Mail's newest store (V10 now), with Mail kept open in the background

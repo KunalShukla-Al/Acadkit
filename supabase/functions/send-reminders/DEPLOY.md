@@ -57,8 +57,6 @@ then **Settings → Reminders → Turn on reminders** and allow notifications.
 - **Each class**: 15–20 min before it, whether it can be skipped and how many are left to spare.
 - **Deadline due**: 8 AM, for anything due within 24 h.
 - **Mark attendance**: 6 PM, if any of today's classes are still unmarked.
-- **An ICICI text Money couldn't read**: on the first run after the Mac says so, with when it came
-  and never what it said.
 
 The day order comes from `classes.ts`, which mirrors the app's calendar; `classes.test.ts` checks
 the two agree, holidays that cancel in place and class Saturdays included.
@@ -80,16 +78,7 @@ supabase functions deploy send-reminders --no-verify-jwt
 
 `scripts/gen-edge-calendar.test.ts` fails the build if the generated copy drifts.
 
-Money's pushes read the same rules as the page from `money-core.generated.js`, a bundle of
-`packages/core/src/money.ts` and what it imports, which `scripts/gen-edge-money.mjs` writes. Its
-`.d.ts` gives it the source's types. After editing any of them, run
-
-```bash
-node scripts/gen-edge-money.mjs
-```
-
-`scripts/gen-edge-money.test.ts` fails the build if the bundle drifts. A merge to `main` deploys
-the function.
+A merge to `main` deploys the function.
 
 ## Delivering through jobq
 

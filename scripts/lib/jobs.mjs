@@ -7,7 +7,6 @@
  *
  *   sync       the study folder's sync (scripts/sync-study-folder.mjs)
  *   night      the night shift's job (scripts/night-shift.mjs)
- *   money      ICICI's texts, emails and statements read into Money (scripts/money.mjs)
  *   classroom  Classroom's emails read into deadline suggestions (scripts/classroom.mjs)
  *   portal     my attendance checked against the portal's (scripts/portal-check.mjs)
  *

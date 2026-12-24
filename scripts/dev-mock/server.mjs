@@ -303,13 +303,7 @@ const SEED = {
   desk_progress: [],
   // Migration 062: where you're reading, for Continue.
   reading_now: [],
-  // Migration 074: Money.
-  money_entries: [],
-  money_rules: [],
-  money_upcoming: [],
-  money_subscriptions: [],
-  money_settings: [],
-  // Migrations 047 and 082: the assistant's key.
+  // Migration 047: the assistant's key.
   feed_tokens: [],
   // Migration 079: Classroom's materials, read from its emails on the Mac.
   classroom_posts: [
@@ -341,28 +335,12 @@ let seq = 1000;
 
 /** Columns the real tables fill in on insert, where the app reads them back. */
 const COLUMN_DEFAULTS = {
-  // Migrations 047 and 082.
-  feed_tokens: () => ({ token: randomBytes(24).toString("hex"), money: false, last_used_at: null }),
+  // Migration 047.
+  feed_tokens: () => ({ token: randomBytes(24).toString("hex"), last_used_at: null }),
   // Migration 032.
   study_file_deletions: () => ({ status: "pending", note: null, created_at: new Date().toISOString(), done_at: null }),
   // Migration 033.
   study_uploads: () => ({ status: "pending", note: null, created_at: new Date().toISOString(), done_at: null }),
-  // Migration 074.
-  money_entries: () => ({
-    reverses: null,
-    category: null,
-    monthly: null,
-    one_off: null,
-    settles: null,
-    note: null,
-    logged_at: new Date().toISOString(),
-  }),
-  money_rules: () => ({ category: null, monthly: null, person: null }),
-  money_settings: () => ({
-    budget_paise: null,
-    categories: ["Food out", "Groceries", "Travel", "Shopping", "Bills & subscriptions", "Smokes & drinks", "People", "Study", "Other"],
-    card_in_use: false,
-  }),
 };
 
 /** Apply PostgREST-style `col=eq.value` / `in.(…)` filters. */

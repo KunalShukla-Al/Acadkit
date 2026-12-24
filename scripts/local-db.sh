@@ -5,8 +5,7 @@
 #
 #   npm run db:start    start Colima if needed, then Supabase without the parts nothing here uses
 #   npm run db:test     the pgTAP tests in supabase/tests (starts the stack first)
-#   npm run db:rehearse a backup restored on a second account (src/api/restore.rehearsal.test.ts),
-#                       and the Mac's Money upload (scripts/lib/money.db.test.ts)
+#   npm run db:rehearse a backup restored on a second account (src/api/restore.rehearsal.test.ts)
 #   npm run db:reset    rebuild the database from the migrations
 #   npm run db:types    write src/lib/database.types.ts from the local database (CI checks it matches)
 #   npm run db:stop     stop Supabase, then Colima
@@ -45,7 +44,7 @@ case "${1:-}" in
     # Without all three, the tests would be skipped and pass.
     [ -n "$url" ] && [ -n "$key" ] && [ -n "$service" ] || { echo "supabase status gave no API_URL, ANON_KEY or SERVICE_ROLE_KEY"; exit 1; }
     REHEARSAL_API_URL="$url" REHEARSAL_ANON_KEY="$key" REHEARSAL_SERVICE_KEY="$service" \
-      npx vitest run src/api/restore.rehearsal.test.ts scripts/lib/money.db.test.ts
+      npx vitest run src/api/restore.rehearsal.test.ts
     ;;
   eval)
     docker_up

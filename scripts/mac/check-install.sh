@@ -42,7 +42,6 @@ for template in "$REPO"/scripts/mac/com.acadkit.*.plist; do
 done
 
 [ -f "$REPO/scripts/mac/auto-sync.sh" ] || bad "auto-sync.sh is missing"
-[ -x "$REPO/scripts/mac/money.sh" ] || bad "money.sh is missing or not executable"
 [ -x "$REPO/scripts/mac/classroom.sh" ] || bad "classroom.sh is missing or not executable"
 [ -f "$REPO/scripts/mac/mail-store.sh" ] || bad "mail-store.sh is missing"
 [ -x "$REPO/scripts/mac/portal-signin.sh" ] || bad "portal-signin.sh is missing or not executable"
@@ -50,11 +49,6 @@ flow="$OUT/document.wflow"
 render "$REPO/scripts/mac/send-to-phone.workflow/Contents/document.wflow" "$flow"
 plutil -lint "$flow" >/dev/null || bad "the Quick Action doesn't parse"
 [ -f "$REPO/scripts/mac/send-to-phone.mjs" ] || bad "send-to-phone.mjs is missing"
-
-# Money's local model is optional: without it, an unread message only says when it came.
-model="${MONEY_MODEL:-$HOME/.config/acadkit/models/qwen2.5-1.5b-instruct-q4_k_m.gguf}"
-if [ -f "$model" ] && [ -x "${MONEY_LLAMA:-/opt/homebrew/bin/llama-completion}" ]; then echo "  Money's local model: ready"
-else echo "  Money's local model: not set up (docs/money.md)"; fi
 
 if [ "$fail" = 0 ]; then echo "✓ The install would load cleanly. Nothing was installed."; fi
 exit "$fail"
