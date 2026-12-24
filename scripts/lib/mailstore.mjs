@@ -1,6 +1,6 @@
 /**
  * What scripts/mac/mail-store.sh left in a job's state folder, for the jobs that read Mail
- * (scripts/money.mjs, scripts/classroom.mjs): mail-ids, the ids past the cursor, and mail-in,
+ * (scripts/classroom.mjs): mail-ids, the ids past the cursor, and mail-in,
  * their files. An email whose file Mail hasn't written yet waits a day for it, then is let go.
  */
 import { readdir, readFile } from "node:fs/promises";

@@ -4,7 +4,6 @@ import { expect, serverRows, test } from "./fixtures";
 
 interface Key {
   token: string;
-  money: boolean;
 }
 
 test("makes a key, hands it over apart from the message, and turns it off", async ({ signedIn: page, context }) => {
@@ -29,18 +28,6 @@ test("makes a key, hands it over apart from the message, and turns it off", asyn
   expect(await copied()).not.toContain(key.token);
   await page.getByRole("button", { name: "Copy the key" }).click();
   await expect.poll(copied).toBe(key.token);
-
-  // Money asks first, and only a yes turns it on.
-  const money = page.getByRole("switch", { name: "Let it read Money" });
-  await expect(money).not.toBeChecked();
-  await money.click();
-  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
-  await expect(money).not.toBeChecked();
-  expect((await keys())[0].money).toBe(false);
-  await money.click();
-  await page.getByRole("dialog").getByRole("button", { name: "Let it read Money" }).click();
-  await expect(money).toBeChecked();
-  expect((await keys())[0].money).toBe(true);
 
   await page.getByRole("button", { name: "Turn off" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Turn off" }).click();

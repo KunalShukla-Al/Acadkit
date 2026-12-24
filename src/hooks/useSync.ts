@@ -23,12 +23,6 @@ const TABLE_TO_KEY: Record<string, string> = {
   desk_progress: "desk-progress",
   // where you're reading (migration 062), for Continue on the other device
   reading_now: "reading",
-  // Money (migration 074): payments the Mac reads from ICICI, and what a tap teaches
-  money_entries: "money-entries",
-  money_rules: "money-rules",
-  money_settings: "money-settings",
-  money_upcoming: "money-upcoming",
-  money_subscriptions: "money-subscriptions",
   // Classroom's materials (migration 079), read from its emails on the Mac
   classroom_posts: "classroom",
 };

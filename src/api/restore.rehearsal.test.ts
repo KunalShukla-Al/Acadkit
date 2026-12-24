@@ -30,12 +30,11 @@ type Row = Record<string, unknown>;
 const run = Date.now().toString(36);
 const PIN_A = `rh-${run}-a`;
 const PIN_B = `rh-${run}-b`;
-const ALL: ImportOptions = { subjects: true, history: true, deadlines: true, holidays: true, archives: true, progress: true, money: true };
+const ALL: ImportOptions = { subjects: true, history: true, deadlines: true, holidays: true, archives: true, progress: true };
 
 const DBMS = crypto.randomUUID();
 const DAA = crypto.randomUUID();
 const DIP = crypto.randomUUID();
-const LENT = crypto.randomUUID();
 
 async function signUp(who: string, pin: string) {
   await supabase.auth.signOut();
@@ -119,18 +118,6 @@ async function fillAccountA() {
     { device_id: PIN_A, course_code: "21CSC205P", unit: 1, topic: "ER model" },
     { device_id: PIN_A, course_code: "21CSC204J", unit: 1, topic: "Asymptotic notation" },
   ]);
-  await insert("money_entries", [
-    { id: LENT, device_id: PIN_A, key: "rrn:111111111111", account: "savings", direction: "out", kind: "upi", date: "2026-12-01", amount_paise: 50_000, party: "A FRIEND", source: "text", logged_at: "2026-12-01T10:00:00Z" },
-    { device_id: PIN_A, key: "rrn:222222222222", account: "savings", direction: "in", kind: "upi", date: "2026-12-03", amount_paise: 50_000, party: "A FRIEND", source: "email", settles: LENT, logged_at: "2026-12-03T09:00:00Z" },
-    { device_id: PIN_A, key: "manual:cash-1", account: "cash", direction: "out", kind: "cash", date: "2026-12-02", amount_paise: 4_000, party: "Cash", source: "manual", category: "Food out", note: "chai", logged_at: "2026-12-02T16:00:00Z" },
-  ]);
-  await insert("money_rules", [
-    { device_id: PIN_A, party_key: "A CAFE", category: "Food out" },
-    { device_id: PIN_A, party_key: "A FRIEND", category: "People", person: "Friend" },
-  ]);
-  await insert("money_upcoming", [{ device_id: PIN_A, key: "2026-12-20|19900|AN APP", due: "2026-12-20", amount_paise: 19_900, party: "AN APP" }]);
-  await insert("money_subscriptions", [{ device_id: PIN_A, ref: "si:1", party: "AN APP", currency: "INR", max_amount: 19_900, frequency: "monthly" }]);
-  await insert("money_settings", [{ device_id: PIN_A, budget_paise: 1_500_000 }]);
   // The app writes active days but can't read them, so they can't be in a backup.
   await insert("active_days", [{ device_id: PIN_A, day: "2026-12-03", installed: true, release: null }]);
 }
@@ -141,8 +128,6 @@ async function fillAccountA() {
  */
 function comparable(e: Export) {
   const codes = new Map(e.subjects.map((s) => [s.id, s.code]));
-  // a credit names the payment it settles by id, which differs between accounts: compare by key
-  const keys = new Map(e.money_entries.map((m) => [m.id, m.key]));
   const plain = (rows: object[], subjectKey?: string, ignore: string[] = []) =>
     rows
       .map((r) => {
@@ -164,10 +149,6 @@ function comparable(e: Export) {
     plan_ticks: plain(e.plan_ticks),
     desk_progress: plain(e.desk_progress),
     syllabus_ticks: plain(e.syllabus_ticks),
-    money_entries: plain(e.money_entries.map((m) => ({ ...m, settles: m.settles ? (keys.get(m.settles) ?? m.settles) : null }))),
-    money_rules: plain(e.money_rules),
-    money_upcoming: plain(e.money_upcoming),
-    money_subscriptions: plain(e.money_subscriptions),
   };
 }
 
@@ -214,10 +195,6 @@ describe.skipIf(!local)("a backup restored on a second account (npm run db:rehea
       plan_ticks: 2,
       desk_progress: 2,
       syllabus_ticks: 2,
-      money_entries: 3,
-      money_rules: 2,
-      money_upcoming: 1,
-      money_subscriptions: 1,
     });
     expect(a.subjects).toHaveLength(3);
     expect(a.settings?.declared_holidays).toHaveLength(1);
@@ -269,16 +246,6 @@ describe.skipIf(!local)("a backup restored on a second account (npm run db:rehea
     expect(restored.progress).toBe(6);
   });
 
-  it("brings back Money: payments with what they settle, rules, upcoming payments, subscriptions and settings", () => {
-    const [was, now] = [comparable(a), comparable(b)];
-    expect(now.money_entries).toEqual(was.money_entries);
-    expect(now.money_rules).toEqual(was.money_rules);
-    expect(now.money_upcoming).toEqual(was.money_upcoming);
-    expect(now.money_subscriptions).toEqual(was.money_subscriptions);
-    expect(b.money_settings).toEqual(a.money_settings);
-    expect(restored.money).toBe(8);
-  });
-
   it("brings back holidays and semester dates; the rest of settings stays B's", () => {
     expect(b.settings).toMatchObject({
       declared_holidays: a.settings?.declared_holidays,
@@ -298,7 +265,7 @@ describe.skipIf(!local)("a backup restored on a second account (npm run db:rehea
 
   it("changes nothing when the same backup is restored again", async () => {
     const again = await importData(PIN_B, backup, ALL);
-    expect(again).toMatchObject({ subjects: 0, filled: 0, attendance: 0, marks: 0, archives: 0, progress: 0, money: 0 });
+    expect(again).toMatchObject({ subjects: 0, filled: 0, attendance: 0, marks: 0, archives: 0, progress: 0 });
     expect(comparable(await exportAllData(PIN_B))).toEqual(comparable(b));
   });
 });

@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readArgs } from "./args.ts";
 import { fakeReader, NOTES, PASSAGES } from "./fake.ts";
 import { fuse, join, MODEL_WAIT_MS } from "./study.ts";
-import { call, toolsFor } from "./tools.ts";
+import { call, tools } from "./tools.ts";
 
 // Wednesday 7 Oct 2026 is Day Order 3.
 async function ask(name: string, args: Record<string, unknown> = {}, reader = fakeReader()) {
-  const tool = toolsFor(true).find((t) => t.name === name)!;
+  const tool = tools.find((t) => t.name === name)!;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each test reads its own tool's shape
   return (await call(tool, args, { reader, day: "2026-10-07", time: "07:30" })) as any;
 }
@@ -163,16 +163,6 @@ describe("study material", () => {
     expect(join(["alpha", "beta"])).toBe("alpha\nbeta");
     const [a, b, c] = PASSAGES;
     expect(fuse([[a, b], [c, b]], 3)[0]).toBe(b);
-  });
-});
-
-describe("money", () => {
-  it("this month with the budget, another month without it, and no month ahead", async () => {
-    expect(await ask("money")).toMatchObject({ month: "2026-10", spent: "₹250", budget: "₹5,000", left: "₹4,750", payments: [{ to_or_from: "A Cafe", category: "Food out" }] });
-    const september = await ask("money", { month: "2026-09" });
-    expect(september).toMatchObject({ spent: "₹100", payments_in_all: 1 });
-    expect(september).not.toHaveProperty("budget");
-    await expect(ask("money", { month: "2026-11" })).rejects.toThrow(/hasn't started/);
   });
 });
 

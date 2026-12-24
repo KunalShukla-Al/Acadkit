@@ -1,11 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Copy, KeyRound, Loader2, PowerOff } from "lucide-react";
 import { toast } from "sonner";
-import { deleteAssistantKey, fetchAssistantKey, makeAssistantKey, setAssistantMoney, type AssistantKey } from "@/api/assistant";
+import { deleteAssistantKey, fetchAssistantKey, makeAssistantKey, type AssistantKey } from "@/api/assistant";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Glyph } from "@/components/ui/misc";
-import { Switch } from "@/components/ui/switch";
 import { usePin } from "@/hooks/useData";
 import { useDialog } from "@/hooks/useDialog";
 import { connectorAddress, setupMessage } from "@/lib/assistant";
@@ -36,27 +35,11 @@ export function AssistantCard() {
     onSuccess: keep,
     onError: () => toast.error("Couldn't make a key. Check your connection and try again."),
   });
-  const money = useMutation({
-    mutationFn: (on: boolean) => setAssistantMoney(pin, on),
-    onSuccess: (_, on) => key && keep({ ...key, money: on }),
-    onError: () => toast.error("Couldn't change it. Check your connection and try again."),
-  });
   const off = useMutation({
     mutationFn: () => deleteAssistantKey(pin),
     onSuccess: () => keep(null),
     onError: () => toast.error("Couldn't turn it off. Check your connection and try again."),
   });
-
-  async function onMoney(on: boolean) {
-    const ok =
-      !on ||
-      (await confirm({
-        title: "Let it read Money?",
-        body: "The assistant could then read every payment, who it went to, and your budget. Its company receives what it reads.",
-        confirmLabel: "Let it read Money",
-      }));
-    if (ok) money.mutate(on);
-  }
 
   async function onTurnOff() {
     const ok = await confirm({
@@ -107,13 +90,6 @@ export function AssistantCard() {
                 <KeyRound className="h-4 w-4" />
                 Copy the key
               </Button>
-            </div>
-            <div className="flex items-center gap-3 border-t pt-4">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold">Let it read Money</p>
-                <p className="mt-0.5 text-xs text-muted">Payments, budget and subscriptions</p>
-              </div>
-              <Switch checked={key.money} onChange={(on) => (money.isPending ? undefined : void onMoney(on))} label="Let it read Money" tone="accent" />
             </div>
             <Button variant="secondary" className="w-full justify-start text-bad-deep" disabled={off.isPending} onClick={() => void onTurnOff()}>
               {off.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <PowerOff className="h-4 w-4" />}

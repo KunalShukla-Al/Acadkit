@@ -123,7 +123,7 @@ vi.mock("@/lib/supabase", () => ({
 const { deleteAllData, exportAllData, importData } = await import("@/api/account");
 
 const PIN = "0404";
-const NONE = { subjects: false, history: false, deadlines: false, holidays: false, archives: false, progress: false, money: false };
+const NONE = { subjects: false, history: false, deadlines: false, holidays: false, archives: false, progress: false };
 
 const subject = (id: string, code: string, extra: Partial<Subject> = {}): Subject => ({
   id,
@@ -324,95 +324,12 @@ describe("importData fills in subjects and merges progress", () => {
   });
 });
 
-describe("importData merges Money (export version 3)", () => {
-  const entry = (id: string, key: string, extra: Row = {}) => ({
-    id,
-    key,
-    account: "savings",
-    direction: "out",
-    kind: "upi",
-    date: "2026-10-01",
-    amount_paise: 50_000,
-    party: "A FRIEND",
-    reverses: null,
-    source: "text",
-    category: null,
-    monthly: null,
-    one_off: null,
-    settles: null,
-    note: null,
-    logged_at: "2026-10-01T10:00:00Z",
-    ...extra,
-  });
-  const backup = {
-    money_entries: [
-      entry("file-pay", "rrn:111111111111"),
-      entry("file-back", "rrn:222222222222", { direction: "in", settles: "file-pay" }),
-      entry("file-cafe", "rrn:333333333333", { party: "A CAFE" }),
-      entry("file-tea", "rrn:444444444444", { party: "A CAFE", settles: "file-cafe" }),
-    ],
-    money_rules: [
-      { party_key: "A CAFE", category: "Food out", monthly: null, person: null },
-      { party_key: "A FRIEND", category: "People", monthly: null, person: "Friend" },
-    ],
-    money_upcoming: [{ key: "2026-10-20|19900|AN APP", due: "2026-10-20", amount_paise: 19_900, party: "AN APP" }],
-    money_subscriptions: [
-      { ref: "si:1", party: "AN APP", currency: "INR", max_amount: 19_900, frequency: "monthly", starts: null, ends: null, ended_on: null },
-    ],
-    money_settings: { budget_paise: 1_500_000, categories: ["Food out", "Other"], card_in_use: false },
-  } as unknown as AcadkitExport;
-  const MONEY = { ...NONE, money: true };
-
-  beforeEach(() => {
-    db.money_entries = [{ ...entry("here-cafe", "rrn:333333333333", { party: "A CAFE", category: "Study" }), device_id: PIN }];
-    db.money_rules = [{ device_id: PIN, party_key: "A CAFE", category: "Groceries", monthly: null, person: null }];
-    db.money_upcoming = [];
-    db.money_subscriptions = [];
-    db.money_settings = [];
-  });
-
-  it("adds the payments this account doesn't have, under ids of its own, and keeps the ones it has", async () => {
-    const res = await importData(PIN, backup, MONEY);
-    const keys = db.money_entries.map((e) => e.key).sort();
-    expect(keys).toEqual(["rrn:111111111111", "rrn:222222222222", "rrn:333333333333", "rrn:444444444444"]);
-    expect(db.money_entries.find((e) => e.key === "rrn:333333333333")).toMatchObject({ id: "here-cafe", category: "Study" });
-    expect(db.money_entries.every((e) => e.device_id === PIN && !String(e.id).startsWith("file-"))).toBe(true);
-    // 3 entries, 1 rule, 1 upcoming payment, 1 subscription and the settings
-    expect(res.money).toBe(7);
-  });
-
-  it("points a credit at the payment it settles, whether that came in with it or was here", async () => {
-    await importData(PIN, backup, MONEY);
-    const byKey = (key: string) => db.money_entries.find((e) => e.key === key)!;
-    expect(byKey("rrn:222222222222").settles).toBe(byKey("rrn:111111111111").id);
-    expect(byKey("rrn:444444444444").settles).toBe("here-cafe");
-  });
-
-  it("keeps a rule already here and adds the rest, with the person", async () => {
-    await importData(PIN, backup, MONEY);
-    expect(db.money_rules).toEqual([
-      expect.objectContaining({ party_key: "A CAFE", category: "Groceries" }),
-      expect.objectContaining({ party_key: "A FRIEND", category: "People", person: "Friend" }),
-    ]);
-  });
-
-  it("leaves Money alone unless it is chosen", async () => {
-    await importData(PIN, backup, { ...NONE, subjects: true });
+describe("a backup from when AcadKit had Money", () => {
+  it("restores the rest and leaves its Money rows out", async () => {
+    const old = { deadlines: [], plan_ticks: [{ device_id: "other", task_id: "t9", done_at: "2026-12-14T10:00:00Z" }], money_entries: [{ id: "e1", key: "manual:1" }] } as unknown as AcadkitExport;
+    const res = await importData(PIN, old, { ...NONE, progress: true });
+    expect(res.progress).toBe(1);
     expect(log.filter((l) => l.includes("money"))).toEqual([]);
-  });
-
-  it("refuses a payment the database would reject, before writing anything", async () => {
-    const bad = { ...backup, money_entries: [entry("file-x", "rrn:555555555555", { kind: "crypto" })] } as unknown as AcadkitExport;
-    await expect(importData(PIN, bad, MONEY)).rejects.toThrow(/Nothing was changed.*the payment "rrn:555555555555"/);
-    expect(log.filter((l) => !l.startsWith("select:"))).toEqual([]);
-  });
-
-  it("takes back every Money row when the last write fails", async () => {
-    const before = structuredClone(db);
-    failAt = "upsert:money_settings";
-    failError = { message: "connection lost" };
-    await expect(importData(PIN, backup, MONEY)).rejects.toThrow(/Nothing was changed/);
-    expect(db).toEqual(before);
   });
 });
 
@@ -474,19 +391,6 @@ describe("exportAllData", () => {
     expect(out.plan_ticks).toHaveLength(1);
     expect(out.desk_progress).toHaveLength(1);
     expect(out.syllabus_ticks).toHaveLength(1);
-  });
-
-  it("includes Money's entries, rules, upcoming payments, subscriptions and settings (version 3)", async () => {
-    db.money_entries = [{ id: "e1", device_id: PIN, key: "rrn:111111111111", party: "A CAFE" }];
-    db.money_rules = [{ device_id: PIN, party_key: "A CAFE", category: "Food out" }];
-    db.money_upcoming = [{ device_id: PIN, key: "2026-10-20|19900|AN APP", due: "2026-10-20" }];
-    db.money_subscriptions = [{ device_id: PIN, ref: "si:1", party: "AN APP" }];
-    db.money_settings = [];
-    const out = await exportAllData(PIN);
-    expect(out.acadkit_export).toBe(3);
-    expect([out.money_entries, out.money_rules, out.money_upcoming, out.money_subscriptions].map((rows) => rows.length)).toEqual([1, 1, 1, 1]);
-    // no settings row yet: the export says so, rather than inventing the defaults
-    expect(out.money_settings).toBeNull();
   });
 });
 

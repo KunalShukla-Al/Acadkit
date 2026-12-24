@@ -11,7 +11,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(142);
+select plan(125);
 
 -- ---------------------------------------------------------------------------
 -- Seed, as the table owner (RLS does not apply)
@@ -88,16 +88,6 @@ insert into lecture_moments (device_id, lecture_id, idx, start_s, end_s, content
 insert into active_days (device_id, day)
   select d, '2026-10-07' from unnest(array['1111', '2222']) d;
 
-insert into money_entries (device_id, key, account, direction, kind, date, amount_paise, party, source)
-  select d, 'rrn:111111111111', 'savings', 'out', 'upi', '2026-12-12', 25000, 'A Cafe', 'text' from unnest(array['1111', '2222']) d;
-insert into money_rules (device_id, party_key, category)
-  select d, 'A CAFE', 'Food out' from unnest(array['1111', '2222']) d;
-insert into money_upcoming (device_id, key, due, amount_paise, party)
-  select d, '2026-12-20|19900|AN APP', '2026-12-20', 19900, 'An App' from unnest(array['1111', '2222']) d;
-insert into money_subscriptions (device_id, ref, party, currency, max_amount, frequency)
-  select d, 'si:Abc123Def4', 'An App', 'INR', 1500000, 'yearly' from unnest(array['1111', '2222']) d;
-insert into money_settings (device_id, budget_paise)
-  select d, 3000000 from unnest(array['1111', '2222']) d;
 insert into classroom_posts (device_id, message_id, kind, title, posted_at)
   select d, '<1@classroom.google.com>', 'material', 'Unit 1 notes', now() from unnest(array['1111', '2222']) d;
 
@@ -161,8 +151,7 @@ from unnest(array[
   'push_subscriptions', 'forecast_log', 'study_chunks', 'study_file_deletions',
   'study_uploads', 'suggestions', 'syllabus_progress', 'plan_ticks', 'card_reviews',
   'feed_tokens', 'siri_marks', 'autopilot_actions', 'device_owners', 'lectures', 'lecture_moments', 'reading_now',
-  'desk_progress', 'money_entries', 'money_rules', 'money_upcoming', 'money_subscriptions', 'money_settings',
-  'classroom_posts'
+  'desk_progress', 'classroom_posts'
 ]) t;
 
 -- ...and none of B's, in any table. (sent_notifications is closed to every client: second_factor.test.sql.)
@@ -177,7 +166,7 @@ from unnest(array[
   'study_chunks', 'study_file_deletions', 'study_uploads', 'suggestions',
   'syllabus_progress', 'plan_ticks', 'card_reviews', 'feed_tokens', 'siri_marks', 'autopilot_actions',
   'device_owners', 'active_days', 'lectures', 'lecture_moments', 'reading_now', 'desk_progress',
-  'money_entries', 'money_rules', 'money_upcoming', 'money_subscriptions', 'money_settings', 'classroom_posts'
+  'classroom_posts'
 ]) t;
 
 -- Activity is write-only from the app: not even your own days come back.
@@ -265,32 +254,6 @@ delete from desk_progress where device_id = '2222';
 update desk_progress set pick = 'C', updated_at = now() - interval '1 day' where device_id = '1111' and item_key = 'PS/ps-ct-1/A1';
 select is((select pick from desk_progress where device_id = '1111' and item_key = 'PS/ps-ct-1/A1'), 'A', 'an older desk write keeps the newer row');
 
--- Money (migration 074): A logs their own payments, never B's, and one key is one payment.
-select lives_ok(
-  $$insert into money_entries (device_id, key, account, direction, kind, date, amount_paise, party, source)
-    values ('1111', 'manual:1', 'cash', 'out', 'cash', '2026-12-13', 4000, 'Tea', 'manual')$$,
-  'A can log their own cash payment'
-);
-select throws_ok(
-  $$insert into money_entries (device_id, key, account, direction, kind, date, amount_paise, party, source)
-    values ('2222', 'manual:1', 'cash', 'out', 'cash', '2026-12-13', 4000, 'Tea', 'manual')$$,
-  '42501', null, 'A cannot log a payment under B''s PIN'
-);
-insert into money_entries (device_id, key, account, direction, kind, date, amount_paise, party, source)
-  values ('1111', 'rrn:111111111111', 'savings', 'out', 'upi', '2026-12-12', 25000, 'A CAFE PVT', 'email')
-  on conflict (device_id, key) do nothing;
-select is(
-  (select party from money_entries where device_id = '1111' and key = 'rrn:111111111111'),
-  'A Cafe', 'a payment already stored under its key keeps its first copy'
-);
-select throws_ok(
-  $$insert into money_entries (device_id, key, account, direction, kind, date, amount_paise, party, source)
-    values ('1111', 'manual:2', 'cash', 'out', 'cash', '2026-12-13', 0, 'Nothing', 'manual')$$,
-  '23514', null, 'a payment of nothing is refused'
-);
-update money_entries set category = 'Planted' where device_id = '2222';
-delete from money_rules where device_id = '2222';
-
 -- Crash reports: under A's own PIN, or none before a PIN is set (migration 064).
 select lives_ok(
   $$insert into error_log (device_id, message) values ('1111', 'own crash')$$,
@@ -315,7 +278,7 @@ select throws_ok(
   '42501', null, 'A cannot write a Classroom post, even their own'
 );
 
--- The assistant's key (feed_tokens): the database makes it, and A can only make, switch Money on for, and cancel their own.
+-- The assistant's key (feed_tokens): the database makes it, and A can only make and cancel their own.
 select throws_ok(
   $$insert into feed_tokens (device_id) values ('2222')$$,
   '42501', null, 'A cannot make a token under B''s PIN'
@@ -327,11 +290,6 @@ select throws_ok(
 select throws_ok(
   $$update feed_tokens set token = 'chosen-by-the-client' where device_id = '1111'$$,
   '42501', null, 'A cannot change their own token''s value'
-);
-select results_eq(
-  $$update feed_tokens set money = true returning device_id$$,
-  $$values ('1111'::text)$$,
-  'A can switch Money on for their own key, and for no other'
 );
 delete from feed_tokens where device_id = '2222';
 
@@ -489,8 +447,6 @@ select is((select count(*) from attendance where device_id = '2222'), 1::bigint,
 select is((select count(*) from plan_ticks where device_id = '2222'), 1::bigint, 'B''s run-up ticks were not deleted');
 select is((select pick from desk_progress where device_id = '2222'), 'B', 'B''s desk progress is unchanged');
 select is((select count(*) from feed_tokens where device_id = '2222'), 1::bigint, 'B''s feed token was not revoked');
-select is((select category from money_entries where device_id = '2222'), null, 'B''s payment was not recategorised by A');
-select is((select count(*) from money_rules where device_id = '2222'), 1::bigint, 'B''s merchant rule was not deleted');
 select is((select undone_at from siri_marks where device_id = '2222'), null, 'B''s Siri mark was not undone by A');
 select is((select undone_at from autopilot_actions where device_id = '2222'), null, 'B''s Autopilot action was not undone by A');
 select is((select count(*) from portal_snapshot_history where device_id = '2222' and source = 'screenshot'), 1::bigint, 'B''s screenshot history was not taken back by A');

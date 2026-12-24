@@ -3,7 +3,7 @@
  * <pin>/jobs.json), said plainly for Study's Mac line.
  */
 
-export type JobName = "sync" | "night" | "money" | "classroom" | "portal";
+export type JobName = "sync" | "night" | "classroom" | "portal";
 
 /** Why a sync left a file off Study, or put it there incomplete (scripts/lib/skips.mjs). */
 export type SkipReason = "too-big" | "no-room" | "unreadable" | "no-preview";
@@ -38,7 +38,6 @@ export interface MacJobsData {
 export const JOBS: { name: JobName; label: string; optional?: true }[] = [
   { name: "sync", label: "Study folder sync" },
   { name: "night", label: "Night shift" },
-  { name: "money", label: "ICICI texts, emails and statements" },
   { name: "classroom", label: "Classroom emails" },
   { name: "portal", label: "Portal attendance check", optional: true },
 ];

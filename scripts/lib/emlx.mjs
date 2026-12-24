@@ -1,7 +1,6 @@
 /**
- * Mail's .emlx files, read as far as Money needs: the subject, when it was sent, the Message-ID,
- * and the body as plain text on one line, the way ICICI's templates expect it
- * (packages/core/src/icici.ts). An .emlx is the message's byte count on the first line, the
+ * Mail's .emlx files, read as far as a job needs: the subject, when it was sent, the Message-ID,
+ * and the body as plain text on one line. An .emlx is the message's byte count on the first line, the
  * message itself, then a plist of Mail's flags.
  */
 
@@ -99,7 +98,7 @@ function linksOf(plain, html) {
   return [...new Set([...hrefs, ...written])];
 }
 
-/** The parts of an .emlx Money and Classroom read. `at` is null when the Date header is missing or unreadable. */
+/** The parts of an .emlx Classroom reads. `at` is null when the Date header is missing or unreadable. */
 export function readEmlx(file) {
   const newline = file.indexOf(0x0a);
   const length = Number(file.subarray(0, newline).toString("latin1").trim());
