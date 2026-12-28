@@ -17,6 +17,8 @@ P&S and Social Engineering ask for no programs.
 A problem says how many past papers have a written question on its topic. The list filters by
 lab, by past papers (most asked first) and by what isn't solved yet.
 
+Hints come one at a time. The worked answer can be opened at any point.
+
 ## How a problem is checked
 
 - Nothing leaves the browser. Each language runs in a worker, so a program that never ends can be

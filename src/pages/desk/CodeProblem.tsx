@@ -255,7 +255,7 @@ function TableRows({ problem }: { problem: SqlProblem }) {
   );
 }
 
-/** The hints one by one, then the answer. Once it is solved, the answer needs no hints first. */
+/** The hints one by one, and the worked answer whenever it is wanted. */
 function Help({ problem }: { problem: Problem }) {
   const progress = useGym((s) => s.progress[problem.id]);
   const set = useGym((s) => s.set);
@@ -280,11 +280,9 @@ function Help({ problem }: { problem: Problem }) {
             {shown ? "Next hint" : "Give me a hint"} ({shown + 1} of {problem.hints.length})
           </Button>
         )}
-        {(all || progress?.solved) && (
-          <Button variant="outline" size="sm" onClick={() => set(problem.id, { answer: !answer })} aria-expanded={answer}>
-            {answer ? "Hide the answer" : "Show the answer"}
-          </Button>
-        )}
+        <Button variant="outline" size="sm" onClick={() => set(problem.id, { answer: !answer })} aria-expanded={answer}>
+          {answer ? "Hide the answer" : "Show the answer"}
+        </Button>
       </div>
       {answer && <Answer code={problem.answer} />}
       {problem.exam && (answer || progress?.solved) && (

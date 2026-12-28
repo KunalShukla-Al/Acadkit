@@ -47,14 +47,16 @@ test("a C program goes from wrong to solved, and stays solved", async ({ signedI
   await expect(page.getByRole("link", { name: /GCD by Euclid/ }).getByRole("img", { name: "Solved", exact: true })).toBeVisible();
 });
 
-test("hints come one at a time, and the answer after them", async ({ signedIn: page }) => {
+test("hints come one at a time, and the answer shows whenever it is asked for", async ({ signedIn: page }) => {
   await open(page, "/desk/code/daa-gcd");
-  await expect(page.getByRole("button", { name: "Show the answer" })).toBeHidden();
+  await page.getByRole("button", { name: "Show the answer" }).click();
+  await expect(page.getByLabel("The answer")).toContainText("return gcd(b, a % b);");
+  await page.getByRole("button", { name: "Hide the answer" }).click();
+  await expect(page.getByLabel("The answer")).toBeHidden();
   await page.getByRole("button", { name: /Give me a hint/ }).click();
   await expect(page.getByText("gcd(a, 0) is a.")).toBeVisible();
   await page.getByRole("button", { name: /Next hint/ }).click();
-  await page.getByRole("button", { name: "Show the answer" }).click();
-  await expect(page.getByLabel("The answer")).toContainText("return gcd(b, a % b);");
+  await expect(page.getByRole("button", { name: /hint/ })).toBeHidden();
 });
 
 test("a program that never ends can be stopped", async ({ signedIn: page }) => {
