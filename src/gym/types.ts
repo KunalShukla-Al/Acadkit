@@ -1,4 +1,5 @@
 import type { MachineKind } from "./asm";
+import type { Trace } from "./trace/watch";
 
 export type CourseKey = "DAA" | "DBMS" | "AI" | "COA";
 export type Lang = "c" | "sql" | "python" | "asm";
@@ -95,4 +96,6 @@ export interface CheckResult {
 export interface Runner {
   run(problem: Problem, code: string, stdin: string): Promise<RunResult>;
   check(problem: Problem, code: string): Promise<CheckResult>;
+  /** Records a run to step through, in the languages that can. */
+  watch?(code: string, stdin: string): Trace;
 }

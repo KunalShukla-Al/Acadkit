@@ -1,6 +1,6 @@
 import { CError, lex, type Tok } from "./lex";
 import { CONSTANTS, MISSING, formatFault, library, type Lib } from "./libc";
-import { BREAK, CONTINUE, GAP, NEXT, NONE, RETURN, SET, UNSET, type Fn, type Machine } from "./machine";
+import { BREAK, CONTINUE, GAP, NEXT, NONE, RETURN, SET, UNSET, type Fn, type Machine, type Named } from "./machine";
 import * as T from "./types";
 import type { ArrTy, FltTy, FnTy, IntTy, Op, StructTy, Ty, Val } from "./types";
 
@@ -86,6 +86,8 @@ class Compiler {
   private vla = false;
   private params: Params | null = null;
   private readonly start: (() => void)[] = [];
+  /** For each function's arrays, the variables that are used inside their [ ]. */
+  readonly uses: Record<string, Record<string, string[]>> = {};
   readonly warnings: Warning[] = [];
 
   constructor(src: string, m: Machine) {
@@ -139,6 +141,33 @@ class Compiler {
       if (s) return s;
     }
     return undefined;
+  }
+  /** The variables a line can see, from `scope` 1 (a function's own) or 0 (everyone's). */
+  visible(scopes = this.scopes.slice(1)): Named[] {
+    const seen = new Map<string, Named>();
+    for (const s of scopes) for (const [name, sym] of s.syms) if (sym.k === "var") seen.set(name, Object.assign(sym, { name }));
+    return [...seen.values()];
+  }
+  get globals(): Named[] {
+    return this.visible([this.scopes[0]]);
+  }
+  /** What tells the watcher that `line` is next, or null when nobody watches. */
+  private look(line: number): (() => void) | null {
+    const { watcher } = this.m;
+    if (!watcher) return null;
+    const vars = this.visible();
+    return () => watcher.step(line, vars);
+  }
+  /** Notes which variables are inside a [ ], given the tokens from `from` to here. */
+  private subscript(array: string | undefined, from: number) {
+    if (!this.m.watcher || !array || !this.fn) return;
+    const into = ((this.uses[this.fn.name] ??= {})[array] ??= []);
+    let depth = 0;
+    for (const t of this.toks.slice(from, this.p)) {
+      if (t.t === "p" && (t.v === "[" || t.v === "]")) depth += t.v === "[" ? 1 : -1;
+      const s = t.t === "id" && !depth ? this.find(t.v) : undefined;
+      if (s?.k === "var" && s.ty.k === "int" && !into.includes(t.v)) into.push(t.v);
+    }
   }
   private inScope<R>(f: () => R): R {
     this.scopes.push({ syms: new Map(), tags: new Map() });
@@ -783,7 +812,9 @@ class Compiler {
       const { line } = this;
       if (this.tok.t !== "p") return n;
       if (this.eat("[")) {
+        const from = this.p;
         const i = this.expression();
+        this.subscript(n.name, from);
         this.need("]");
         n = this.index(n, i, line);
       } else if (this.eat("(")) n = this.call(n, line);
@@ -1279,8 +1310,16 @@ class Compiler {
     this.vla = false;
     this.scopes.push(params.scope);
     const body = this.block(line);
+    // Falling off the end shows what the last line did; a return shows it on its own line.
+    const show = this.look(this.before);
     this.scopes.pop();
-    fn.body = body;
+    fn.body = show
+      ? () => {
+          const r = body();
+          if (r === NEXT) show();
+          return r;
+        }
+      : body;
     fn.frame = (this.frame + GAP + 15) & ~15;
     this.fn = null;
   }
@@ -1295,7 +1334,7 @@ class Compiler {
     const list: Run[] = [];
     while (!this.eat("}")) {
       if (this.tok.t === "eof") this.fail("This { is never closed with a }", open);
-      list.push(this.isType() && !this.is(":", 1) ? this.locals() : this.statement());
+      list.push(this.isType() && !this.is(":", 1) ? this.declared() : this.statement());
     }
     const run = this.sequence(list);
     const own = this.vla;
@@ -1309,6 +1348,15 @@ class Compiler {
       m.sp = sp;
       return r;
     };
+  }
+
+  /** Declarations as a line of their own, which is worth a stop only when something is given a value. */
+  private declared(): Run {
+    const show = this.look(this.line);
+    const from = this.p;
+    const run = this.locals();
+    if (!show || !this.toks.slice(from, this.p).some((t) => t.t === "p" && t.v === "=")) return run;
+    return () => (show(), run());
   }
 
   private sequence(list: Run[]): Run {
@@ -1351,6 +1399,13 @@ class Compiler {
   }
 
   private statement(): Run {
+    const { line, v, t } = this.tok;
+    // A loop stops at its own condition on every turn, and { } and ; do nothing themselves.
+    const show = (t === "p" && (v === "{" || v === ";")) || (t === "id" && (v === "while" || v === "do" || v === "for")) ? null : this.look(line);
+    const run = this.plain();
+    return show ? () => (show(), run()) : run;
+  }
+  private plain(): Run {
     const { line, v } = this.tok;
     const { m } = this;
     if (this.tok.t === "p") {
@@ -1371,12 +1426,14 @@ class Compiler {
         }
         case "while": {
           this.p++;
+          const show = this.look(line);
           const cond = this.condition("while");
           const body = this.loop("while");
           return () => {
             for (;;) {
               m.line = line;
               m.tick();
+              show?.();
               if (!cond()) return NEXT;
               const r = body();
               if (r === BREAK) return NEXT;
@@ -1387,6 +1444,7 @@ class Compiler {
         case "do": {
           this.p++;
           const body = this.loop("do");
+          const show = this.look(this.line);
           if (!this.eat("while")) this.fail("do { } needs while ( ) after it", this.before);
           const cond = this.condition("while");
           this.need(";");
@@ -1397,6 +1455,7 @@ class Compiler {
               if (r === BREAK) return NEXT;
               if (r === RETURN) return r;
               m.line = line;
+              show?.();
               if (!cond()) return NEXT;
             }
           };
@@ -1441,6 +1500,7 @@ class Compiler {
     const { m } = this;
     this.p++;
     this.need("(", "for needs ( ; ; )");
+    const enter = this.look(line);
     let first: Run = () => NEXT;
     if (this.isType()) first = this.locals();
     else if (!this.eat(";")) {
@@ -1459,9 +1519,11 @@ class Compiler {
     const step = this.is(")") ? null : this.expression();
     this.need(")");
     const next = step ? (step.bare ?? step.ev) : () => 0;
+    const show = this.look(line);
     const body = this.loop("for");
     return () => {
       m.line = line;
+      enter?.();
       first();
       for (;;) {
         if (!cond()) return NEXT;
@@ -1470,6 +1532,7 @@ class Compiler {
         if (r === RETURN) return r;
         m.line = line;
         m.tick();
+        show?.();
         next();
       }
     };
@@ -1498,7 +1561,7 @@ class Compiler {
         this.p++;
         this.need(":", "default needs a : after it");
         other = list.length;
-      } else list.push(this.isType() ? this.locals() : this.statement());
+      } else list.push(this.isType() ? this.declared() : this.statement());
     }
     this.switches--;
     return () => {
@@ -1553,7 +1616,8 @@ class Compiler {
   }
 }
 
-export function compile(src: string, m: Machine): { run: () => Val; warnings: Warning[] } {
+export function compile(src: string, m: Machine) {
   const c = new Compiler(src, m);
-  return { run: c.program(), warnings: c.warnings };
+  const run = c.program();
+  return { run, warnings: c.warnings, globals: c.globals, uses: c.uses };
 }

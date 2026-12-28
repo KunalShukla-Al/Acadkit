@@ -35,6 +35,21 @@ export const BREAK = 1;
 export const CONTINUE = 2;
 export const RETURN = 3;
 
+/** Something with a name in the program, and where it is while the program is there. */
+export interface Named {
+  name: string;
+  ty: Ty;
+  addr: () => number;
+  wasArray?: boolean;
+}
+/** Told of every line and call when a run is being recorded (watch.ts). */
+export interface Watcher {
+  /** `line` is about to run. */
+  step(line: number, vars: Named[]): void;
+  enter(fn: Fn): void;
+  leave(fn: Fn, gave: Val | undefined): void;
+}
+
 /** Thrown by exit(). */
 export class Exit {
   readonly code: number;
@@ -64,6 +79,8 @@ export class Machine {
   private ticks = 0;
   private readonly until: number;
   private readonly started = Date.now();
+  /** Set before compiling, so that a run nobody watches does no extra work. */
+  watcher: Watcher | null = null;
   readonly stdin: string;
   at = 0;
   seed = 1;
@@ -91,6 +108,10 @@ export class Machine {
   }
   get output() {
     return this.out.join("");
+  }
+  /** How much has been printed. */
+  get printed() {
+    return this.outSize;
   }
 
   // Memory
@@ -140,6 +161,8 @@ export class Machine {
     this.state.fill(FREED, a, a + n);
   }
   blockSize = (a: number) => this.blocks.get(a);
+  /** Every block malloc() gave that is still in use, as [address, size]. */
+  heap = () => [...this.blocks];
 
   /** The address of text in quotes; the same text is kept once. */
   text(s: string): number {
@@ -254,7 +277,9 @@ export class Machine {
     for (const f of fn.enter) f();
     this.ret = undefined;
     this.now = fn;
+    this.watcher?.enter(fn);
     fn.body!();
+    this.watcher?.leave(fn, this.ret);
     if (into && this.ret !== undefined) this.copy(into.a, this.ret as number, into.n);
     this.state.fill(NONE, sp, this.sp);
     this.depth--;

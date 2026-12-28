@@ -1,4 +1,5 @@
-import type { FromWorker, Job, ToWorker } from "./worker";
+import type { Trace } from "./trace/watch";
+import type { FromWorker, Job, Result, ToWorker } from "./worker";
 import type { CheckResult, Lang, RunResult } from "./types";
 
 /** Why a job gave no result, in words for the page. */
@@ -8,7 +9,7 @@ export class Halted extends Error {}
 const LIMIT_MS: Record<Lang, number> = { c: 30_000, asm: 5_000, python: 40_000, sql: 12_000 };
 
 interface Waiting {
-  resolve: (r: RunResult | CheckResult) => void;
+  resolve: (r: Result) => void;
   reject: (e: Error) => void;
   timer?: ReturnType<typeof setTimeout>;
 }
@@ -77,7 +78,7 @@ export function closeEngine(why = "Stopped") {
   }
 }
 
-async function send(lang: Lang, job: Job): Promise<RunResult | CheckResult> {
+async function send(lang: Lang, job: Job): Promise<Result> {
   const e = open(lang);
   await e.ready;
   if (engine !== e) throw new Halted("Stopped");
@@ -92,4 +93,5 @@ async function send(lang: Lang, job: Job): Promise<RunResult | CheckResult> {
 }
 
 export const runCode = (problem: Job["problem"], code: string, stdin = "") => send(problem.lang, { kind: "run", problem, code, stdin }) as Promise<RunResult>;
+export const watchCode = (problem: Job["problem"], code: string, stdin = "") => send(problem.lang, { kind: "watch", problem, code, stdin }) as Promise<Trace>;
 export const checkCode = (problem: Job["problem"], code: string) => send(problem.lang, { kind: "check", problem, code }) as Promise<CheckResult>;

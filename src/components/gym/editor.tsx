@@ -46,20 +46,28 @@ const look = EditorView.theme({
   ".cm-activeLine, .cm-activeLineGutter": { backgroundColor: "hsl(var(--surface-2) / 0.55)" },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": { backgroundColor: "hsl(var(--accent) / 0.28)" },
   "&.cm-focused .cm-matchingBracket": { backgroundColor: "hsl(var(--accent) / 0.35)", outline: "none" },
+  ".cm-next": { backgroundColor: "hsl(var(--brand) / 0.2)", boxShadow: `inset 3px 0 0 ${hue("brand")}` },
   ".cm-fault": { backgroundColor: "hsl(var(--bad-deep) / 0.16)", boxShadow: `inset 3px 0 0 ${hue("bad-deep")}` },
 });
 
-/** The line an error is on, marked until the code changes. */
-const markFault = StateEffect.define<number | null>();
-const fault = StateField.define<DecorationSet>({
-  create: () => Decoration.none,
-  update(marks, tr) {
-    for (const e of tr.effects)
-      if (e.is(markFault)) return e.value && e.value <= tr.state.doc.lines ? Decoration.set(Decoration.line({ class: "cm-fault" }).range(tr.state.doc.line(e.value).from)) : Decoration.none;
-    return tr.docChanged ? Decoration.none : marks;
-  },
-  provide: (f) => EditorView.decorations.from(f),
-});
+/** One line at a time, marked with a class until the code changes. */
+function lineMark(name: string) {
+  const set = StateEffect.define<number | null>();
+  const field = StateField.define<DecorationSet>({
+    create: () => Decoration.none,
+    update(marks, tr) {
+      for (const e of tr.effects)
+        if (e.is(set)) return e.value && e.value <= tr.state.doc.lines ? Decoration.set(Decoration.line({ class: name }).range(tr.state.doc.line(e.value).from)) : Decoration.none;
+      return tr.docChanged ? Decoration.none : marks;
+    },
+    provide: (f) => EditorView.decorations.from(f),
+  });
+  return { set, field };
+}
+/** The line an error is on. */
+const fault = lineMark("cm-fault");
+/** The line that runs next, while stepping. */
+const next = lineMark("cm-next");
 
 export interface EditorHandle {
   text: () => string;
@@ -67,6 +75,8 @@ export interface EditorHandle {
   replace: (text: string) => void;
   /** Mark the line an error is on, or clear the mark. */
   mark: (line: number | null) => void;
+  /** Show which line runs next, or stop showing it. */
+  follow: (line: number | null) => void;
   /** Put the cursor on a line. */
   goTo: (line: number) => void;
 }
@@ -120,7 +130,8 @@ export function Editor({ ref, lang, initial, startLine, onChange, onRun, onCheck
           keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
           syntaxHighlighting(colours),
           look,
-          fault,
+          fault.field,
+          next.field,
           language.of([]),
           lang === "sql" ? EditorView.lineWrapping : [],
           EditorView.contentAttributes.of({ tabindex: "0", "aria-label": "Your code" }),
@@ -157,7 +168,17 @@ export function Editor({ ref, lang, initial, startLine, onChange, onRun, onCheck
     text: () => view.current?.state.doc.toString() ?? first.current,
     // An undo step of its own, however soon after typing.
     replace: (text) => view.current?.dispatch({ changes: { from: 0, to: view.current.state.doc.length, insert: text }, annotations: isolateHistory.of("full") }),
-    mark: (line) => view.current?.dispatch({ effects: markFault.of(line) }),
+    mark: (line) => view.current?.dispatch({ effects: fault.set.of(line) }),
+    follow: (line) => {
+      const v = view.current;
+      if (!v) return;
+      v.dispatch({ effects: next.set.of(line) });
+      if (!line || line > v.state.doc.lines) return;
+      // Only the editor's own box scrolls, so the page stays where it is.
+      const block = v.lineBlockAt(v.state.doc.line(line).from);
+      const box = v.scrollDOM;
+      if (block.top < box.scrollTop + 24 || block.bottom > box.scrollTop + box.clientHeight - 48) box.scrollTop = Math.max(0, block.top - box.clientHeight / 3);
+    },
     goTo: (line) => {
       const v = view.current;
       if (!v) return;
