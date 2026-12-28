@@ -76,7 +76,7 @@ function CaseRow({ item, open: startOpen }: { item: Case; open: boolean }) {
 
 export function Printed({ text }: { text: string }) {
   return (
-    <pre tabIndex={0} className="max-h-72 overflow-auto rounded-xl bg-surface-2/60 px-3 py-2 font-mono text-[13px] leading-relaxed">
+    <pre tabIndex={0} className="max-h-72 overflow-auto rounded-xl bg-surface-2/60 px-3 py-2 font-mono text-[13px] leading-relaxed [font-variant-ligatures:none]">
       {text.replace(/\n$/, "")}
     </pre>
   );

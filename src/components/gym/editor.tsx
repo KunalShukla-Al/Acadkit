@@ -37,7 +37,8 @@ const colours = HighlightStyle.define([
 const look = EditorView.theme({
   "&": { color: hue("ink"), backgroundColor: "transparent" },
   "&.cm-focused": { outline: "none" },
-  ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.6", overflow: "auto" },
+  // No ligatures: <= has to look like the two keys it is.
+  ".cm-scroller": { fontFamily: "var(--font-mono)", fontVariantLigatures: "none", lineHeight: "1.6", overflow: "auto" },
   ".cm-content": { padding: "12px 0", caretColor: hue("ink") },
   ".cm-cursor": { borderLeftColor: hue("ink"), borderLeftWidth: "2px" },
   ".cm-gutters": { backgroundColor: "transparent", color: hue("muted"), border: "none" },

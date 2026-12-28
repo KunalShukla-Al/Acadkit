@@ -297,7 +297,7 @@ function Help({ problem }: { problem: Problem }) {
 
 function Answer({ code }: { code: string }) {
   return (
-    <pre tabIndex={0} aria-label="The answer" className="max-h-[70vh] overflow-auto whitespace-pre-wrap rounded-xl bg-surface-2/60 px-3 py-2.5 font-mono text-[13px] leading-relaxed">
+    <pre tabIndex={0} aria-label="The answer" className="max-h-[70vh] overflow-auto whitespace-pre-wrap rounded-xl bg-surface-2/60 px-3 py-2.5 font-mono text-[13px] leading-relaxed [font-variant-ligatures:none]">
       {code.trimEnd()}
     </pre>
   );
