@@ -7,7 +7,7 @@ if (!globalThis.crypto) {
   (globalThis as Record<string, unknown>).crypto = webcrypto;
 }
 
-import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { execSync } from "node:child_process";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { backgrounds } from "./src/design/css.ts";
@@ -21,6 +21,7 @@ import { withPolicy } from "./src/lib/csp.ts";
  * them it silently drops the images: a scanned paper whose text is stored
  * as CCITT/JBIG2 masks showed its grey background and no text at all. They
  * are copied into public/ (gitignored) so dev and build both serve them.
+ * The copy is made before the dev server lists what public/ holds.
  */
 const PDFJS_WASM = [
   "jbig2.wasm",
@@ -32,10 +33,30 @@ const PDFJS_WASM = [
 function pdfjsWasm() {
   return {
     name: "pdfjs-wasm",
-    buildStart() {
+    configResolved() {
       const out = path.resolve(import.meta.dirname, "public/pdfjs-wasm");
       mkdirSync(out, { recursive: true });
       for (const f of PDFJS_WASM) copyFileSync(path.resolve(import.meta.dirname, "node_modules/pdfjs-dist/wasm", f), path.join(out, f));
+    },
+  };
+}
+
+/**
+ * Python for the coding gym (src/gym), copied the same way. Pyodide fetches its parts from one folder at run time.
+ * The version is in the path, so the copy a browser keeps is never an old one.
+ */
+const PYODIDE_VERSION = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "node_modules/pyodide/package.json"), "utf8")).version;
+const PYODIDE_FILES = ["pyodide.asm.mjs", "pyodide.asm.wasm", "pyodide-lock.json", "python_stdlib.zip"];
+function pyodideFiles() {
+  return {
+    name: "pyodide-files",
+    configResolved() {
+      const root = path.resolve(import.meta.dirname, "public/pyodide");
+      const out = path.join(root, PYODIDE_VERSION);
+      if (existsSync(out)) return;
+      rmSync(root, { recursive: true, force: true });
+      mkdirSync(out, { recursive: true });
+      for (const f of PYODIDE_FILES) copyFileSync(path.resolve(import.meta.dirname, "node_modules/pyodide", f), path.join(out, f));
     },
   };
 }
@@ -124,12 +145,22 @@ const RENDERERS = [
   { name: "viewer-sheet", test: /read-excel-file|fflate|saxen|unzipper-esm|worker-f/ },
 ];
 
+/**
+ * The coding gym's chunks: its two pages, the editor, the problems and the engines. A phone may never open it, so
+ * they stay out of the precache too, by this name, and are kept once they've been used.
+ */
+const GYM = /[\\/]src[\\/](gym|components[\\/]gym|pages[\\/]desk[\\/]Code)|[\\/]node_modules[\\/](@codemirror|@lezer|pyodide|@electric-sql)[\\/]/;
+const chunkName = (chunk: { facadeModuleId?: string | null; moduleIds?: string[] }) =>
+  GYM.test(chunk.facadeModuleId ?? chunk.moduleIds?.[0] ?? "") ? "assets/gym-[name]-[hash].js" : "assets/[name]-[hash].js";
+
 export default defineConfig({
   define: {
     __APP_RELEASE__: JSON.stringify(release()),
+    __PYODIDE_URL__: JSON.stringify(`/pyodide/${PYODIDE_VERSION}/`),
   },
   plugins: [
     pdfjsWasm(),
+    pyodideFiles(),
     themeTokens(),
     touchIcon(),
     securityPolicy(),
@@ -178,10 +209,18 @@ export default defineConfig({
         // names: a looser "viewer-*" also caught the chunk of
         // src/lib/viewer.ts, which Today imports, and a deploy that changed
         // it broke every installed app. `npm run precache` checks this.
-        globIgnores: ["**/splash/**", ...RENDERERS.map(({ name }) => `**/${name}-*`), "**/pdf.worker*", "**/pdfjs-wasm/**"],
+        globIgnores: ["**/splash/**", ...RENDERERS.map(({ name }) => `**/${name}-*`), "**/pdf.worker*", "**/pdfjs-wasm/**", "**/gym-*", "**/pyodide/**"],
         // Custom Web Push handlers, loaded into the generated SW
         importScripts: ["push-sw.js"],
-        // No runtime caching. Supabase responses used to be cached here,
+        // The coding gym's engines and chunks, kept from their first use. Each name carries a hash or a version.
+        runtimeCaching: [
+          {
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/(pyodide\/|assets\/(gym-|pglite|initdb))/.test(url.pathname),
+            handler: "CacheFirst",
+            options: { cacheName: "gym", expiration: { maxEntries: 60 }, cacheableResponse: { statuses: [200] } },
+          },
+        ],
+        // Nothing else is cached at run time. Supabase responses used to be cached here,
         // which kept a day of one account's API replies on disk after it
         // signed out — while React Query's persisted cache already covers
         // offline, and sign-out clears that one. Fonts ship in the bundle.
@@ -191,6 +230,7 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       output: {
+        chunkFileNames: chunkName,
         /**
          * Vendor code changes far less often than app code. Splitting it
          * out means a normal release only invalidates the app chunk, so
@@ -217,6 +257,13 @@ export default defineConfig({
       },
     },
   },
+  // The coding gym runs code in workers that load one engine each.
+  worker: {
+    format: "es",
+    rolldownOptions: { output: { entryFileNames: "assets/gym-[name]-[hash].js", chunkFileNames: "assets/gym-[name]-[hash].js" } },
+  },
+  // Both find their own files beside them, which pre-bundling would move.
+  optimizeDeps: { exclude: ["pyodide", "@electric-sql/pglite"] },
 
   server: {
     port: Number(process.env.PORT) || 5173,

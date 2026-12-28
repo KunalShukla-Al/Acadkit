@@ -26,6 +26,8 @@ const initialFiles = [...html.matchAll(/(?:src|href)="\/(assets\/[^"]+\.(?:js|cs
 const assets = readdirSync("dist/assets").map((f) => `assets/${f}`);
 const js = assets.filter((f) => f.endsWith(".js"));
 const css = assets.filter((f) => f.endsWith(".css"));
+/** The coding gym's chunks (vite.config.ts names them), downloaded only when it is opened. */
+const gym = js.filter((f) => f.startsWith("assets/gym-"));
 const total = (files) => files.reduce((sum, f) => sum + gz(f), 0);
 const [largestSize, largestFile] = js.map((f) => [gz(f), f]).sort((a, b) => b[0] - a[0])[0];
 
@@ -65,7 +67,8 @@ const rows = [
   ["Signed-in start", kb(total(appStart)), budget.appStartKB, `${appStart.length} files`],
   ["Heaviest tab", heaviestKB, budget.screenKB, `${heaviestScreen} (${screens.map(([n, k]) => `${n} ${k.toFixed(1)}`).join(", ")})`],
   ["Largest chunk", kb(largestSize), budget.largestChunkKB, largestFile.replace(/^assets\//, "")],
-  ["All JavaScript", kb(total(js)), budget.totalJsKB, `${js.length} files`],
+  ["All JavaScript", kb(total(js) - total(gym)), budget.totalJsKB, `${js.length - gym.length} files, without the coding gym`],
+  ["Coding gym", kb(total(gym)), budget.gymJsKB, `${gym.length} files, its engines' WebAssembly not counted`],
   ["All CSS", kb(total(css)), budget.cssKB, `${css.length} files`],
 ];
 

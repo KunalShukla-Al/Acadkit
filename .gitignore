@@ -41,6 +41,8 @@ notebooks/.ipynb_checkpoints/
 
 # pdf.js image decoders, copied from node_modules by vite.config.ts
 public/pdfjs-wasm/
+# Python for the coding gym, copied the same way
+public/pyodide/
 .claude/
 
 # Local notes for Claude sessions on this Mac: commands, rules, deploy steps

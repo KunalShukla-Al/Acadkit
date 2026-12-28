@@ -22,7 +22,7 @@ export function contentSecurityPolicy({ scriptHashes, supabaseUrl, dev = false }
   const realtime = supabase?.replace(/^http/, "ws");
   const directives: [string, ...string[]][] = [
     ["default-src", "'self'"],
-    // pdf.js decodes scans in WebAssembly; nothing else compiles code.
+    // pdf.js decodes scans in WebAssembly, and the coding gym's SQL and Python run in it.
     ["script-src", "'self'", "'wasm-unsafe-eval'", ...scriptHashes.map((h) => `'sha256-${h}'`)],
     // Note pages and Word files bring their own <style> blocks.
     ["style-src", "'self'", "'unsafe-inline'"],

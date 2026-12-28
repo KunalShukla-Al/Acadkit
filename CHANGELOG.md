@@ -46,6 +46,10 @@ existing data or installs, a minor version for new features, a patch version for
 
 ### Added
 
+- The Desk's Code screen, a coding gym: 143 programs to write and check in the browser, from the
+  labs and past papers. DAA is in C, DBMS in SQL and PL/SQL, AI in Python and Computer Architecture
+  in machine programs. Each has hints, a worked answer and tests, and works offline once opened
+  ([docs/gym.md](docs/gym.md)).
 - An AI assistant such as Muse can read AcadKit: classes, attendance, marks, tests, the study plan,
   the syllabus, past questions, and the notes themselves. Settings → Assistant makes the key, shows
   when it was last used and turns it off. It can't change anything.
