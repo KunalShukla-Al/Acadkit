@@ -1,7 +1,8 @@
 # Coding gym
 
-Programs to write and check in the browser, for the Sem 4 courses that ask for them. It is the
-Desk's fourth screen, Code, and is made for a laptop's keyboard. It also works on the phone.
+Programs to write and check in the browser, and methods to work by hand, for the Sem 4 courses that
+ask for them. It is the Desk's fourth screen, Code, and is made for a laptop's keyboard. It also
+works on the phone.
 
 ## What is in it
 
@@ -12,12 +13,45 @@ Desk's fourth screen, Code, and is made for a laptop's keyboard. It also works o
 | AI | Python | 27 | Searches, game trees, constraint problems, probability and planning |
 | Computer Architecture | Zero-, one-, two- and three-address, and load/store programs | 20 | The expressions past papers ask to evaluate |
 
-P&S and Social Engineering ask for no programs.
+P&S and Social Engineering ask for no programs. P&S has sheets to work by hand.
 
 A problem says how many past papers have a written question on its topic. The list filters by
 lab, by past papers (most asked first) and by what isn't solved yet.
 
 Hints come one at a time. The worked answer can be opened at any point.
+
+## Stepping through a program
+
+Step, beside Run, records a C or Python program on the input shown and plays it back line by line:
+
+- the line that is next, marked in the editor
+- every call that is open, with its variables, arrays and tables; what the last line changed is lit
+- the variables used inside an array's `[ ]`, under the place they are at
+- what each call gave, what `malloc()` made, and what has been printed
+
+The first 2,000 steps are kept. A program that stops with an error shows it at the step where it
+happened. `src/gym/c/watch.ts` and the `_Watch` class in `src/gym/python/runner.ts` make the
+recording (`src/gym/trace/watch.ts` has its shape), and `src/components/gym/steps.tsx` plays it.
+
+## Working by hand
+
+84 sheets ask for a method's steps: the array after each pass, the next table row, the registers
+after each cycle.
+
+| Course | Sheets | Such as |
+| --- | --- | --- |
+| DAA | 23 | Sorting, knapsack, LCS, spanning trees, TSP's bound, Rabin–Karp |
+| DBMS | 10 | Closures, keys, normal forms, precedence graphs, locks, recovery |
+| AI | 14 | BFS to A*, alpha-beta, unification, truth tables |
+| Computer Architecture | 16 | Booth's, division, IEEE 754, pipelines, caches |
+| P&S | 21 | Distributions, tests, ANOVA, control charts |
+
+- Each sheet makes its own numbers from a seed, so there is always another one.
+- A cell is marked when it is left. Once a row is right, the reason for it shows.
+- "Show this step" fills in the next row. A sheet counts as solved when nothing on it was shown.
+- The method each sheet follows is written beside it, because textbooks differ (which pivot, which
+  order for ties).
+- Decimals may be off by the rounding of the steps before them.
 
 ## How a problem is checked
 
@@ -58,10 +92,19 @@ them their own number in `bundle-budget.json`.
 ## What is saved
 
 The code, and which problems are solved, stay in that browser's storage (`acadkit:gym` and
-`acadkit:gym-code:<id>`). They don't sync between devices.
+`acadkit:gym-code:<id>`), and so does each sheet as it was left (`acadkit:gym-hand:<id>`). They don't
+sync between devices.
 
 ## Adding a problem
 
 1. Add it to the course's file in `src/gym/problems/`, with its starter, hints, worked answer and tests.
 2. For C and Python, add what the first test prints to `examples.ts`.
 3. Run `npx vitest run src/gym`. Every worked answer must pass its own tests, and no starter may.
+
+## Adding a sheet
+
+1. Add it to the course's file in `src/gym/trace/`. `make` takes a `Dice`, so the same seed gives the
+   same sheet, and `kit.ts` has the kinds of cell.
+2. Give it numbers with one right answer. `d.until` tries again until there is one.
+3. If a program does the same thing, pair the two in `src/gym/courses.ts`.
+4. Add a test to `src/gym/trace/drills.test.ts` that finds the answer another way.
