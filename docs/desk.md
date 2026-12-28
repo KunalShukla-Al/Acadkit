@@ -1,7 +1,7 @@
 # Study Desk
 
-The Desk replaces the Run-up and the Mac's Study Desk app, as three screens: Today (the Run-up's
-day plan), Priorities and Practice. Claude is a tap away from
+The Desk replaces the Run-up and the Mac's Study Desk app, as four screens: Today (the Run-up's
+day plan), Priorities, Practice and Code. Claude is a tap away from
 any question, and the phone and the Mac share progress. The Desk's other pages move into AcadKit's
 own: Month into the Calendar, Tests into Deadlines, and the topic and video lists into each
 Subject page. It is part of 2.0 ([v2.md](v2.md)).
@@ -34,6 +34,11 @@ Subject page. It is part of 2.0 ([v2.md](v2.md)).
 - **Sem 3's OS ships until its end-sem.** OS has 200 keyed MCQs and 116 solved Part B/C answers,
   so it rides along with Sem 4 until 30 Nov (`showUntil`) and drops out the next day.
 
+28 Dec 2026:
+
+- **A fourth screen, Code.** The lab programs and the ones past papers ask for are written on the
+  laptop, so they are practised there too ([gym.md](gym.md)).
+
 ## Done when
 
 - The Desk works on the iPhone and the Mac: Today, Priorities (by test and by unit) and Practice.
@@ -55,6 +60,7 @@ Subject page. It is part of 2.0 ([v2.md](v2.md)).
 | Today | `/desk`, `/desk/<day>`, `/desk/event/<id>` | The day's tasks, carried-over tasks and ticks, from `runup.json` as before |
 | Priorities | `/desk/priorities` | By test: lock-in by position, topics ranked by expected marks, the smallest set, the back-test, the Prediction Checks and Repeats PDFs. By unit: topics with CT and end-sem counts, then every question grouped by topic, CTs first, repeats shown once with each paper that asked them |
 | Practice | `/desk/practice` | One question at a time, filtered by unit, topic, source, part, status and text. Options graded where keyed, the worked answer drawn in place and its page, attempted and revision flags, the paper on its page, Ask Claude |
+| Code | `/desk/code`, `/desk/code/<id>` | Programs to write and check in C, SQL, Python and machine code ([gym.md](gym.md)) |
 
 Each screen keeps its course, test, unit and filters in the URL, so a link or a reload lands on
 the same view. The top-bar chip and the sidebar open the Desk. The corner button hides on the

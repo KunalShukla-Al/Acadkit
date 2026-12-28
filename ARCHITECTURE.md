@@ -252,8 +252,8 @@ expectation counts in the plan without ever being saved as a mark.
 
 ## Desk
 
-The Desk (`/desk`, [docs/desk.md](docs/desk.md)) has three screens under one bar
-(`src/pages/desk`): Today, the day plan below; Priorities; and Practice.
+The Desk (`/desk`, [docs/desk.md](docs/desk.md)) has four screens under one bar
+(`src/pages/desk`): Today, the day plan below; Priorities; Practice; and Code.
 
 - Priorities and Practice read `<pin>/desk.json`, an index of courses, and one content-named
   part per course under `<pin>/desk/` (`scripts/lib/desk.mjs`, from each folder's
@@ -266,6 +266,9 @@ The Desk (`/desk`, [docs/desk.md](docs/desk.md)) has three screens under one bar
   phone opens the question in Claude.
 - The Calendar shows the Desk's windows and the plan's days, Deadlines its tests, and the Subject
   page its units, topics and videos (`src/components/desk`).
+- Code ([docs/gym.md](docs/gym.md)) runs programs in workers in the browser (`src/gym`): its own C
+  interpreter and small machine, PGlite for SQL and Pyodide for Python. Its files load when it is
+  first opened and aren't precached, and nothing it runs or saves leaves the browser.
 
 ### The day plan (Today)
 
