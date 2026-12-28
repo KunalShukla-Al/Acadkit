@@ -8,6 +8,7 @@ import { Toaster } from "sonner";
 import { GlideTip } from "@/components/layout/glide-tip";
 import { registerMutationDefaults } from "@/api/mutations";
 import { AppShell } from "@/components/layout/app-shell";
+import CodeGate from "@/components/desk/code-gate";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { LaunchScreen } from "@/components/launch-screen";
 import { DialogProvider } from "@/components/ui/dialog";
@@ -46,6 +47,8 @@ const DeskToday = lazy(() => import("@/pages/desk/Today"));
 const DeskEvent = lazy(() => import("@/pages/desk/Event"));
 const DeskPriorities = lazy(() => import("@/pages/desk/Priorities"));
 const DeskPractice = lazy(() => import("@/pages/desk/Practice"));
+const DeskCode = lazy(() => import("@/pages/desk/Code"));
+const DeskCodeProblem = lazy(() => import("@/pages/desk/CodeProblem"));
 const Design = lazy(() => import("@/pages/Design"));
 const Recover = lazy(() => import("@/pages/Recover"));
 const SecondFactor = lazy(() => import("@/pages/SecondFactor"));
@@ -122,11 +125,15 @@ function AppRoutes() {
           <Route path="/marks" element={<Marks />} />
           <Route path="/study" element={<Files />} />
           <Route path="/deadlines" element={<Deadlines />} />
-          {/* The Desk: Today's plan (the Run-up's, whose old links the shell sends here), Priorities and Practice. */}
+          {/* The Desk: Today's plan (the Run-up's, whose old links the shell sends here), Priorities, Practice and Code. */}
           <Route path="/desk" element={<Desk />}>
             <Route index element={<DeskToday />} />
             <Route path="priorities" element={<DeskPriorities />} />
             <Route path="practice" element={<DeskPractice />} />
+            <Route path="code" element={<CodeGate />}>
+              <Route index element={<DeskCode />} />
+              <Route path=":id" element={<DeskCodeProblem />} />
+            </Route>
             <Route path="event/:id" element={<DeskEvent />} />
             <Route path=":date" element={<DeskToday />} />
           </Route>

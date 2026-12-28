@@ -9,7 +9,8 @@ import { expect, MOCK_API, openSignIn, serverRows, test, waitForLaunch } from ".
 /** The five tabs (src/lib/screens.ts), what the corner and the top bar open, and the pages opened from inside them. */
 const PAGES = [
   "/", "/timetable", "/attendance", "/marks", "/study", "/desk", "/deadlines", "/calendar", "/settings", "/history",
-  "/desk/2026-10-08", "/desk/event/os-ft2", "/desk/priorities", "/desk/practice", "/log", "/wrapped", "/electives",
+  "/desk/2026-10-08", "/desk/event/os-ft2", "/desk/priorities", "/desk/practice", "/desk/code", "/desk/code/daa-merge", "/desk/code/sql-null",
+  "/log", "/wrapped", "/electives",
 ];
 
 async function audit(page: Page) {

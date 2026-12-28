@@ -7,7 +7,7 @@ export function CoursePills({
   value,
   onChange,
 }: {
-  courses: DeskIndexCourse[];
+  courses: (Pick<DeskIndexCourse, "key" | "name"> & { semester?: string | null })[];
   value: string | null;
   onChange: (key: string) => void;
 }) {
