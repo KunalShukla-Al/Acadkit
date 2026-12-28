@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sameOutput, tableFault } from "./compare";
-import { courseOfProblem, COURSES, pick, problemsOf, whereFrom } from "./courses";
+import { courseOfDrill, courseOfProblem, COURSES, drillsOf, HAND_COURSES, PAIRS, pick, problemsOf, whereFrom } from "./courses";
 import { split } from "./sql/plsql";
 import { tableNames, TABLES } from "./sql/tables";
 
@@ -46,6 +46,18 @@ describe("the problem lists", () => {
     expect(pick(daa, "asked", () => false)[0].papers).toBe(Math.max(...daa.map((p) => p.papers ?? 0)));
     expect(pick(daa, "left", (id) => id !== "daa-merge").map((p) => p.id)).toEqual(["daa-merge"]);
     expect(whereFrom(daa.find((p) => p.id === "daa-merge")!)).toBe("Lab 3 · in 6 past papers");
+  });
+
+  it("lead from a program to its sheet to work by hand, and back", async () => {
+    const programs = (await Promise.all(COURSES.map((c) => problemsOf(c.key)))).flat();
+    const sheets = await Promise.all(HAND_COURSES.map(async (c) => (await drillsOf(c.key)).map((d) => [d, c.key] as const)));
+    for (const [d, key] of sheets.flat()) expect(courseOfDrill(d.id), d.id).toBe(key);
+    for (const [program, hand] of PAIRS) {
+      const p = programs.find((x) => x.id === program)!;
+      const d = sheets.flat().find(([x]) => x.id === hand)![0];
+      // The same topic has the same count of past papers in both lists.
+      expect([program, p.papers]).toEqual([program, d.papers]);
+    }
   });
 
   it("describe the tables they start with", () => {

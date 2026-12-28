@@ -954,7 +954,7 @@ for x, y in squares:
     exam: "The third test is the usual figure. (2,1) has only a breeze and (1,2) only a stench, so (2,2) is safe, the pit is in (3,1) and the wumpus is in (1,3).",
   }),
   py({
-    id: "ai-bayes", unit: 4, title: "Bayes' rule",
+    id: "ai-bayes", unit: 4, title: "Bayes' rule", papers: 1,
     ask: "A test finds a disease in a fraction p of those who have it, and wrongly in a fraction q of those who don't. A fraction d of people have the disease. Given d, p and q, print the chance that someone who tests positive has it, with 4 decimals.",
     stub: r`
 def posterior(d, p, q):
