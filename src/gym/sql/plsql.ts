@@ -165,11 +165,12 @@ function strict(text: string): string {
 
 /** What changes inside a PL/SQL body. */
 function body(code0: string): string {
-  // The parts in quotes matter to these, so they work on the whole text.
+  // The parts in quotes matter to these, so they work on the whole text. A doubled quote reads as two strings side
+  // by side, which leaves one way to match and so no long search.
   const text = code0
-    .replace(/\braise_application_error\s*\(\s*-?\d+\s*,\s*((?:'(?:[^']|'')*'|[^;'])*)\)\s*;/gi, "RAISE EXCEPTION '%', $1;")
+    .replace(/\braise_application_error\s*\(\s*-?\d+\s*,\s*((?:'[^']*'|[^;'])*)\)\s*;/gi, "RAISE EXCEPTION '%', $1;")
     .replace(/\bsignal\s+sqlstate\s+(?:value\s+)?'[^']*'\s+set\s+message_text\s*=\s*('(?:[^']|'')*')\s*;/gi, "RAISE EXCEPTION '%', $1;")
-    .replace(/\bdbms_output\s*\.\s*put(?:_line)?\s*\(((?:'(?:[^']|'')*'|[^;'])*)\)\s*;/gi, "RAISE NOTICE '%', concat($1);");
+    .replace(/\bdbms_output\s*\.\s*put(?:_line)?\s*\(((?:'[^']*'|[^;'])*)\)\s*;/gi, "RAISE NOTICE '%', concat($1);");
   return inCode(calls(loops(strict(text))), (code) =>
     swap(code)
       .replace(/:(new|old)\s*\./gi, (_m, w: string) => `${w.toUpperCase()}.`)
@@ -188,7 +189,7 @@ function body(code0: string): string {
 }
 
 /** `||` treats NULL as empty in Oracle, which concat() does; a put_line's own joins become commas. */
-const joins = (sql: string) => sql.replace(/concat\(((?:'(?:[^']|'')*'|[^;'])*)\);/g, (_m, inner: string) => `concat(${inCode(inner, (c) => c.replace(/\|\|/g, ","))});`);
+const joins = (sql: string) => sql.replace(/concat\(((?:'[^']*'|[^;'])*)\);/g, (_m, inner: string) => `concat(${inCode(inner, (c) => c.replace(/\|\|/g, ","))});`);
 
 const quoted = (s: string) => (s.includes("$gym$") ? s : `$gym$${s}$gym$`);
 

@@ -8,18 +8,22 @@ export type Job = { kind: "run"; problem: Problem; code: string; stdin: string }
 export type ToWorker = { type: "open"; lang: Lang } | { type: "job"; id: number; job: Job };
 export type FromWorker = { type: "ready" } | { type: "failed"; text: string } | { type: "done"; id: number; result: RunResult | CheckResult } | { type: "broke"; id: number; text: string };
 
-const ENGINES: Record<Lang, () => Promise<Runner>> = {
-  c: async () => (await import("./c/runner")).cRunner,
-  asm: async () => (await import("./asm/runner")).asmRunner,
-  python: async () => {
-    const [{ loadPyodide }, { pythonRunner }] = await Promise.all([import("pyodide"), import("./python/runner")]);
-    return pythonRunner(await loadPyodide({ indexURL: __PYODIDE_URL__ }));
-  },
-  sql: async () => {
-    const [{ PGlite }, { sqlRunner }] = await Promise.all([import("@electric-sql/pglite"), import("./sql/runner")]);
-    return sqlRunner(await PGlite.create());
-  },
-};
+async function load(lang: Lang): Promise<Runner> {
+  switch (lang) {
+    case "c":
+      return (await import("./c/runner")).cRunner;
+    case "asm":
+      return (await import("./asm/runner")).asmRunner;
+    case "python": {
+      const [{ loadPyodide }, { pythonRunner }] = await Promise.all([import("pyodide"), import("./python/runner")]);
+      return pythonRunner(await loadPyodide({ indexURL: __PYODIDE_URL__ }));
+    }
+    case "sql": {
+      const [{ PGlite }, { sqlRunner }] = await Promise.all([import("@electric-sql/pglite"), import("./sql/runner")]);
+      return sqlRunner(await PGlite.create());
+    }
+  }
+}
 
 const send = (m: FromWorker) => self.postMessage(m);
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -30,7 +34,7 @@ let turn: Promise<void> = Promise.resolve();
 
 self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
   if (data.type === "open") {
-    engine = ENGINES[data.lang]();
+    engine = load(data.lang);
     engine.then(
       () => send({ type: "ready" }),
       (e) => send({ type: "failed", text: said(e) })

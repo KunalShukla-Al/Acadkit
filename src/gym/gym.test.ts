@@ -58,4 +58,11 @@ describe("splitting a script", () => {
     const parts = split("SELECT 1;\n\nBEGIN\n  x := 1;\nEND;\n/\nSELECT 'a;b';");
     expect(parts.map((p) => p.line)).toEqual([1, 3, 7]);
   });
+
+  it("isn't slowed by a long run of quotes", () => {
+    const quotes = "''".repeat(400);
+    const start = performance.now();
+    for (const line of [`dbms_output.put_line(${quotes}`, `raise_application_error(-20001, ${quotes}`, `x := concat(${quotes}`]) split(`BEGIN\n  ${line};\nEND;\n/`);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
 });

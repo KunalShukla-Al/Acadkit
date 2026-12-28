@@ -41,6 +41,14 @@ describe("other right answers", () => {
   });
 });
 
+describe("PL/SQL's printing", () => {
+  it("keeps quotes and semicolons inside the text", async () => {
+    const { output, error } = await sql.run(problem("pl-cursorfor"), "BEGIN\n  dbms_output.put_line('it''s, ' || 'done');\n  dbms_output.put_line('''quoted''; twice');\nEND;\n/", "");
+    expect(error).toBeUndefined();
+    expect(output.trim()).toBe("it's, done\n'quoted'; twice");
+  });
+});
+
 describe("wrong answers", () => {
   it("says what is different", async () => {
     expect(await why("sql-order", "SELECT ename, title, salary FROM emp ORDER BY ename")).toBe("The rows are right, and their order isn't. Check ORDER BY");
