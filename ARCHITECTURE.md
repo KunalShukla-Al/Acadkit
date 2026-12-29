@@ -268,7 +268,9 @@ The Desk (`/desk`, [docs/desk.md](docs/desk.md)) has four screens under one bar
   page its units, topics and videos (`src/components/desk`).
 - Code ([docs/gym.md](docs/gym.md)) runs programs in workers in the browser (`src/gym`): its own C
   interpreter and small machine, PGlite for SQL and Pyodide for Python. Its files load when it is
-  first opened and aren't precached, and nothing it runs or saves leaves the browser.
+  first opened and aren't precached, and nothing it runs or saves leaves the browser. The C
+  interpreter and Python can record a run to step through (`src/gym/trace/watch.ts`), and the sheets
+  worked by hand are generators in `src/gym/trace`.
 
 ### The day plan (Today)
 

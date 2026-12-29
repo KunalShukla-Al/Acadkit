@@ -34,7 +34,7 @@ papers that are about the same thing.
 The **Desk** is a chip in the top bar that counts the day's targets. It opens the day-by-day plan
 to the exams, the topics each test is likely to ask, and practice from every past paper, with
 Claude on the Mac a tap away ([docs/desk.md](docs/desk.md)). Its Code screen runs C, SQL, Python and
-machine programs in the browser and checks them ([docs/gym.md](docs/gym.md)). The **corner**, a lime quarter-disc above the tab bar showing today's Day Order, opens the
+machine programs in the browser, checks them, steps through them line by line, and marks methods worked by hand ([docs/gym.md](docs/gym.md)). The **corner**, a lime quarter-disc above the tab bar showing today's Day Order, opens the
 calendar in one tap; held, or from More in the top bar, it opens past semesters and settings. Today leads with the next thing that carries marks.
 
 ## On the Mac

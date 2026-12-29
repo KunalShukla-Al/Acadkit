@@ -1,4 +1,7 @@
+import AxeBuilder from "@axe-core/playwright";
 import { devices, type Page } from "@playwright/test";
+import { DAA } from "../src/gym/trace/daa";
+import { asks, Dice } from "../src/gym/trace/kit";
 import { expect, test, waitForLaunch } from "./fixtures";
 
 // The coding gym (docs/gym.md): the engines run for real, in their workers.
@@ -91,6 +94,106 @@ test("Python runs", async ({ signedIn: page }) => {
   await expect(result(page)).toContainText("All tests pass", { timeout: 30_000 });
 });
 
+test("a sheet worked by hand is marked step by step, and stays solved", async ({ signedIn: page }) => {
+  await page.evaluate(() => localStorage.setItem("acadkit:gym-hand:daa-bsearch", JSON.stringify({ seed: 7, typed: {}, shown: [] })));
+  await open(page, "/desk/code?by=hand");
+  await page.getByRole("link", { name: /^Not solved Binary search/ }).click();
+  const answers = asks(DAA.find((x) => x.id === "daa-bsearch")!.make(new Dice(7)));
+  const cells = page.locator("[data-sheet]").locator("input, select");
+  await expect(cells).toHaveCount(answers.length);
+
+  await cells.first().fill("99");
+  await expect(page.getByRole("img", { name: "Wrong" })).toBeHidden();
+  await cells.first().press("Enter");
+  await expect(page.getByRole("img", { name: "Wrong" })).toBeVisible();
+  await expect(cells.nth(1)).toBeFocused();
+  for (const [i, { ask }] of answers.entries()) {
+    if (ask.options) await cells.nth(i).selectOption(ask.want);
+    else await cells.nth(i).fill(ask.want);
+  }
+  await cells.last().press("Enter");
+  await expect(page.getByRole("status")).toContainText("All right");
+
+  await page.reload();
+  await waitForLaunch(page);
+  await expect(cells.first()).toHaveValue(answers[0].ask.want);
+  await page.getByRole("link", { name: "Back to the sheets" }).click();
+  await expect(page.getByRole("link", { name: /^Solved Binary search/ })).toBeVisible();
+  await expect(page.getByText("1/23")).toBeVisible();
+});
+
+test("a step can be shown, and new numbers start again", async ({ signedIn: page }) => {
+  await open(page, "/desk/code?course=PS");
+  await expect(page.getByRole("button", { name: "Write programs" })).toBeHidden();
+  await page.getByRole("link", { name: /Three machines|three machines/ }).click();
+  const question = page.getByRole("region", { name: "The question" });
+  const first = await question.innerText();
+  await page.getByRole("button", { name: "Show this step" }).click();
+  await expect(page.getByRole("status")).toContainText("4/13");
+  await expect.poll(async () => {
+    await page.getByRole("button", { name: "New numbers" }).click();
+    return question.innerText();
+  }).not.toBe(first);
+  await expect(page.getByRole("status")).toContainText("Each box is marked when you leave it");
+});
+
+const SWAP = `#include <stdio.h>
+void swap(int x[], int i, int j) {
+  int t = x[i];
+  x[i] = x[j];
+  x[j] = t;
+}
+int main() {
+  int a[3] = {5, 8, 2};
+  swap(a, 0, 2);
+  printf("%d", a[0]);
+  return 0;
+}`;
+
+test("a C program can be stepped through", async ({ signedIn: page }) => {
+  await open(page, "/desk/code/daa-gcd");
+  await write(page, SWAP);
+  await page.getByRole("button", { name: "Step through" }).click();
+  const slider = page.getByRole("slider", { name: "Step" });
+  await expect(slider).toHaveAttribute("max", "8");
+  await expect(page.getByText("Line 8 is next")).toBeVisible();
+  await slider.fill("4");
+  await expect(page.getByText("Line 5 is next")).toBeVisible();
+  const call = page.getByRole("region", { name: "swap(x, 0, 2)" });
+  await expect(call.getByRole("group", { name: "x" })).toContainText("282");
+  await expect(page.locator(".cm-next")).toHaveText("  x[j] = t;");
+  await page.getByRole("button", { name: "One step on" }).click();
+  await expect(call.getByRole("group", { name: "x" })).toContainText("285");
+  await page.getByRole("button", { name: "Last step" }).click();
+  await expect(page.getByText("The program has ended")).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes[0].target.join(" ")}`)).toEqual([]);
+
+  // Changing the code drops the steps, which were of the old one.
+  await write(page, SWAP.replace("5, 8", "6, 8"));
+  await expect(slider).toBeHidden();
+});
+
+test("a mistake is shown at the step where it stops, and Play runs to it", async ({ signedIn: page }) => {
+  await open(page, "/desk/code/daa-gcd");
+  await write(page, "#include <stdio.h>\nint main() {\n  int a[2] = {1, 2};\n  a[2] = 3;\n  return 0;\n}");
+  await page.getByRole("button", { name: "Step through" }).click();
+  await page.getByRole("button", { name: "Play" }).click();
+  await expect(page.getByText("Line 4 stops it")).toBeVisible();
+  await expect(page.getByText(/is outside the array, which has 2 places/)).toBeVisible();
+});
+
+test("a Python program can be stepped through", async ({ signedIn: page }) => {
+  test.slow();
+  await open(page, "/desk/code/ai-bayes");
+  await write(page, "def add(n, t):\n    t.append(n)\n    return len(t)\nt = []\nadd(4, t)");
+  await page.getByRole("button", { name: "Step through" }).click();
+  await expect(page.getByText("Line 1 is next")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Last step" }).click();
+  await expect(page.getByText("add(4, t) gave 1")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Step by step" }).or(page.getByRole("region", { name: "Result" })).getByRole("group", { name: "t" })).toContainText("4");
+});
+
 test.describe("on a laptop", () => {
   const laptop = devices["Desktop Chrome"];
   test.use({
@@ -109,6 +212,21 @@ test.describe("on a laptop", () => {
     await expect(result(page)).toContainText("X = 45");
     await page.keyboard.press("ControlOrMeta+Shift+Enter");
     await expect(result(page)).toContainText("All tests pass");
+  });
+
+  test("the arrow keys step through a program, beside the editor", async ({ signedIn: page }) => {
+    await open(page, "/desk/code/daa-gcd");
+    await write(page, SWAP);
+    await page.getByRole("button", { name: "Step through" }).click();
+    const steps = page.getByRole("region", { name: "Step by step" });
+    await expect(steps.getByRole("slider", { name: "Step" })).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(steps).toContainText("Line 3 is next");
+    await expect(steps.getByRole("region", { name: "swap(x, 0, 2)" })).toBeVisible();
+    await steps.getByRole("button", { name: "Stop stepping" }).click();
+    await expect(steps).toBeHidden();
+    await expect(page.locator(".cm-next")).toHaveCount(0);
   });
 
   test("Start over brings the first code back, and undo brings mine", async ({ signedIn: page }) => {
@@ -133,7 +251,7 @@ test("offline before its first use, it says so and the rest of the app stays", a
 });
 
 test("the page fits a phone", async ({ signedIn: page }) => {
-  for (const path of ["/desk/code", "/desk/code/ai-astar", "/desk/code/sql-pumpday"]) {
+  for (const path of ["/desk/code", "/desk/code/ai-astar", "/desk/code/sql-pumpday", "/desk/code?by=hand", "/desk/code/hand/daa-01knap", "/desk/code/hand/ps-anova2"]) {
     await open(page, path);
     await expect(page.getByRole("heading").first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBe(0);

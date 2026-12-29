@@ -50,6 +50,10 @@ existing data or installs, a minor version for new features, a patch version for
   labs and past papers. DAA is in C, DBMS in SQL and PL/SQL, AI in Python and Computer Architecture
   in machine programs. Each has hints, a worked answer and tests, and works offline once opened
   ([docs/gym.md](docs/gym.md)).
+- Step, beside Run in the coding gym, plays a C or Python program line by line, with every call, its
+  variables and its arrays as they change.
+- 84 sheets to work by hand on the same screen, for DAA, DBMS, AI, Computer Architecture and P&S.
+  Each makes its own numbers and marks every step.
 - An AI assistant such as Muse can read AcadKit: classes, attendance, marks, tests, the study plan,
   the syllabus, past questions, and the notes themselves. Settings → Assistant makes the key, shows
   when it was last used and turns it off. It can't change anything.

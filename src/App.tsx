@@ -49,6 +49,7 @@ const DeskPriorities = lazy(() => import("@/pages/desk/Priorities"));
 const DeskPractice = lazy(() => import("@/pages/desk/Practice"));
 const DeskCode = lazy(() => import("@/pages/desk/Code"));
 const DeskCodeProblem = lazy(() => import("@/pages/desk/CodeProblem"));
+const DeskCodeHand = lazy(() => import("@/pages/desk/CodeHand"));
 const Design = lazy(() => import("@/pages/Design"));
 const Recover = lazy(() => import("@/pages/Recover"));
 const SecondFactor = lazy(() => import("@/pages/SecondFactor"));
@@ -133,6 +134,7 @@ function AppRoutes() {
             <Route path="code" element={<CodeGate />}>
               <Route index element={<DeskCode />} />
               <Route path=":id" element={<DeskCodeProblem />} />
+              <Route path="hand/:id" element={<DeskCodeHand />} />
             </Route>
             <Route path="event/:id" element={<DeskEvent />} />
             <Route path=":date" element={<DeskToday />} />

@@ -113,7 +113,7 @@ export function TableView({ table, name }: { table: Table; name?: string }) {
   );
 }
 
-function FaultLine({ fault, onLine }: { fault: Fault; onLine: (line: number) => void }) {
+export function FaultLine({ fault, onLine }: { fault: Fault; onLine: (line: number) => void }) {
   return (
     <p className="rounded-xl bg-bad/10 px-3 py-2.5 text-sm font-medium text-bad-deep">
       {fault.line ? <LineButton line={fault.line} onLine={onLine} /> : null}
