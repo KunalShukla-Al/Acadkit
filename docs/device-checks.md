@@ -75,7 +75,7 @@ This decides whether the split view stays (docs/mac.md). Find each of these thre
 browsing folders, not by search, and note the time for each:
 
 1. Banker's algorithm worked through with numbers, in OS.
-2. A Booth multiplication example, in COA.
+2. A histogram equalization worked through with numbers, in DIP.
 3. The third normal form defined, in DBMS.
 
 Do the three once in a window narrower than 1,024 px, where files open full screen, and once in a
@@ -93,11 +93,11 @@ and 073 and redeployed `study-search`.
 
 1. Study → search "when is the A* heuristic admissible", press Enter.
 2. Search "light reactions of photosynthesis", press Enter.
-3. Open Computer Organization's subject page, search "Booth multiplication" there.
+3. Open Digital Image Processing's subject page, search "histogram equalization" there.
 4. In Study's search, tap a course chip, then Unit 2.
 
 Passing: (1) puts an AI Unit 2 file first, with no "Nothing here matches closely" line; (2) shows
-that line above its results; (3) puts a COA file first; (4) narrows the results, and each says its
+that line above its results; (3) puts a DIP file first; (4) narrows the results, and each says its
 unit.
 
 ## ⌘K on the Mac (24 Dec)

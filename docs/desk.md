@@ -61,7 +61,7 @@ Subject page. It is part of 2.0 ([v2.md](v2.md)).
 | Today | `/desk`, `/desk/<day>`, `/desk/event/<id>` | The day's tasks, carried-over tasks and ticks, from `runup.json` as before |
 | Priorities | `/desk/priorities` | By test: lock-in by position, topics ranked by expected marks, the smallest set, the back-test, the Prediction Checks and Repeats PDFs. By unit: topics with CT and end-sem counts, then every question grouped by topic, CTs first, repeats shown once with each paper that asked them |
 | Practice | `/desk/practice` | One question at a time, filtered by unit, topic, source, part, status and text. Options graded where keyed, the worked answer drawn in place and its page, attempted and revision flags, the paper on its page, Ask Claude |
-| Code | `/desk/code`, `/desk/code/<id>`, `/desk/code/hand/<id>` | Programs to write, check and step through in C, SQL, Python and machine code, and methods to work by hand ([gym.md](gym.md)) |
+| Code | `/desk/code`, `/desk/code/<id>`, `/desk/code/hand/<id>` | Programs to write, check and step through in C, SQL and Python, and methods to work by hand ([gym.md](gym.md)) |
 
 Each screen keeps its course, test, unit and filters in the URL, so a link or a reload lands on
 the same view. The top-bar chip and the sidebar open the Desk. The corner button hides on the

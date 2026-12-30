@@ -6,7 +6,7 @@ import type { CheckResult, Lang, RunResult } from "./types";
 export class Halted extends Error {}
 
 /** How long a job may run once its engine is ready. Each engine has a shorter limit of its own that names the line. */
-const LIMIT_MS: Record<Lang, number> = { c: 30_000, asm: 5_000, python: 40_000, sql: 12_000 };
+const LIMIT_MS: Record<Lang, number> = { c: 30_000, python: 40_000, sql: 12_000 };
 
 interface Waiting {
   resolve: (r: Result) => void;

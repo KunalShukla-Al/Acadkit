@@ -7,24 +7,24 @@ export const COURSES: { key: CourseKey; name: string; language: string }[] = [
   { key: "DAA", name: "Design and Analysis of Algorithms", language: "C" },
   { key: "DBMS", name: "Database Management Systems", language: "SQL and PL/SQL" },
   { key: "AI", name: "Artificial Intelligence", language: "Python" },
-  { key: "COA", name: "Computer Architecture", language: "machine programs" },
+  { key: "DIP", name: "Digital Image Processing", language: "Python" },
 ];
 
 export const HAND_COURSES: { key: HandKey; name: string }[] = [...COURSES, { key: "PS", name: "Probability and Statistics" }];
 
-export const LANG_NAME: Record<Lang, string> = { c: "C", sql: "SQL", python: "Python", asm: "Machine program" };
+export const LANG_NAME: Record<Lang, string> = { c: "C", sql: "SQL", python: "Python" };
 
 const LOAD: Record<CourseKey, () => Promise<Problem[]>> = {
   DAA: async () => (await import("./problems/daa")).DAA,
   DBMS: async () => (await import("./problems/dbms")).DBMS,
   AI: async () => (await import("./problems/ai")).AI,
-  COA: async () => (await import("./problems/coa")).COA,
+  DIP: async () => (await import("./problems/dip")).DIP,
 };
 const LOAD_HAND: Record<HandKey, () => Promise<Drill[]>> = {
   DAA: async () => (await import("./trace/daa")).DAA,
   DBMS: async () => (await import("./trace/dbms")).DBMS,
   AI: async () => (await import("./trace/ai")).AI,
-  COA: async () => (await import("./trace/coa")).COA,
+  DIP: async () => (await import("./trace/dip")).DIP,
   PS: async () => (await import("./trace/ps")).PS,
 };
 
@@ -45,10 +45,10 @@ export const problemsOf = once((key: CourseKey) => LOAD[key]());
 /** A course's sheets to work by hand, in the order they are listed. */
 export const drillsOf = once((key: HandKey) => LOAD_HAND[key]());
 
-const PREFIX: Record<string, CourseKey> = { daa: "DAA", sql: "DBMS", pl: "DBMS", ai: "AI", coa: "COA" };
+const PREFIX: Record<string, CourseKey> = { daa: "DAA", sql: "DBMS", pl: "DBMS", ai: "AI", dip: "DIP" };
 export const courseOfProblem = (id: string): CourseKey | null => PREFIX[id.split("-")[0]] ?? null;
 
-const HAND_PREFIX: Record<string, HandKey> = { daa: "DAA", dbms: "DBMS", ai: "AI", coa: "COA", ps: "PS" };
+const HAND_PREFIX: Record<string, HandKey> = { daa: "DAA", dbms: "DBMS", ai: "AI", dip: "DIP", ps: "PS" };
 export const courseOfDrill = (id: string): HandKey | null => HAND_PREFIX[id.split("-")[0]] ?? null;
 /** A sheet's progress is kept beside the programs', whose ids can be the same. */
 export const handKey = (id: string) => `hand:${id}`;
@@ -91,6 +91,24 @@ export const PAIRS: [string, string][] = [
   ["ai-truth", "ai-truth"],
   ["ai-unify", "ai-unify"],
   ["ai-bayes", "ai-bayes"],
+  ["dip-size", "dip-size"],
+  ["dip-distance", "dip-distance"],
+  ["dip-hsi", "dip-hsi"],
+  ["dip-dft", "dip-dft"],
+  ["dip-points", "dip-points"],
+  ["dip-histeq", "dip-histeq"],
+  ["dip-match", "dip-match"],
+  ["dip-mean", "dip-smooth"],
+  ["dip-laplacian", "dip-sharpen"],
+  ["dip-means", "dip-means"],
+  ["dip-order", "dip-order"],
+  ["dip-wiener", "dip-wiener"],
+  ["dip-lbp", "dip-lbp"],
+  ["dip-glcm", "dip-glcm"],
+  ["dip-huffman", "dip-huffman"],
+  ["dip-runs", "dip-predict"],
+  ["dip-pca", "dip-pca"],
+  ["dip-iou", "dip-iou"],
 ];
 
 export type Show = "all" | "labs" | "asked" | "left";

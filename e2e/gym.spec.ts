@@ -205,11 +205,12 @@ test.describe("on a laptop", () => {
   });
 
   test("the keyboard runs and checks", async ({ signedIn: page }) => {
-    await open(page, "/desk/code?course=COA");
-    await page.getByRole("link", { name: /\(A \+ B\) × \(C \+ D\), three-address/ }).click();
-    await write(page, "ADD R1, A, B\nADD R2, C, D\nMUL X, R1, R2");
+    test.slow();
+    await open(page, "/desk/code?course=DIP");
+    await page.getByRole("link", { name: /Euclidean, D4 and D8 distances/ }).click();
+    await write(page, "x, y, s, t = map(int, input().split())\na, b = abs(x - s), abs(y - t)\nprint((a * a + b * b) ** 0.5, a + b, max(a, b))");
     await page.keyboard.press("ControlOrMeta+Enter");
-    await expect(result(page)).toContainText("X = 45");
+    await expect(result(page)).toContainText("4.2426", { timeout: 30_000 });
     await page.keyboard.press("ControlOrMeta+Shift+Enter");
     await expect(result(page)).toContainText("All tests pass");
   });
