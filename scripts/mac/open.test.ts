@@ -13,9 +13,9 @@ beforeAll(() => {
   study = path.join(home, "SRM_Sem3");
   next = path.join(home, "SRM_Sem4");
   mkdirSync(path.join(study, "OS"), { recursive: true });
-  mkdirSync(path.join(next, "COA"), { recursive: true });
+  mkdirSync(path.join(next, "DIP"), { recursive: true });
   writeFileSync(path.join(study, "OS", "u1.pdf"), "notes");
-  writeFileSync(path.join(next, "COA", "u1.pdf"), "next term");
+  writeFileSync(path.join(next, "DIP", "u1.pdf"), "next term");
   writeFileSync(path.join(home, "secret.txt"), "not the study folder's");
   symlinkSync(home, path.join(study, "OS", "out"));
 });
@@ -26,7 +26,7 @@ const env = () => ({ STUDY_DIR: study, STUDY_NEXT_DIR: next });
 describe("openTarget", () => {
   it("finds a file in the study folder, and in next semester's by its prefix", () => {
     expect(openTarget("OS/u1.pdf", env(), home)).toEqual({ full: path.join(study, "OS", "u1.pdf") });
-    expect(openTarget("SRM_Sem4/COA/u1.pdf", env(), home)).toEqual({ full: path.join(next, "COA", "u1.pdf") });
+    expect(openTarget("SRM_Sem4/DIP/u1.pdf", env(), home)).toEqual({ full: path.join(next, "DIP", "u1.pdf") });
   });
 
   it("refuses anything that leaves the folder, through .. or a link", () => {

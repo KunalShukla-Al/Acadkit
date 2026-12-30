@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { unify } from "./ai";
-import { pipeline } from "./coa";
 import { closure, conflicts, keysOf, orders } from "./dbms";
 import { asks, Dice, range, right, sum, type Drill, type Grid, type Sheet } from "./kit";
 import { AI } from "./ai";
-import { COA } from "./coa";
 import { DAA } from "./daa";
 import { DBMS } from "./dbms";
+import { DIP, huffman } from "./dip";
 import { area, PS } from "./ps";
 
-const ALL = [...DAA, ...DBMS, ...AI, ...COA, ...PS];
+const ALL = [...DAA, ...DBMS, ...AI, ...DIP, ...PS];
 const SEEDS = range(1, 60);
 const find = (id: string) => ALL.find((x) => x.id === id)!;
 /** The answer in a row, by the row's name. */
@@ -219,74 +218,213 @@ describe("AI, worked another way", () => {
   }));
 });
 
-describe("computer architecture, worked another way", () => {
-  const val = (b: string) => parseInt(b, 2) - (b[0] === "1" ? 2 ** b.length : 0);
-  it("the registers end holding the answer", () => {
-    each("coa-booth", (s) => {
-      const rows = s.grids[1].rows;
-      const [a, q] = wants({ ...s, grids: [{ rows: [rows[4]] }] }, "Step 5").slice(2, 4);
-      expect(val(a + q)).toBe(Number(wants(s, "Product in decimal")[0]));
-    });
-    each("coa-seqmul", (s) => {
-      const [, a, q] = wants(s, "Step 4");
-      expect(parseInt(a + q, 2)).toBe(Number(wants(s, "Product in decimal")[0]));
-    });
-    for (const id of ["coa-restoring", "coa-nonrestoring"])
-      each(id, (s) => {
-        const [n, m] = nums(s.ask);
-        const last = wants(s, "Step 4");
-        expect(parseInt(last[last.length - 1], 2)).toBe(Math.floor(n / m));
-        expect([Number(wants(s, "Quotient")[0]) * m + Number(wants(s, "Remainder")[0])]).toEqual([n]);
-        const a = val(last[last.length - 2]);
-        expect(a < 0 ? a + m : a).toBe(n % m);
-      });
-  });
-  it("bit pairs add up to the product", () => each("coa-bitpair", (s) => {
-    const [m, q] = nums(s.ask);
-    expect(sum(column(s.grids[0], 2).map(Number))).toBe(m * q);
-    expect(sum(column(s.grids[0], 1).map((v, i) => Number(v) * 4 ** i))).toBe(q);
+describe("image processing, worked another way", () => {
+  /** A given grid of pixels. */
+  const image = (s: Sheet) => given(s).rows.map((r) => r.cells.map(Number));
+  const one = (s: Sheet, row: string | RegExp, grid?: number) => Number(wants(s, row, grid)[0]);
+  /** Every pixel of an image whose histogram is `n`, darkest first. */
+  const spread = (n: number[]) => n.flatMap((c, level) => Array<number>(c).fill(level));
+
+  it("sizes, from the bytes back", () => each("dip-size", (s) => {
+    const [m, n, k, k2] = nums(s.ask);
+    expect(Number(wants(s, "Size in KB")[0]) * 8192).toBeCloseTo(m * n * k, -2);
+    expect(wants(s, "Grey levels").map((v) => Math.log2(Number(v)))).toEqual([k, k2]);
+    const [first, after] = wants(s, "Size in bytes").map(Number);
+    expect(one(s, "Compression ratio")).toBeCloseTo(first / after, 1);
   }));
-  it("look-ahead and carry-save sums", () => {
-    each("coa-cla", (s) => {
-      const [a, b] = s.ask.match(/[01]{4}/g)!.map((x) => parseInt(x, 2));
-      const c0 = Number(/C0 = (\d)/.exec(s.ask)![1]);
-      expect(parseInt(wants(s, /^Carry out/)[0], 2)).toBe(a + b + c0);
-      expect(parseInt([...column(s.grids[0], 3)].reverse().join(""), 2)).toBe((a + b + c0) % 16);
-    });
-    each("coa-csa", (s) => expect(parseInt(wants(s, /^S \+/)[0], 2)).toBe(sum(s.ask.match(/[01]{4}/g)!.map((x) => parseInt(x, 2)))));
-  });
-  it("IEEE fields rebuild the number", () => each("coa-ieee", (s) => {
-    const v = nums(s.ask)[0];
-    const bits = parseInt(wants(s, /hex/)[0], 16).toString(2).padStart(32, "0");
-    const f = wants(s, /^Fraction/)[0].padEnd(23, "0");
-    expect(bits).toBe(wants(s, "Sign bit")[0] + wants(s, /^Exponent/)[0] + f);
-    expect((v < 0 ? -1 : 1) * (1 + parseInt(f, 2) / 2 ** 23) * 2 ** Number(wants(s, "e")[0])).toBe(v);
-  }));
-  it("stalls: a register is read no earlier than it is written", () => {
-    expect(pipeline([[], []])).toEqual([[1, 2, 3, 4, 5], [2, 3, 4, 5, 6]]);
-    expect(pipeline([[], [0]])[1]).toEqual([2, 5, 6, 7, 8]);
-    expect(pipeline([[], [], [0]])[2]).toEqual([3, 5, 6, 7, 8]);
-    each("coa-hazard", (s) => {
-      const t = s.grids[0].rows.map((_, i) => column({ rows: s.grids[0].rows[i].cells.map((c) => ({ cells: [c] })) }, 0).map(Number));
-      for (const [i, r] of t.entries()) for (let j = 1; j < 5; j++) {
-        expect(r[j]).toBeGreaterThan(r[j - 1]);
-        if (i) expect(r[j]).toBeGreaterThan(t[i - 1][j]);
+  it("distances, by counting steps", () => each("dip-distance", (s) => {
+    const [x, y, a, b] = nums(s.ask);
+    const walk = (diagonal: boolean) => {
+      let [i, j, n] = [x, y, 0];
+      for (; i !== a || j !== b; n++) {
+        const down = i !== a;
+        if (down) i += Math.sign(a - i);
+        if (j !== b && (diagonal || !down)) j += Math.sign(b - j);
       }
+      return n;
+    };
+    expect(one(s, /D4/)).toBe(walk(false));
+    expect(one(s, /D8/)).toBe(walk(true));
+    expect(one(s, /^Euclidean/) ** 2).toBeCloseTo((x - a) ** 2 + (y - b) ** 2, 0);
+  }));
+  it("HSI goes back to RGB", () => each("dip-hsi", (s) => {
+    const rgb = nums(s.ask).slice(0, 3);
+    const [h, sat, i] = [/^H in/, "S", "I"].map((r) => one(s, r));
+    const sector = Math.floor(h / 120);
+    const t = ((h - 120 * sector) * Math.PI) / 180;
+    const low = i * (1 - sat);
+    const high = i * (1 + (sat * Math.cos(t)) / Math.cos(Math.PI / 3 - t));
+    const back = [[high, 3 * i - low - high, low], [low, high, 3 * i - low - high], [3 * i - low - high, low, high]][sector];
+    for (const [c, v] of rgb.entries()) expect(Math.abs(back[c] - v)).toBeLessThan(0.02);
+  }));
+  it("the DFT goes back to the pixels", () => each("dip-dft", (s) => {
+    const f = nums(s.ask.split("=")[1]);
+    const F = s.grids[0].rows.map((r) => r.cells.map((c) => Number((c as { want: string }).want)));
+    for (const x of range(0, 3)) {
+      const back = sum(F.map(([re, im], u) => re * Math.cos((Math.PI * u * x) / 2) - im * Math.sin((Math.PI * u * x) / 2))) / 4;
+      expect(back).toBeCloseTo(f[x], 6);
+    }
+    expect(one(s, /^Average/)).toBeCloseTo(sum(f) / 4, 2);
+  }));
+  it("point transformations", () => each("dip-points", (s) => {
+    const [t, g] = nums(s.ask).slice(-2);
+    for (const r of s.grids[0].rows) {
+      const [neg, cut, power, top] = r.cells.map((c) => Number((c as { want: string }).want));
+      const v = Number(r.name);
+      expect(neg + v).toBe(255);
+      expect(cut === 255).toBe(v >= t);
+      const from = (x: number) => 255 * (Math.max(0, x) / 255) ** (1 / g);
+      expect(from(power - 0.5) <= v && v <= from(power + 0.5)).toBe(true);
+      expect(top).toBe(Number(v.toString(2).padStart(8, "0")[0]));
+      expect(power > v).toBe(wants(s, /^This/)[0] === "brighter");
+    }
+  }));
+  it("equalization, pixel by pixel", () => each("dip-histeq", (s) => {
+    const n = column(s.grids[0], 0).map(Number);
+    const all = spread(n);
+    expect(all.length).toBe(100);
+    const to = (v: number) => Math.round((7 * all.filter((x) => x <= v).length) / 100);
+    expect(column(s.grids[0], 3).map(Number)).toEqual(range(0, 7).map(to));
+    const after = all.map(to);
+    expect(wants(s, "Pixels").map(Number)).toEqual(range(0, 7).map((z) => after.filter((x) => x === z).length));
+  }));
+  it("specification, pixel by pixel", () => each("dip-match", (s) => {
+    const [a, b] = [0, 2].map((i) => spread(column(s.grids[0], i).map(Number)));
+    const place = (all: number[], v: number) => Math.round((7 * all.filter((x) => x <= v).length) / all.length);
+    expect([a.length, b.length]).toEqual([64, 64]);
+    const z = column(s.grids[1], 0).map(Number);
+    for (const r of range(0, 7)) {
+      expect(place(b, z[r])).toBeGreaterThanOrEqual(place(a, r));
+      if (z[r]) expect(place(b, z[r] - 1)).toBeLessThan(place(a, r));
+    }
+  }));
+  it("smoothing: one pass of 1 2 1 each way is the weighted mask", () => each("dip-smooth", (s) => {
+    const g = image(s);
+    for (const r of s.grids[0].rows) {
+      const [i, j] = nums(r.name!).map((v) => v - 1);
+      const [all, box, , weighted, median] = r.cells.map((c) => Number((c as { want: string }).want));
+      const w = g.slice(i - 1, i + 2).map((x) => x.slice(j - 1, j + 2));
+      const across = w.map((x) => (x[0] + 2 * x[1] + x[2]) / 4);
+      expect(weighted).toBeCloseTo((across[0] + 2 * across[1] + across[2]) / 4, 1);
+      expect(box * 9).toBeCloseTo(all, 0);
+      const flat = w.flat();
+      expect(flat.filter((v) => v < median).length).toBeLessThanOrEqual(4);
+      expect(flat.filter((v) => v > median).length).toBeLessThanOrEqual(4);
+    }
+  }));
+  it("sharpening and edges, with the masks", () => each("dip-sharpen", (s) => {
+    const g = image(s).flat();
+    const mask = (m: number[]) => sum(m.map((v, i) => v * g[i]));
+    expect(one(s, "∇²f")).toBe(mask([0, 1, 0, 1, -4, 1, 0, 1, 0]));
+    expect(one(s, /^Sharpened/)).toBe(mask([0, -1, 0, -1, 5, -1, 0, -1, 0]));
+    const [gx, gy] = [mask([-1, -2, -1, 0, 0, 0, 1, 2, 1]), mask([-1, 0, 1, -2, 0, 2, -1, 0, 1])];
+    expect([one(s, "gx"), one(s, "gy")]).toEqual([gx, gy]);
+    expect(wants(s, "The edge runs")[0]).toBe(Math.abs(gx) > Math.abs(gy) ? "left to right" : "top to bottom");
+  }));
+  it("order statistics", () => each("dip-order", (s) => {
+    const w = image(s).flat();
+    const [cut] = nums(s.ask).slice(-1);
+    const left = [...w];
+    while (left.length > 9 - cut) for (const f of [Math.min, Math.max]) left.splice(left.indexOf(f(...left)), 1);
+    expect(one(s, "Alpha-trimmed mean")).toBeCloseTo(sum(left) / left.length, 1);
+    expect(one(s, "Midpoint") * 2).toBe(one(s, "Max filter") + one(s, "Min filter"));
+    expect(w.filter((v) => v < one(s, "Median")).length).toBeLessThanOrEqual(4);
+    expect(w.filter((v) => v > one(s, "Median")).length).toBeLessThanOrEqual(4);
+  }));
+  it("means of a noisy window", () => each("dip-means", (s) => {
+    const w = nums(s.ask.split(".")[0]);
+    const contra = (q: number) => sum(w.map((v) => v ** (q + 1))) / sum(w.map((v) => v ** q));
+    expect(one(s, "Arithmetic mean")).toBeCloseTo(contra(0), 1);
+    expect(one(s, "Harmonic mean")).toBeCloseTo(contra(-1), 1);
+    expect(one(s, "Contraharmonic mean, Q = 1")).toBeCloseTo(contra(1), 1);
+    // The right sign lands nearer the pixels that aren't noise.
+    const clean = sum(w.filter((v) => v !== 200 && v !== 1)) / 4;
+    const better = Math.abs(contra(-1.5) - clean) < Math.abs(contra(1.5) - clean) ? "negative" : "positive";
+    expect(wants(s, /^The Q/)[0]).toBe(better);
+  }));
+  it("the Wiener filter is the inverse filter, held back", () => each("dip-wiener", (s) => {
+    const K = nums(s.ask)[0];
+    for (const r of s.grids[0].rows) {
+      const [h, g, inverse, , wiener] = r.cells.map((c) => Number(typeof c === "string" ? c : c.want));
+      expect(Math.abs(inverse * h - g)).toBeLessThan(0.01);
+      expect(Math.abs(wiener - inverse / (1 + K / h ** 2))).toBeLessThan(0.02);
+    }
+  }));
+  it("LBP: the bits rebuild the comparison", () => each("dip-lbp", (s) => {
+    const g = image(s);
+    const code = one(s, "LBP code");
+    const round = [[0, 0], [0, 1], [0, 2], [1, 2], [2, 2], [2, 1], [2, 0], [1, 0]];
+    for (const [k, [i, j]] of round.entries()) expect(Math.floor(code / 2 ** (7 - k)) % 2 === 1).toBe(g[i][j] >= g[1][1]);
+  }));
+  it("co-occurrence, from the list of pairs", () => each("dip-glcm", (s) => {
+    const pairs = image(s).flatMap((r) => r.slice(1).map((v, i) => `${r[i]}${v}`));
+    const t = s.grids[0].rows.map((r) => r.cells.map((c) => Number((c as { want: string }).want)));
+    for (const i of range(0, 2)) for (const j of range(0, 2)) expect(t[i][j]).toBe(pairs.filter((p) => p === `${i}${j}`).length);
+    expect(one(s, "Contrast")).toBeCloseTo(sum(pairs.map((p) => (Number(p[0]) - Number(p[1])) ** 2)) / pairs.length, 2);
+    expect(one(s, "Energy")).toBeCloseTo(sum(pairs.map((p) => pairs.filter((q) => q === p).length)) / pairs.length ** 2, 2);
+  }));
+  it("Huffman: the lengths fill the tree, and no other lengths do better", () => {
+    expect(huffman([40, 30, 20, 10])).toBeNull();
+    expect(huffman([50, 25, 15, 10])).toBeNull();
+    expect(huffman([45, 30, 15, 10])).toEqual([1, 2, 3, 3]);
+    const full: number[][] = [];
+    const fill = (a: number[]) => {
+      const used = sum(a.map((l) => 2 ** -l));
+      if (a.length === 5) return void (used === 1 && full.push(a));
+      for (const l of range(1, 4)) if (used + 2 ** -l <= 1) fill([...a, l]);
+    };
+    fill([]);
+    each("dip-huffman", (s) => {
+      const p = column(s.grids[0], 0).map(Number);
+      const len = column(s.grids[0], 1).map(Number);
+      expect(sum(p)).toBeCloseTo(1, 9);
+      expect(sum(len.map((l) => 2 ** -l))).toBe(1);
+      const cost = (a: number[]) => sum(a.map((l, i) => l * p[i]));
+      expect(cost(len)).toBeCloseTo(Math.min(...full.map(cost)), 9);
+      const [L, H] = [one(s, /^Average/), one(s, /^Entropy/)];
+      expect(H <= L && L < H + 1).toBe(true);
+      expect(Math.abs((100 * H) / L - one(s, /^Efficiency/))).toBeLessThan(0.2);
     });
   });
-  it("page faults", () => each("coa-lru", (s) => {
-    const refs = nums(s.ask);
-    const lru = s.ask.includes("LRU");
-    let faults = 0;
-    const came = new Map<number, number>();
-    for (const [i, p] of refs.entries()) {
-      if (!came.has(p)) {
-        faults++;
-        if (came.size === 3) came.delete([...came].sort((a, b) => a[1] - b[1])[0][0]);
-        came.set(p, i);
-      } else if (lru) came.set(p, i);
-    }
-    expect(Number(wants(s, "Page faults")[0])).toBe(faults);
+  it("runs and errors both give the row back", () => each("dip-predict", (s) => {
+    const row = image(s)[0];
+    const runs = s.grids[0].rows.flatMap((r) => {
+      const [v, n] = r.cells.map((c) => Number((c as { want: string }).want));
+      return Array<number>(n).fill(v);
+    });
+    expect(runs).toEqual(row);
+    const e = nums(wants(s, /^Errors/)[0]);
+    expect(e.map((_, i) => sum(e.slice(0, i + 1)))).toEqual(row);
+  }));
+  it("PCA: the variance along the first direction is the larger eigenvalue", () => each("dip-pca", (s) => {
+    const [X, Y] = given(s).rows.map((r) => r.cells.map(Number));
+    const slope = one(s, /^Slope/);
+    const along = X.map((x, i) => (x + slope * Y[i]) / Math.hypot(1, slope));
+    const mean = sum(along) / 5;
+    const big = one(s, "Larger eigenvalue");
+    expect(Math.abs(sum(along.map((v) => (v - mean) ** 2)) / 4 / big - 1)).toBeLessThan(0.01);
+    expect(one(s, "Smaller eigenvalue") + big).toBeCloseTo(one(s, /^var\(X\)/) + one(s, /^var\(Y\)/), 1);
+  }));
+  it("a CNN's sizes, by counting the places a filter fits", () => each("dip-cnn", (s) => {
+    const [w, , ch, n1, f, , p, , , n2, f2] = nums(s.ask);
+    const places = (size: number, f: number, step: number) => range(0, size).filter((at) => at % step === 0 && at + f <= size).length;
+    const a = places(w + 2 * p, f, 1);
+    const b = places(a, 2, 2);
+    const c = places(b, f2, 1);
+    const last = places(c, 2, 2);
+    expect(column(s.grids[0], 0).map(Number)).toEqual([a, b, c, last]);
+    expect(column(s.grids[0], 2).map(Number)).toEqual([n1 * f * f * ch + n1, 0, n2 * f2 * f2 * n1 + n2, 0]);
+    expect(one(s, "Values going in")).toBe(last * last * n2);
+  }));
+  it("overlaps, by counting squares", () => each("dip-iou", (s) => {
+    const [a, b] = [...s.ask.matchAll(/\((\d+), (\d+), (\d+), (\d+)\)/g)].map((m) => m.slice(1).map(Number));
+    const squares = (q: number[]) => new Set(range(q[0], q[2] - 1).flatMap((x) => range(q[1], q[3] - 1).map((y) => `${x},${y}`)));
+    const [A, B] = [squares(a), squares(b)];
+    const both = [...A].filter((q) => B.has(q)).length;
+    const either = new Set([...A, ...B]).size;
+    expect(one(s, "Area covered together")).toBe(either);
+    expect(one(s, "IoU")).toBeCloseTo(both / either, 2);
+    expect(wants(s, "Box B is")[0]).toBe(both / either > nums(s.ask).slice(-1)[0] ? "removed" : "kept");
   }));
 });
 

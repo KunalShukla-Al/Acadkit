@@ -1,7 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab, isolateHistory } from "@codemirror/commands";
-import { bracketMatching, HighlightStyle, indentOnInput, indentUnit, StreamLanguage, syntaxHighlighting } from "@codemirror/language";
+import { bracketMatching, HighlightStyle, indentOnInput, indentUnit, syntaxHighlighting } from "@codemirror/language";
 import { Compartment, EditorState, Prec, StateEffect, StateField, type Extension } from "@codemirror/state";
 import { Decoration, drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, type DecorationSet } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
@@ -14,16 +14,6 @@ const LANGUAGE: Record<Lang, () => Promise<Extension>> = {
     const { sql, PLSQL } = await import("@codemirror/lang-sql");
     return sql({ dialect: PLSQL });
   },
-  asm: async () =>
-    StreamLanguage.define({
-      token(stream) {
-        if (stream.match(/^(;|\/\/|--).*/)) return "comment";
-        if (stream.match(/^(push|pop|load|store?|move?|add|sub|mul|div)\b/i)) return "keyword";
-        if (stream.match(/^#?-?\d+/)) return "number";
-        if (!stream.match(/^\w+/)) stream.next();
-        return null;
-      },
-    }),
 };
 
 const hue = (name: string) => `hsl(var(--${name}))`;

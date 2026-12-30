@@ -1,8 +1,7 @@
-import type { MachineKind } from "./asm";
 import type { Trace } from "./trace/watch";
 
-export type CourseKey = "DAA" | "DBMS" | "AI" | "COA";
-export type Lang = "c" | "sql" | "python" | "asm";
+export type CourseKey = "DAA" | "DBMS" | "AI" | "DIP";
+export type Lang = "c" | "sql" | "python";
 
 interface Base {
   /** Kept in the browser beside the code written for it, so it never changes. */
@@ -41,16 +40,7 @@ export interface SqlProblem extends Base {
   after?: string[];
 }
 
-export interface AsmProblem extends Base {
-  lang: "asm";
-  machine: MachineKind;
-  /** Values to try it with. */
-  tests: Record<string, number>[];
-  /** Where the result must end up. */
-  result: string;
-}
-
-export type Problem = ProgramProblem | SqlProblem | AsmProblem;
+export type Problem = ProgramProblem | SqlProblem;
 
 export interface Fault {
   text: string;

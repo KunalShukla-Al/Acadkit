@@ -14,8 +14,6 @@ async function load(lang: Lang): Promise<Runner> {
   switch (lang) {
     case "c":
       return (await import("./c/runner")).cRunner;
-    case "asm":
-      return (await import("./asm/runner")).asmRunner;
     case "python": {
       const [{ loadPyodide }, { pythonRunner }] = await Promise.all([import("pyodide"), import("./python/runner")]);
       return pythonRunner(await loadPyodide({ indexURL: __PYODIDE_URL__ }));
