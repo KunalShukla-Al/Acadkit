@@ -11,7 +11,7 @@ works on the phone.
 | DAA | C | 45 | The 15 lab programs, and the algorithms past papers ask for |
 | DBMS | SQL and PL/SQL | 51 | Queries, joins, subqueries, constraints, views, triggers, procedures and cursors |
 | AI | Python | 27 | Searches, game trees, constraint problems, probability and planning |
-| Computer Architecture | Zero-, one-, two- and three-address, and load/store programs | 20 | The expressions past papers ask to evaluate |
+| Digital Image Processing | Python | 34 | Histograms, filters, restoration, coding, features and classifiers, from the syllabus and past papers |
 
 P&S and Social Engineering ask for no programs. P&S has sheets to work by hand.
 
@@ -35,15 +35,15 @@ recording (`src/gym/trace/watch.ts` has its shape), and `src/components/gym/step
 
 ## Working by hand
 
-84 sheets ask for a method's steps: the array after each pass, the next table row, the registers
-after each cycle.
+87 sheets ask for a method's steps: the array after each pass, the next table row, the pixels after
+each filter.
 
 | Course | Sheets | Such as |
 | --- | --- | --- |
 | DAA | 23 | Sorting, knapsack, LCS, spanning trees, TSP's bound, Rabin–Karp |
 | DBMS | 10 | Closures, keys, normal forms, precedence graphs, locks, recovery |
 | AI | 14 | BFS to A*, alpha-beta, unification, truth tables |
-| Computer Architecture | 16 | Booth's, division, IEEE 754, pipelines, caches |
+| Digital Image Processing | 19 | Equalization, filters, LBP, Huffman coding, PCA, a CNN's sizes |
 | P&S | 21 | Distributions, tests, ANOVA, control charts |
 
 - Each sheet makes its own numbers from a seed, so there is always another one.
@@ -63,14 +63,12 @@ after each cycle.
   rows shown fails. Row order counts only where the question asks for it.
 - **Constraints, triggers and procedures**: statements that must work, and ones that must be
   refused, run after the script.
-- **Machine programs**: they run on two sets of values, and `X` must match the expression.
 
 ## Engines
 
 | Language | Engine | First download |
 | --- | --- | --- |
 | C | `src/gym/c`, an interpreter for the C the labs use | With the page |
-| Machine programs | `src/gym/asm` | With the page |
 | SQL | PGlite (PostgreSQL in WebAssembly), with `src/gym/sql/plsql.ts` turning Oracle's and MySQL's PL/SQL into PostgreSQL's | Up to 10 MB |
 | Python | Pyodide (CPython in WebAssembly), standard library only | About 6 MB |
 
